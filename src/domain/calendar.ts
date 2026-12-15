@@ -1,0 +1,168 @@
+/**
+ * The market calendar and the season's weeks.
+ *
+ * A season is a calendar year. Week 1 is the first full trading week that starts
+ * on or after 1 January; the last week is the last one whose Friday falls in
+ * November. December is the redraft period.
+ *
+ * A week opens when the Tokyo market opens on Monday (09:00 JST, which is
+ * 00:00 UTC) and lineups lock at that moment. It ends when New York closes on
+ * the week's last trading day (16:00 ET). Because the game uses S&P 500 stocks,
+ * prices move only during New York hours inside that window.
+ */
+import {
+  addDays,
+  dateOf,
+  lastWeekday,
+  newYorkTime,
+  nthWeekday,
+  parseDate,
+  tokyoTime,
+  weekday,
+  type DateStr,
+} from './time';
+
+/** Closures that no rule predicts, such as national days of mourning. */
+const SPECIAL_CLOSURES: DateStr[] = ['2025-01-09'];
+
+function easterSunday(year: number): DateStr {
+  // Anonymous Gregorian algorithm.
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return dateOf(year, month - 1, day);
+}
+
+/** A fixed-date holiday moves to Friday when it falls on Saturday, Monday on Sunday. */
+function observed(date: DateStr): DateStr {
+  const wd = weekday(date);
+  if (wd === 6) return addDays(date, -1);
+  if (wd === 0) return addDays(date, 1);
+  return date;
+}
+
+const holidayCache = new Map<number, Set<DateStr>>();
+
+export function nyseHolidays(year: number): Set<DateStr> {
+  const cached = holidayCache.get(year);
+  if (cached) return cached;
+  const days: DateStr[] = [];
+  // New Year's Day: on a Saturday the exchange does not close the Friday before.
+  const newYear = dateOf(year, 0, 1);
+  if (weekday(newYear) !== 6) days.push(observed(newYear));
+  days.push(nthWeekday(year, 0, 1, 3)); // Martin Luther King Jr. Day
+  days.push(nthWeekday(year, 1, 1, 3)); // Washington's Birthday
+  days.push(addDays(easterSunday(year), -2)); // Good Friday
+  days.push(lastWeekday(year, 4, 1)); // Memorial Day
+  if (year >= 2022) days.push(observed(dateOf(year, 5, 19))); // Juneteenth
+  days.push(observed(dateOf(year, 6, 4))); // Independence Day
+  days.push(nthWeekday(year, 8, 1, 1)); // Labor Day
+  days.push(nthWeekday(year, 10, 4, 4)); // Thanksgiving
+  days.push(observed(dateOf(year, 11, 25))); // Christmas
+  for (const d of SPECIAL_CLOSURES) if (d.startsWith(String(year))) days.push(d);
+  const set = new Set(days);
+  holidayCache.set(year, set);
+  return set;
+}
+
+export function isTradingDay(date: DateStr): boolean {
+  const wd = weekday(date);
+  if (wd === 0 || wd === 6) return false;
+  return !nyseHolidays(Number(date.slice(0, 4))).has(date);
+}
+
+/** Trading days from `from` to `to`, both included. */
+export function tradingDays(from: DateStr, to: DateStr): DateStr[] {
+  const out: DateStr[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) if (isTradingDay(d)) out.push(d);
+  return out;
+}
+
+export interface SeasonWeek {
+  season: number;
+  /** 1-based. */
+  week: number;
+  monday: DateStr;
+  friday: DateStr;
+  /** The trading days the week scores, in order. Holidays are left out. */
+  days: DateStr[];
+  /** Lineups lock and the week starts: Monday 09:00 in Tokyo. */
+  lockAt: Date;
+  /** The week ends: New York close on its last trading day. */
+  endAt: Date;
+}
+
+const seasonCache = new Map<number, SeasonWeek[]>();
+
+export function seasonWeeks(season: number): SeasonWeek[] {
+  const cached = seasonCache.get(season);
+  if (cached) return cached;
+  const jan1 = dateOf(season, 0, 1);
+  let monday = addDays(jan1, (8 - weekday(jan1)) % 7);
+  const weeks: SeasonWeek[] = [];
+  while (true) {
+    const friday = addDays(monday, 4);
+    if (friday > dateOf(season, 10, 30)) break;
+    const days = tradingDays(monday, friday);
+    weeks.push({
+      season,
+      week: weeks.length + 1,
+      monday,
+      friday,
+      days,
+      lockAt: tokyoTime(monday, 9),
+      endAt: newYorkTime(days[days.length - 1], 16),
+    });
+    monday = addDays(monday, 7);
+  }
+  seasonCache.set(season, weeks);
+  return weeks;
+}
+
+export type SeasonPhase =
+  /** Between seasons. December is the redraft for `nextSeason`. */
+  | { kind: 'offseason'; nextSeason: number; firstLock: Date }
+  /** A week has not started yet: lineups for it are open until its lock. */
+  | { kind: 'upcoming'; season: number; week: SeasonWeek }
+  /** A week is being played. */
+  | { kind: 'live'; season: number; week: SeasonWeek };
+
+export function phaseAt(now: Date): SeasonPhase {
+  const year = now.getUTCFullYear();
+  const weeks = seasonWeeks(year);
+  const t = now.getTime();
+  if (t < weeks[0].lockAt.getTime()) {
+    return { kind: 'offseason', nextSeason: year, firstLock: weeks[0].lockAt };
+  }
+  const last = weeks[weeks.length - 1];
+  if (t >= last.endAt.getTime()) {
+    return { kind: 'offseason', nextSeason: year + 1, firstLock: seasonWeeks(year + 1)[0].lockAt };
+  }
+  for (const week of weeks) {
+    if (t < week.lockAt.getTime()) return { kind: 'upcoming', season: year, week };
+    if (t < week.endAt.getTime()) return { kind: 'live', season: year, week };
+  }
+  return { kind: 'offseason', nextSeason: year + 1, firstLock: seasonWeeks(year + 1)[0].lockAt };
+}
+
+/** The last trading day whose New York close has happened by `now`. */
+export function lastClosedTradingDay(now: Date): DateStr {
+  let d = addDays(now.toISOString().slice(0, 10), 1);
+  while (!(isTradingDay(d) && newYorkTime(d, 16).getTime() <= now.getTime())) d = addDays(d, -1);
+  return d;
+}
+
+export function isSameDate(a: Date, b: DateStr): boolean {
+  return a.getTime() === parseDate(b).getTime();
+}

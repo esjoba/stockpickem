@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Stock Pick'em",
+    "slug": "stockpickem",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "stockpickem",
+    "userInterfaceStyle": "light",
+    "ios": { "supportsTablet": true },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-router"],
+    "experiments": { "typedRoutes": true }
+  }
+}
