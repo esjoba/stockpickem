@@ -156,6 +156,8 @@ export const layout = {
   menuWidth: 320,
   /** The number between a stepper's minus and plus. */
   stepperValue: 56,
+  /** The chart a matchup replay draws. */
+  raceHeight: 180,
   searchHeight: 42,
 } as const;
 
@@ -173,6 +175,7 @@ export const elevation = {
 export const icon = {
   size: 20,
   small: 16,
+  large: 48,
   stroke: 2,
 } as const;
 
@@ -180,4 +183,6 @@ export const motion = {
   pressedOpacity: 0.65,
   /** How long a computer manager takes to make a pick. */
   botPickMs: 900,
+  /** One trading day of a matchup replay. */
+  replayDayMs: 1100,
 } as const;

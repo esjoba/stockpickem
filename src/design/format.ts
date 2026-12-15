@@ -71,3 +71,8 @@ export function ordinal(n: number): string {
   const v = n % 100;
   return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
 }
+
+/** The weekday of a date, such as "Wed". */
+export function weekday(d: string, long = false): string {
+  return new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: long ? 'long' : 'short', timeZone: 'UTC' });
+}

@@ -31,3 +31,4 @@ export { KeyValue, type KeyValueProps } from './components/KeyValue';
 export { Points, type PointsProps } from './components/Points';
 export { Menu, type MenuItem, type MenuProps } from './components/Menu';
 export { Stepper, type StepperProps } from './components/Stepper';
+export { RaceChart, valueAt, type RaceChartProps, type RaceSeries } from './components/RaceChart';

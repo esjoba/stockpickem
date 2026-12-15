@@ -6,7 +6,7 @@ import { getStock } from '@/data/universe';
 import { seasonWeeks } from '@/domain/calendar';
 import { fromWeekKey } from '@/domain/roster';
 import type { GameClock } from '@/game/clock';
-import { initialsOf } from '@/game/myTeams';
+import { PUBLIC_TEAM, initialsOf } from '@/game/myTeams';
 import {
   PUBLIC_RULES,
   PUBLIC_SCORING,
@@ -32,8 +32,12 @@ function CreatePublicTeam({ clock, defaultName }: { clock: GameClock; defaultNam
   const [name, setName] = useState(defaultName);
   const start = publicEditWeek(phase);
   const roster = useMemo(() => suggestedRoster(market, fromWeekKey(start).season), [market, start]);
-  const create = () =>
+  const create = () => {
     actions.createPublicTeam({ name: name.trim() || defaultName, startWeek: start, start: roster, lineups: {}, transactions: [] });
+    actions.setActiveTeam(PUBLIC_TEAM);
+    // Straight into a match: last week, replayed with the team just made.
+    router.push('/replay');
+  };
 
   return (
     <Card gap="lg">

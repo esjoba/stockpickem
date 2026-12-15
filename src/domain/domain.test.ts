@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { SimulatedMarket } from '@/data/market/simulated';
 import { getStock } from '@/data/universe';
 import { DEMO_LEAGUE } from '@/game/league';
-import { leaderboard, publicEditWeek, suggestedRoster } from '@/game/publicGame';
+import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
 import { completeDraft, draftOrder, seasonContext, standings, weekMatchups } from '@/game/season';
 import { EMPTY_SEASON } from '@/state/store';
 
@@ -218,4 +218,21 @@ test('public teams: edit week, a legal suggested roster and a ranked leaderboard
   assert.ok(rows.every((r, i) => i === 0 || rows[i - 1].total >= r.total));
   const me = rows.find((r) => r.isUser)!;
   assert.ok(me.weeksPlayed > 0 && me.weeksPlayed < rows[0].weeksPlayed);
+});
+
+test('a public heads-up: the opponent shares no starters and the replay ends on the final score', () => {
+  const market = new SimulatedMarket('2026-12-11');
+  const now = new Date('2026-12-15T12:00:00Z');
+  const team = { name: 'Mine', startWeek: weekKey(2027, 1), start: suggestedRoster(market, 2027), lineups: {}, transactions: [] };
+  const key = lastFinishedWeek(now);
+  assert.equal(key, weekKey(2026, 47));
+  const m = publicMatch(market, team, key, now)!;
+  assert.equal(m.status, 'final');
+  assert.equal(m.opponent.starters.length, DEFAULT_SETTINGS.starters);
+  assert.ok(m.opponent.starters.every((s) => !m.me.starters.includes(s)));
+  for (const [sector, n] of sectorCounts(m.opponent.starters)) assert.ok(n <= DEFAULT_SETTINGS.sectorCaps[sector]);
+  const daily = matchDaily(market, m);
+  assert.equal(daily.me.length, m.week.days.length);
+  assert.ok(Math.abs(daily.me[daily.me.length - 1] - m.me.score.total!) < 1e-9);
+  assert.ok(m.outcome);
 });

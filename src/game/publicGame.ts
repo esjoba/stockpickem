@@ -10,7 +10,7 @@ import type { MarketData } from '@/data/market/types';
 import { seeded } from '@/data/market/random';
 import { seasonWeeks, type SeasonPhase, type SeasonWeek } from '@/domain/calendar';
 import { bestAvailable } from '@/domain/draft';
-import { DEFAULT_SCORING, lineupPoints, outcome, type LineupPoints, type Outcome } from '@/domain/points';
+import { DEFAULT_SCORING, dailyTotals, lineupPoints, outcome, type LineupPoints, type Outcome } from '@/domain/points';
 import { fromWeekKey, rosterAt, weekKey } from '@/domain/roster';
 import { DEFAULT_SETTINGS } from '@/domain/rules';
 import type { PublicTeamSave } from '@/state/store';
@@ -222,4 +222,11 @@ export function lastFinishedWeek(now: Date): number {
     if (done.length > 0) return weekKey(season, done[done.length - 1].week);
   }
   return weekKey(year - 1, 1);
+}
+
+/** Both sides' running totals at each close of a match's week, for a replay. */
+export function matchDaily(market: MarketData, match: PublicMatch): { me: number[]; opponent: number[]; days: string[] } {
+  const days = match.week.days.filter((d) => d <= market.asOf);
+  const run = (starters: string[]) => dailyTotals(market, starters, days, PUBLIC_SCORING).map((v) => v ?? 0);
+  return { me: run(match.me.starters), opponent: run(match.opponent.starters), days };
 }
