@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView } from 'react-native';
 
 import {
@@ -29,6 +29,7 @@ import type { DailyBar } from '@/data/market/types';
 import { FACTORS } from '@/domain/grades';
 import { seasonHistory, weeklyReturns } from '@/domain/stats';
 import { addDays } from '@/domain/time';
+import { loadAllYears } from '@/data/market/source';
 import { useGameClock } from '@/game/clock';
 import { getLeague, teamById } from '@/game/league';
 import { universeGrades } from '@/game/research';
@@ -71,6 +72,11 @@ function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: 
   const [range, setRange] = useState<Range>('1Y');
   const [scrub, setScrub] = useState<number | null>(null);
 
+  // The full season history needs every year, not just the two the game uses.
+  useEffect(() => {
+    loadAllYears();
+  }, []);
+
   const series = market.series(symbol);
   const bench = market.benchmark();
   const { bars, benchValues } = useMemo(() => {
@@ -93,6 +99,19 @@ function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: 
   const grades = useMemo(() => universeGrades(market).get(symbol), [market, symbol]);
   const latestYear = Number(market.asOf.slice(0, 4));
   const gameLog = useMemo(() => weeklyReturns(series, latestYear), [series, latestYear]);
+
+  if (!last) {
+    return (
+      <Screen header={<TopBar title={stock.name} onBack={onBack} />}>
+        <Card>
+          <Text variant="heading">{`No prices for ${symbol} yet`}</Text>
+          <Text variant="small" color="textMuted">
+            It may be new to the S&P 500 or to the data. Prices appear after the next nightly update.
+          </Text>
+        </Card>
+      </Screen>
+    );
+  }
 
   return (
     <Screen header={<TopBar title={stock.name} onBack={onBack} right={market.source === 'simulated' ? <Badge label="SIMULATED" tone="highlight" /> : undefined} />}>

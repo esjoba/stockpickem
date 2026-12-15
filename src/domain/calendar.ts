@@ -23,7 +23,7 @@ import {
 } from './time';
 
 /** Closures that no rule predicts, such as national days of mourning. */
-const SPECIAL_CLOSURES: DateStr[] = ['2025-01-09'];
+const SPECIAL_CLOSURES: DateStr[] = ['2018-12-05', '2025-01-09'];
 
 function easterSunday(year: number): DateStr {
   // Anonymous Gregorian algorithm.

@@ -109,6 +109,7 @@ function round2(n: number): number {
 export class SimulatedMarket implements MarketData {
   readonly source = 'simulated' as const;
   readonly asOf: DateStr;
+  readonly id: string;
   private readonly days: DateStr[];
   private readonly market: number[];
   private readonly sector = new Map<Sector, number[]>();
@@ -117,6 +118,7 @@ export class SimulatedMarket implements MarketData {
 
   constructor(asOf: DateStr) {
     this.asOf = asOf;
+    this.id = `simulated:${asOf}`;
     // Generate through the end of the year, then hide the days after asOf, so a
     // day's price never changes as time moves on.
     this.days = tradingDays(SIMULATION_START, `${yearOf(asOf)}-12-31`);

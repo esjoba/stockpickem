@@ -12,7 +12,7 @@ A fantasy-sports style game for S&P 500 stocks, in the spirit of Sleeper. Expo S
 ## Code layout
 
 - `src/domain/`: pure rules (calendar, scoring, draft, schedule, stats, grades). Tested in `src/domain/domain.test.ts`.
-- `src/data/`: the S&P 500 universe (`npm run data:universe`) and market data behind the `MarketData` interface. Prices are simulated for now.
+- `src/data/`: the S&P 500 universe (`npm run data:universe`) and market data behind the `MarketData` interface. Real prices are yearly JSON files on the `data` branch, built from Alpaca by `scripts/sync-prices.ts` in the nightly Prices workflow; simulated prices are the fallback. Caches keyed by price data use `market.id`.
 - `src/game/`: the league, season engine (draft, lineups, matchups, standings), clock and hooks. Everything is derived from the clock, market and saved state in `src/state/store.ts`.
 - `src/design/`: the design system. `src/features/`: screen parts. `src/app/`: routes.
 

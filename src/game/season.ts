@@ -72,7 +72,7 @@ const autoDrafts = new Map<string, Pick[]>();
 
 /** Finishes a draft with every remaining pick made automatically. */
 export function completeDraft(league: League, season: number, market: MarketData, existing: readonly Pick[]): Pick[] {
-  const key = `${league.id}:${season}:${existing.map((p) => p.symbol).join(',')}`;
+  const key = `${market.source}:${league.id}:${season}:${existing.map((p) => p.symbol).join(',')}`;
   const hit = autoDrafts.get(key);
   if (hit) return hit;
   const order = draftOrder(league, season);
@@ -246,7 +246,7 @@ function lineupKey(ctx: SeasonContext): string {
 /** Regular-season standings from every final week up to `now`. */
 export function standings(ctx: SeasonContext, now: Date): StandingRow[] {
   const finals = ctx.weeks.slice(0, ctx.regularWeeks).filter((w) => weekStatus(w, now) === 'final');
-  const key = `${ctx.league.id}:${ctx.season}:${finals.length}:${ctx.market.asOf}:${lineupKey(ctx)}:${ctx.draft.picks.length}`;
+  const key = `${ctx.league.id}:${ctx.season}:${finals.length}:${ctx.market.id}:${lineupKey(ctx)}:${ctx.draft.picks.length}`;
   const hit = standingsCache.get(key);
   if (hit) return hit;
   const rows = new Map<string, StandingRow>(

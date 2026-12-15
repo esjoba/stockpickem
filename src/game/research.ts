@@ -18,7 +18,7 @@ const rowCache = new Map<string, ResearchRow[]>();
 const gradeCache = new Map<string, Map<string, Grades>>();
 
 export function researchRows(market: MarketData): ResearchRow[] {
-  const hit = rowCache.get(market.asOf);
+  const hit = rowCache.get(market.id);
   if (hit) return hit;
   const week = trailingWeeks(market, 1)[0];
   const jan1 = `${market.asOf.slice(0, 4)}-01-01`;
@@ -35,14 +35,14 @@ export function researchRows(market: MarketData): ResearchRow[] {
       lastWeek: week ? (periodReturn(series, week.days)?.ret ?? 0) : 0,
     };
   });
-  rowCache.set(market.asOf, rows);
+  rowCache.set(market.id, rows);
   return rows;
 }
 
 export function universeGrades(market: MarketData): Map<string, Grades> {
-  const hit = gradeCache.get(market.asOf);
+  const hit = gradeCache.get(market.id);
   if (hit) return hit;
   const grades = gradeUniverse(computeMetrics(market, STOCKS.map((s) => s.symbol)));
-  gradeCache.set(market.asOf, grades);
+  gradeCache.set(market.id, grades);
   return grades;
 }

@@ -1,10 +1,12 @@
 import { Button, Card, KeyValue, Screen, Segmented, Stack, Text, shortDateYear } from '@/design';
+import { usePriceStatus } from '@/data/market/source';
 import { DEMO_NOW, useGameClock } from '@/game/clock';
 import { DEMO_LEAGUE } from '@/game/league';
 import { actions, type ClockMode } from '@/state/store';
 
 export default function SettingsScreen() {
   const { mode, market } = useGameClock();
+  const prices = usePriceStatus();
   const s = DEMO_LEAGUE.settings;
   return (
     <Screen>
@@ -48,10 +50,17 @@ export default function SettingsScreen() {
 
         <Card>
           <Text variant="heading">Data</Text>
-          <KeyValue label="Prices" value={market.source === 'simulated' ? 'Simulated' : 'Alpaca'} />
+          <KeyValue label="Prices" value={market.source === 'simulated' ? 'Simulated' : 'Alpaca, split-adjusted'} />
           <KeyValue label="Latest close" value={shortDateYear(market.asOf)} />
+          {prices.kind === 'ready' ? (
+            <KeyValue label="Years loaded" value={`${prices.loadedYears[0]} to ${prices.loadedYears[prices.loadedYears.length - 1]}`} />
+          ) : null}
           <Text variant="caption" color="textMuted">
-            Simulated prices follow the real index's yearly path but are not real quotes. Real prices from Alpaca come next.
+            {prices.kind === 'loading'
+              ? 'Loading real prices. Simulated ones show until they arrive.'
+              : prices.kind === 'failed'
+                ? `Real prices could not be loaded, so these are simulated. ${prices.error}`
+                : 'Real daily prices, updated after every New York close. Returns are price returns, without dividends.'}
           </Text>
         </Card>
 

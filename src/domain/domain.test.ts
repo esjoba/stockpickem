@@ -129,3 +129,18 @@ test('a finished season has a full table and a champion bracket', () => {
   assert.equal(final.length, 2);
   assert.equal(final[0].kind, 'final');
 });
+
+test('real price files read into a market and clip to a day', async () => {
+  const { RemoteMarket } = await import('@/data/market/remote');
+  const files = [
+    { version: 1, year: 2025, days: ['2025-12-30', '2025-12-31'], bars: { AAPL: [[100, 101], [101, 102]] as Array<[number, number] | null>, SPY: [[500, 501], [501, 502]] as Array<[number, number] | null> } },
+    { version: 1, year: 2026, days: ['2026-01-02', '2026-01-05'], bars: { AAPL: [null, [103, 104]] as Array<[number, number] | null>, SPY: [[502, 503], [503, 504]] as Array<[number, number] | null> } },
+  ];
+  const m = new RemoteMarket(files, '2026-01-05', 'v1');
+  assert.deepEqual(m.series('AAPL').bars.map((b) => b.d), ['2025-12-30', '2025-12-31', '2026-01-05']);
+  assert.equal(m.benchmark().bars.length, 4);
+  const earlier = m.clip('2025-12-31', 'v1');
+  assert.equal(earlier.series('AAPL').bars.length, 2);
+  assert.equal(earlier.asOf, '2025-12-31');
+  assert.equal(m.series('MSFT').bars.length, 0);
+});

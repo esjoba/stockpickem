@@ -18,6 +18,10 @@ npm run typecheck
 npm test
 ```
 
-## Status
+## Prices
 
-Prices are simulated (deterministic, shaped on the real index's yearly path). Real prices from Alpaca are next; see `src/data/market/types.ts` for the interface a real source implements.
+Real daily prices come from Alpaca's free market data plan. A GitHub Actions job (`.github/workflows/prices.yml`) runs after every New York close, downloads split-adjusted daily bars for the S&P 500 and SPY since 2016, and publishes one JSON file per year to the `data` branch. The app downloads those files from GitHub, so no keys are ever in the app. Until they load, or if they cannot be reached, the app uses simulated prices and says so.
+
+Setup: add `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY` as repository secrets, then run the Prices workflow once from the Actions tab.
+
+To build the files locally: `ALPACA_KEY_ID=... ALPACA_SECRET_KEY=... npm run data:prices -- --out out`.

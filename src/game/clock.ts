@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { SimulatedMarket } from '@/data/market/simulated';
+import { remoteMarketAt, usePriceStatus } from '@/data/market/source';
 import type { MarketData } from '@/data/market/types';
 import { lastClosedTradingDay, phaseAt, type SeasonPhase } from '@/domain/calendar';
 import { useAppState, type ClockMode } from '@/state/store';
@@ -16,8 +17,16 @@ export const DEMO_NOW = new Date('2026-06-10T21:30:00Z');
 
 const markets = new Map<string, MarketData>();
 
+/** Real prices when they are loaded, simulated ones until then. */
 export function marketAt(now: Date): MarketData {
   const asOf = lastClosedTradingDay(now);
+  const remote = remoteMarketAt(asOf);
+  if (remote) {
+    const hit = markets.get(remote.id);
+    if (hit) return hit;
+    markets.set(remote.id, remote);
+    return remote;
+  }
   let m = markets.get(asOf);
   if (!m) {
     m = new SimulatedMarket(asOf);
@@ -53,5 +62,7 @@ export interface GameClock {
 export function useGameClock(everyMs?: number): GameClock {
   const now = useNow(everyMs);
   const { clock } = useAppState();
-  return useMemo(() => ({ now, phase: phaseAt(now), market: marketAt(now), mode: clock }), [now, clock]);
+  // Re-derive the market when real prices arrive or more years load.
+  const prices = usePriceStatus();
+  return useMemo(() => ({ now, phase: phaseAt(now), market: marketAt(now), mode: clock }), [now, clock, prices]);
 }

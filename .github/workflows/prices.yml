@@ -1,0 +1,48 @@
+# Publishes S&P 500 daily prices from Alpaca to the `data` branch, which the
+# app downloads. Runs after every New York close, and can be run by hand.
+name: Prices
+
+on:
+  schedule:
+    # 22:30 UTC on weekdays: after the 16:00 New York close in summer and winter.
+    - cron: '30 22 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prices
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Download prices
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: npx tsx scripts/sync-prices.ts --out out --from 2016
+
+      # The branch holds one commit, replaced each night, so the repository
+      # does not grow by a full year of prices every day.
+      - name: Publish to the data branch
+        working-directory: out
+        run: |
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Prices through $(node -p "require('./prices/manifest.json').asOf")"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data

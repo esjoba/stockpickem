@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/domain/domain.test.ts",
     "data:universe": "tsx scripts/build-universe.ts",
-    "data:alpaca": "tsx scripts/sync-alpaca.ts"
+    "data:prices": "tsx scripts/sync-prices.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

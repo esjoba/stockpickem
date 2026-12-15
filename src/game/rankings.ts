@@ -26,7 +26,7 @@ const boards = new Map<string, BoardRow[]>();
 export function draftBoard(market: MarketData, season: number): BoardRow[] {
   // Once the prior season is over its numbers stop changing; until then they move with the data.
   const settled = market.asOf >= `${season}-01-01`;
-  const key = settled ? `${season}` : `${season}:${market.asOf}`;
+  const key = settled ? `${market.source}:${season}` : `${market.id}:${season}`;
   const hit = boards.get(key);
   if (hit) return hit;
   const prior = season - 1;
