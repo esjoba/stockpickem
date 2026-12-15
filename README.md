@@ -9,6 +9,8 @@ npm install
 npm run web
 ```
 
+Without Supabase configured, accounts live on the device. Sign-up is invite only: open `/invite/DEMO` to sign up and join the demo league. No email goes out; the welcome screen offers the confirmation link instead.
+
 Settings has a clock toggle: **Live** follows today's date; **Mid-season demo** stops on a Wednesday in June 2026 so a live matchup can be tried during the offseason.
 
 ## Checks
@@ -17,6 +19,19 @@ Settings has a clock toggle: **Live** follows today's date; **Mid-season demo** 
 npm run typecheck
 npm test
 ```
+
+## Accounts and invites (Supabase)
+
+1. Create a Supabase project. In Authentication, URL configuration, set the site URL to where the app is served (the Vercel URL) and add `<site>/auth/callback` and `stockpickem://auth/callback` to the redirect URLs.
+2. Apply the schema: `supabase link --project-ref <ref>` then `supabase db push`, or paste `supabase/migrations/*.sql` into the SQL editor. It creates the tables with row level security, refuses any new account without an unused invite (the very first account is exempt: it is the owner), and refuses lineup changes for weeks that have locked.
+3. Deploy the invite function: `supabase functions deploy send-invite`, with the secret `SITE_URL`. To email invites, also set `RESEND_API_KEY` and `INVITE_FROM`; without them the inviter gets the link to share.
+4. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (see `.env.example`). The anon key is safe in the app. The service role key never leaves Supabase.
+
+Accounts, invites and league membership run through Supabase once it is set. Game state (public teams, lineups, swaps, draft picks) is still saved on the device; the tables for it are in the schema, ready for that move.
+
+## Deploy the web app (Vercel)
+
+Import the repository in Vercel. `vercel.json` builds with `npx expo export --platform web` into `dist` and sends every path to `index.html`, since the app is a single-page app. Add the two `EXPO_PUBLIC_SUPABASE_*` variables in the project's environment settings.
 
 ## Prices
 
