@@ -33,3 +33,4 @@ export { Menu, type MenuItem, type MenuProps } from './components/Menu';
 export { Stepper, type StepperProps } from './components/Stepper';
 export { RaceChart, valueAt, type RaceChartProps, type RaceSeries } from './components/RaceChart';
 export { Quote, type QuoteProps } from './components/Quote';
+export { Logo, LOGO_PATHS, type LogoProps } from './components/Logo';

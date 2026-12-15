@@ -1,4 +1,8 @@
+import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
@@ -8,17 +12,36 @@ import { colors } from '@/design';
 import { loadPrices } from '@/data/market/source';
 import { hydrate, useAppState } from '@/state/store';
 
+// Keep the splash up until fonts and saved data are ready, so nothing flashes.
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 export default function RootLayout() {
   const { hydrated, profile } = useAppState();
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_800ExtraBold,
+    BricolageGrotesque_700Bold,
+    BricolageGrotesque_800ExtraBold,
+  });
+  // A font that fails to load falls back to the system font rather than blocking the app.
+  const ready = hydrated && (fontsLoaded || !!fontError);
   const signedIn = !!profile;
+
   useEffect(() => {
     hydrate();
     loadPrices();
   }, []);
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      {hydrated ? (
+      {ready ? (
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(tabs)" />
@@ -33,12 +56,14 @@ export default function RootLayout() {
             <Stack.Screen name="stock/[symbol]" />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>
-            <Stack.Screen name="signup" />
             <Stack.Screen name="signin" />
+            <Stack.Screen name="signup" />
             <Stack.Screen name="check-email" />
+            <Stack.Screen name="forgot-password" />
           </Stack.Protected>
-          {/* Open either way: the email link and invites. */}
+          {/* Open either way: email links and invites. */}
           <Stack.Screen name="auth/callback" />
+          <Stack.Screen name="reset-password" />
           <Stack.Screen name="invite/[code]" />
         </Stack>
       ) : (

@@ -32,7 +32,7 @@ export default function CheckEmailScreen() {
 
         {dev ? (
           <Card tone="sunken" gap="sm">
-            <Badge label="DEV" tone="highlight" />
+            <Badge label="DEV" tone="neutral" />
             <Text variant="small" color="textMuted">
               Accounts are on this device until Supabase is connected, so no email goes out. Open the link here instead.
             </Text>

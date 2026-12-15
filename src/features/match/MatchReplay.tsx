@@ -84,7 +84,7 @@ export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = mot
           <Text variant="label" numberOfLines={1}>
             {s.name}
           </Text>
-          {leading ? <Badge label={done ? 'WINNER' : 'LEADS'} tone="accent" /> : null}
+          {leading ? <Badge label={done ? 'WINNER' : 'LEADS'} tone={done ? 'highlight' : 'accent'} /> : null}
         </Stack>
         {align === 'end' ? <Avatar initials={s.initials} color={s.color} size="md" ring={leading} /> : null}
       </Row>

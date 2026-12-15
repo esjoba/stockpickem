@@ -49,7 +49,7 @@ export default function TeamScreen() {
         footer={app.publicTeam ? undefined : { key: 'new', label: 'Make a public team', detail: 'Any stocks, on the public leaderboard' }}
         onFooter={() => actions.setActiveTeam(PUBLIC_TEAM)}
       />
-      {clock.mode === 'demo' ? <Badge label="DEMO CLOCK" tone="highlight" /> : null}
+      {clock.mode === 'demo' ? <Badge label="DEMO CLOCK" tone="neutral" /> : null}
     </Row>
   );
 

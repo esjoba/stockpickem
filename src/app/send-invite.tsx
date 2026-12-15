@@ -62,7 +62,7 @@ export default function SendInviteScreen() {
             <Text variant="label">{`Invite on its way to ${sent.email}`}</Text>
             {auth.kind === 'local' ? (
               <Stack gap="xs">
-                <Badge label="DEV" tone="highlight" />
+                <Badge label="DEV" tone="neutral" />
                 <Text variant="small" color="textMuted">
                   {`No email goes out until Supabase is connected. The invite link is ${sent.link}`}
                 </Text>

@@ -9,7 +9,7 @@ export function SeasonClockCard({ view }: { view: LeagueView }) {
       <Card tone="sunken">
         <Row justify="between">
           <Text variant="heading">Offseason</Text>
-          {mode === 'demo' ? <Badge label="DEMO CLOCK" tone="highlight" /> : null}
+          {mode === 'demo' ? <Badge label="DEMO CLOCK" tone="neutral" /> : null}
         </Row>
         <Text variant="small" color="textMuted">
           {`December is for the redraft. The ${phase.nextSeason} season starts when Tokyo opens on its first Monday.`}
@@ -25,7 +25,7 @@ export function SeasonClockCard({ view }: { view: LeagueView }) {
       <Row justify="between">
         <Text variant="heading">{`Week ${w.week} of ${phase.season}`}</Text>
         <Row gap="xs">
-          {mode === 'demo' ? <Badge label="DEMO CLOCK" tone="highlight" /> : null}
+          {mode === 'demo' ? <Badge label="DEMO CLOCK" tone="neutral" /> : null}
           <Badge label={phase.kind === 'live' ? 'LIVE' : 'UP NEXT'} tone={phase.kind === 'live' ? 'live' : 'neutral'} />
         </Row>
       </Row>

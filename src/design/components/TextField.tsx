@@ -1,7 +1,7 @@
 import { TextInput, View } from 'react-native';
 
 import { colors } from '../theme';
-import { fontFamily, layout, radius, space, typeScale } from '../tokens';
+import { font, layout, radius, space } from '../tokens';
 import { Icon } from './Icon';
 
 export interface TextFieldProps {
@@ -36,7 +36,7 @@ export function TextField({ value, onChangeText, placeholder, accessibilityLabel
         accessibilityLabel={accessibilityLabel ?? placeholder}
         autoCapitalize="none"
         autoCorrect={false}
-        style={{ flex: 1, fontFamily: fontFamily.sans, ...typeScale.body, color: colors.text, paddingVertical: space.sm, outlineStyle: 'none' } as object}
+        style={{ flex: 1, ...font('body'), color: colors.text, paddingVertical: space.sm, outlineStyle: 'none' } as object}
       />
     </View>
   );

@@ -1,7 +1,7 @@
 import { Text as RNText, type TextProps as RNTextProps } from 'react-native';
 
 import { colors, type ColorRole } from '../theme';
-import { fontFamily, typeScale, type TypeVariant } from '../tokens';
+import { font, type FontWeight, type TypeVariant } from '../tokens';
 
 export interface TextProps extends Omit<RNTextProps, 'style'> {
   variant?: TypeVariant;
@@ -16,7 +16,7 @@ export interface TextProps extends Omit<RNTextProps, 'style'> {
   shrink?: boolean;
 }
 
-const WEIGHTS = { regular: '400', medium: '500', bold: '700', heavy: '800' } as const;
+const WEIGHTS: Record<NonNullable<TextProps['weight']>, FontWeight> = { regular: '400', medium: '500', bold: '700', heavy: '800' };
 
 export function Text({
   variant = 'body',
@@ -32,9 +32,8 @@ export function Text({
     <RNText
       {...rest}
       style={[
-        { fontFamily: fontFamily.sans, color: tint ?? colors[color] },
-        typeScale[variant],
-        weight ? { fontWeight: WEIGHTS[weight] } : null,
+        font(variant, weight ? WEIGHTS[weight] : undefined),
+        { color: tint ?? colors[color] },
         align ? { textAlign: align } : null,
         tabular ? { fontVariant: ['tabular-nums'] } : null,
         shrink ? { flexShrink: 1, flexGrow: 1 } : null,

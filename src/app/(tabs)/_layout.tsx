@@ -1,9 +1,9 @@
 import { Tabs } from 'expo-router';
 
-import { Icon, colors, fontFamily, layout, typeScale, type IconName } from '@/design';
+import { Icon, colors, font, layout, type IconName } from '@/design';
 
 function tabIcon(name: IconName) {
-  return ({ focused }: { focused: boolean }) => <Icon name={name} color={focused ? 'text' : 'textFaint'} />;
+  return ({ focused }: { focused: boolean }) => <Icon name={name} color={focused ? 'accentText' : 'textFaint'} />;
 }
 
 export default function TabLayout() {
@@ -11,14 +11,14 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.text,
+        tabBarActiveTintColor: colors.accentText,
         tabBarInactiveTintColor: colors.textFaint,
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.line,
           minHeight: layout.tabBarHeight,
         },
-        tabBarLabelStyle: { fontFamily: fontFamily.sans, ...typeScale.caption, fontWeight: '700' },
+        tabBarLabelStyle: font('caption', '700'),
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Team', tabBarIcon: tabIcon('users') }} />
