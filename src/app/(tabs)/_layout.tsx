@@ -21,7 +21,8 @@ export default function TabLayout() {
         tabBarLabelStyle: { fontFamily: fontFamily.sans, ...typeScale.caption, fontWeight: '700' },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Leagues', tabBarIcon: tabIcon('trophy') }} />
+      <Tabs.Screen name="index" options={{ title: 'Team', tabBarIcon: tabIcon('users') }} />
+      <Tabs.Screen name="leagues" options={{ title: 'Leagues', tabBarIcon: tabIcon('trophy') }} />
       <Tabs.Screen name="stocks" options={{ title: 'Stocks', tabBarIcon: tabIcon('chart') }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: tabIcon('settings') }} />
     </Tabs>

@@ -38,6 +38,7 @@ export function checkTransaction(
   rules: RosterRules,
 ): PickCheck {
   if (!roster.includes(drop)) return { ok: false, reason: `${drop} is not on your team` };
+  if (add === drop) return { ok: false, reason: 'Already on your team' };
   return checkSwap(drop, add, roster, taken, rules);
 }
 

@@ -152,7 +152,22 @@ export const layout = {
   /** Width of one sector's use meter on a team card. */
   sectorMeter: 64,
   tabBarHeight: 60,
+  /** The dropdown the team picker opens. */
+  menuWidth: 320,
+  /** The number between a stepper's minus and plus. */
+  stepperValue: 56,
   searchHeight: 42,
+} as const;
+
+/** A raised surface, such as an open menu. */
+export const elevation = {
+  menu: {
+    shadowColor: palette.ink,
+    shadowOpacity: 0.16,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
 } as const;
 
 export const icon = {

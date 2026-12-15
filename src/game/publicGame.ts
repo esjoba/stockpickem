@@ -7,16 +7,17 @@
  * picking in a style of its own, so there is a field to measure against.
  */
 import type { MarketData } from '@/data/market/types';
-import { seasonWeeks, type SeasonPhase } from '@/domain/calendar';
+import { seeded } from '@/data/market/random';
+import { seasonWeeks, type SeasonPhase, type SeasonWeek } from '@/domain/calendar';
 import { bestAvailable } from '@/domain/draft';
-import { DEFAULT_SCORING, lineupPoints } from '@/domain/points';
+import { DEFAULT_SCORING, lineupPoints, outcome, type LineupPoints, type Outcome } from '@/domain/points';
 import { fromWeekKey, rosterAt, weekKey } from '@/domain/roster';
 import { DEFAULT_SETTINGS } from '@/domain/rules';
 import type { PublicTeamSave } from '@/state/store';
 
 import type { Strategy } from './league';
 import { draftBoard, strategyRanking } from './rankings';
-import { weekStatus } from './season';
+import { weekStatus, type WeekStatus } from './season';
 
 /** Public teams play by the default rules and scoring. */
 export const PUBLIC_RULES = DEFAULT_SETTINGS;
@@ -153,4 +154,72 @@ export function leaderboard(market: MarketData, season: number, now: Date, mine?
 export function weekLabel(key: number): string {
   const { season, week } = fromWeekKey(key);
   return `Week ${week} of ${season}`;
+}
+
+export interface PublicSide {
+  name: string;
+  manager: string;
+  starters: string[];
+  score: LineupPoints;
+}
+
+export interface PublicMatch {
+  key: number;
+  week: SeasonWeek;
+  status: WeekStatus;
+  me: PublicSide;
+  opponent: PublicSide;
+  /** Once final. */
+  outcome?: Outcome;
+}
+
+/**
+ * A computer opponent for one week: a full lineup in its own style that holds
+ * none of the user's starters, so the match is about the picks that differ.
+ */
+export function weeklyOpponent(market: MarketData, key: number, avoid: readonly string[]): { name: string; manager: string; starters: string[] } {
+  const { season } = fromWeekKey(key);
+  const rng = seeded(`public-opponent:${key}`);
+  const player = FIELD[Math.floor(rng() * FIELD.length)];
+  const ranked = strategyRanking(draftBoard(market, season, PUBLIC_SCORING), player.strategy, `public-opponent:${key}:${player.id}`);
+  const skip = new Set(avoid);
+  const starters = fillRoster(ranked.filter((s) => !skip.has(s))).slice(0, PUBLIC_RULES.starters);
+  return { name: player.name, manager: player.manager, starters };
+}
+
+/** The public team's heads-up match in a week, against a computer opponent. */
+export function publicMatch(market: MarketData, team: PublicTeamSave, key: number, now: Date): PublicMatch | undefined {
+  const { season, week: n } = fromWeekKey(key);
+  const week = seasonWeeks(season)[n - 1];
+  if (!week) return undefined;
+  const status = weekStatus(week, now);
+  const mine = publicStarters(team, Math.max(key, team.startWeek));
+  const opp = weeklyOpponent(market, key, mine);
+  const score = (starters: string[]): LineupPoints =>
+    status === 'upcoming'
+      ? { total: null, parts: starters.map((symbol) => ({ symbol, points: null })) }
+      : lineupPoints(market, starters, week.days, PUBLIC_SCORING);
+  const me = { name: team.name, manager: 'You', starters: mine, score: score(mine) };
+  const opponent = { ...opp, score: score(opp.starters) };
+  const result =
+    status === 'final' && me.score.total !== null && opponent.score.total !== null ? outcome(me.score.total, opponent.score.total) : undefined;
+  return { key, week, status, me, opponent, outcome: result };
+}
+
+/** The week key the Match tab shows: the live week, else the next one, else the last one played. */
+export function publicMatchWeek(phase: SeasonPhase): number {
+  if (phase.kind === 'live') return weekKey(phase.season, phase.week.week);
+  if (phase.kind === 'upcoming') return weekKey(phase.season, phase.week.week);
+  const last = seasonWeeks(phase.nextSeason - 1);
+  return weekKey(phase.nextSeason - 1, last.length);
+}
+
+/** The last week that has finished, for a replay. */
+export function lastFinishedWeek(now: Date): number {
+  const year = now.getUTCFullYear();
+  for (const season of [year, year - 1]) {
+    const done = seasonWeeks(season).filter((w) => weekStatus(w, now) === 'final');
+    if (done.length > 0) return weekKey(season, done[done.length - 1].week);
+  }
+  return weekKey(year - 1, 1);
 }

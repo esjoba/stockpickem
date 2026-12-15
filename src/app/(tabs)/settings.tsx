@@ -34,13 +34,16 @@ export default function SettingsScreen() {
           <Text variant="heading">How it works</Text>
           <Stack gap="sm">
             <Text variant="small">
-              {`Each team drafts ${s.rosterSize} S&P 500 stocks in a snake draft in December, with room for each sector sized by its share of the index. Big sectors like technology get 3 spots, small ones like utilities get 1.`}
+              {`In a league, each team drafts ${s.rosterSize} S&P 500 stocks in a snake draft in December, with room for each sector sized by its share of the index. Big sectors like technology get 3 spots, small ones like utilities get 1.`}
+            </Text>
+            <Text variant="small">
+              Outside a league, a public team holds any stocks within the same sector spots and is ranked on the public leaderboard.
             </Text>
             <Text variant="small">
               {`Every week you start ${s.starters} and bench ${s.rosterSize - s.starters}. Lineups lock when the Tokyo market opens on Monday, which is Sunday evening in Europe and the Americas.`}
             </Text>
             <Text variant="small">
-              A stock scores its return from Monday's open to Friday's close in New York. Your score is the average of your starters, so each counts the same. The higher score wins the matchup.
+              A stock's week runs from Monday's open to Friday's close in New York. It earns a point for every percent it gains, plus a bonus for a top three finish in its sector and a bigger one for a top three finish in the whole S&P 500. Your week is the sum of your starters, and the higher total wins the matchup.
             </Text>
             <Text variant="small">
               {`The season runs from the first Monday of January to the end of November. The top ${s.playoffTeams} teams meet in a playoff over its last two weeks.`}

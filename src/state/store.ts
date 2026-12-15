@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import type { Pick } from '@/domain/draft';
+import type { ScoringSettings } from '@/domain/points';
 import { recordTransaction, type Transaction } from '@/domain/roster';
 
 export type ClockMode = 'live' | 'demo';
@@ -44,11 +45,15 @@ export interface AppState {
   clock: ClockMode;
   seasons: Record<string, SeasonSave>;
   publicTeam?: PublicTeamSave;
+  /** The team the Team tab shows: 'public' or a league id. */
+  activeTeam?: string;
+  /** Scoring a league admin has changed, by league id. */
+  leagueScoring: Record<string, ScoringSettings>;
 }
 
 const STORAGE_KEY = 'stockpickem:v1';
 
-let state: AppState = { hydrated: false, clock: 'live', seasons: {} };
+let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {} };
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -74,7 +79,10 @@ export async function hydrate() {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
     const saved = raw ? (JSON.parse(raw) as Partial<AppState>) : {};
-    state = { hydrated: true, clock: saved.clock ?? 'live', seasons: saved.seasons ?? {}, publicTeam: saved.publicTeam };
+    state = { hydrated: true, clock: saved.clock ?? 'live', seasons: saved.seasons ?? {}, publicTeam: saved.publicTeam,
+      activeTeam: saved.activeTeam,
+      leagueScoring: saved.leagueScoring ?? {},
+    };
   } catch {
     state = { ...state, hydrated: true };
   }
@@ -164,6 +172,17 @@ export const actions = {
   },
   setAutopick(leagueId: string, season: number, autopick: boolean) {
     updateSeason(leagueId, season, (s) => ({ ...s, autopick }));
+  },
+  setActiveTeam(team: string) {
+    update((s) => ({ ...s, activeTeam: team }));
+  },
+  setLeagueScoring(leagueId: string, scoring: ScoringSettings | undefined) {
+    update((s) => {
+      const next = { ...s.leagueScoring };
+      if (scoring) next[leagueId] = scoring;
+      else delete next[leagueId];
+      return { ...s, leagueScoring: next };
+    });
   },
   resetPublicTeam() {
     update((s) => ({ ...s, publicTeam: undefined }));

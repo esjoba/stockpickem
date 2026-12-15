@@ -29,6 +29,8 @@ export interface StockListProps<K extends string> {
   muted?: (symbol: string) => boolean;
   /** Content after the numbers, such as a draft button. */
   trailing?: (symbol: string) => ReactNode;
+  /** Width kept for `trailing`; row action buttons by default. */
+  trailingWidth?: number;
   /** Shown above the filters. */
   header?: ReactElement;
   /** Extra filter toggle under the search, such as available only. */
@@ -44,6 +46,7 @@ export function StockList<K extends string>({
   detail,
   muted,
   trailing,
+  trailingWidth = layout.rowActions,
   header,
   extraFilter,
 }: StockListProps<K>) {
@@ -82,7 +85,7 @@ export function StockList<K extends string>({
             </Stack>
             <ColumnHeads
               label={`${data.length} stocks`}
-              trailingWidth={trailing ? layout.rowActions : 0}
+              trailingWidth={trailing ? trailingWidth : 0}
               columns={shown.map((c) => ({ label: c.label, width: c.wide ? layout.wideNumberColumn : layout.numberColumn }))}
             />
           </Stack>
@@ -105,7 +108,7 @@ export function StockList<K extends string>({
                     {c.render(item)}
                   </Stack>
                 ))}
-                {trailing?.(item)}
+                {trailing ? <View style={{ width: trailingWidth, alignItems: 'flex-end' }}>{trailing(item)}</View> : null}
               </View>
             }
           />

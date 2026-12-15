@@ -127,3 +127,16 @@ export function outcome(mine: number, theirs: number): Outcome {
   const b = Math.round(theirs * 100);
   return a > b ? 'win' : a < b ? 'loss' : 'tie';
 }
+
+/**
+ * A lineup's running total after each trading day of a week, as the scoreboard
+ * would have shown it at each close: returns so far, and ranks so far.
+ */
+export function dailyTotals(
+  market: MarketData,
+  starters: readonly string[],
+  days: readonly DateStr[],
+  scoring: ScoringSettings,
+): Array<number | null> {
+  return days.map((_, i) => lineupPoints(market, starters, days.slice(0, i + 1), scoring).total);
+}

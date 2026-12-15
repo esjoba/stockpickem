@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable } from 'react-native';
 
 import { Card, Divider, Points, Row, Stack, Text, layout, pts, record } from '@/design';
-import { teamById } from '@/game/league';
+import { isAdmin, teamById } from '@/game/league';
 import { standings, weekMatchups } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
 
@@ -126,9 +126,9 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
         <Text variant="small" color="textMuted">
           {`${s.teamCount} teams, each with ${s.rosterSize} stocks and ${s.starters} starters. Sector spots are sized by each sector's share of the index. The top ${s.playoffTeams} reach the playoffs in November.`}
         </Text>
-        <Pressable onPress={() => router.push('/settings')} accessibilityRole="link">
+        <Pressable onPress={() => router.push(`/league/${league.id}/scoring`)} accessibilityRole="link">
           <Text variant="label" color="accentText">
-            How scoring works
+            {isAdmin(league) ? 'Scoring, which you can change' : 'How scoring works'}
           </Text>
         </Pressable>
       </Card>
