@@ -19,6 +19,8 @@ export type PriceStatus =
 let status: PriceStatus = { kind: 'loading' };
 let files: PriceYearFile[] = [];
 let full: RemoteMarket | undefined;
+/** A screen asked for every year before the first load finished. */
+let wantAll = false;
 const listeners = new Set<() => void>();
 
 function set(next: PriceStatus) {
@@ -38,10 +40,13 @@ export async function loadPrices(): Promise<void> {
   started = true;
   try {
     const manifest = await fetchManifest();
-    const recent = manifest.years.slice(-2);
+    // This year and last for the game, plus the year before so last year's
+    // return can start from its prior close.
+    const recent = manifest.years.slice(-3);
     files = await Promise.all(recent.map(fetchYear));
     rebuild(manifest);
     set({ kind: 'ready', manifest, loadedYears: recent, loadingAll: false });
+    if (wantAll) loadAllYears();
   } catch (e) {
     set({ kind: 'failed', error: e instanceof Error ? e.message : String(e) });
   }
@@ -49,6 +54,7 @@ export async function loadPrices(): Promise<void> {
 
 /** Loads every year, for a stock's full season history. */
 export async function loadAllYears(): Promise<void> {
+  wantAll = true;
   if (status.kind !== 'ready' || status.loadingAll) return;
   const { manifest, loadedYears } = status;
   const missing = manifest.years.filter((y) => !loadedYears.includes(y));

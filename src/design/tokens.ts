@@ -136,7 +136,7 @@ export const layout = {
   numberColumn: 72,
   wideNumberColumn: 88,
   rankColumn: 32,
-  recordColumn: 52,
+  recordColumn: 68,
   /** Width of the star and Draft button at the end of a draft row. */
   rowActions: 104,
   /** From this window width, lists show every number column. */

@@ -3,8 +3,8 @@
  *
  * One file per calendar year holds every stock's daily open and close,
  * aligned to that year's trading days, plus a small manifest listing the
- * years. Prices are adjusted for splits, not dividends: a week's score is a
- * price return, like the returns most stock pages show.
+ * years. Prices are adjusted for splits and spin-offs, not dividends: a
+ * week's score is a price return, like the returns most stock pages show.
  */
 import type { DateStr } from '@/domain/time';
 

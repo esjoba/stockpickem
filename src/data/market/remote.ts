@@ -2,7 +2,7 @@
  * Real prices: the yearly files published by the nightly job, loaded into a
  * MarketData the rest of the app uses exactly like the simulated one.
  *
- * The two most recent years load at start, which is all the game itself
+ * The three most recent years load at start, which is all the game itself
  * needs. Older years load when a stock page asks for its full history.
  */
 import type { DateStr } from '@/domain/time';
@@ -10,8 +10,11 @@ import type { DateStr } from '@/domain/time';
 import { BENCHMARK_TICKER, PRICE_FILE_VERSION, manifestPath, yearPath, type PriceManifest, type PriceYearFile } from './priceFile';
 import { BENCHMARK_SYMBOL, makeSeries, type DailyBar, type MarketData, type PriceSeries } from './types';
 
-/** Where the nightly job publishes: the `data` branch of the public repository. */
-export const PRICE_BASE_URL = 'https://raw.githubusercontent.com/esjoba/stockpickem/data';
+/**
+ * Where the nightly job publishes: the `data` branch of the public repository.
+ * EXPO_PUBLIC_PRICE_BASE_URL points the app elsewhere, such as files built locally.
+ */
+export const PRICE_BASE_URL = process.env.EXPO_PUBLIC_PRICE_BASE_URL ?? 'https://raw.githubusercontent.com/esjoba/stockpickem/data';
 
 export class RemoteMarket implements MarketData {
   readonly source = 'alpaca' as const;

@@ -1,10 +1,11 @@
 /// <reference types="node" />
 /**
  * Downloads daily prices for the S&P 500 from Alpaca and writes the yearly
- * price files and manifest the app reads.
+ * price files and manifest the app reads. Prices are adjusted for splits and
+ * spin-offs, not dividends.
  *
- * It rebuilds every year each run. That takes a little over a hundred
- * requests, well inside the free plan's 200 a minute, and it means a stock
+ * It rebuilds every year each run, in two adjustments. That takes a few
+ * hundred requests, inside the free plan's 200 a minute with retries, and it means a stock
  * split is applied to the whole history the same night.
  *
  *   npx tsx scripts/sync-prices.ts --out ./out --from 2016
@@ -28,6 +29,42 @@ import { dailyBars } from './lib/alpaca';
 
 const BATCH = 100;
 
+/**
+ * An overnight move this large is not a market move but a different company
+ * behind a reused ticker (SN before SharkNinja listed, for example). History
+ * before it is dropped.
+ */
+const REUSED_TICKER_JUMP = 5;
+/** So is a long silence: DOW was Dow Chemical until 2017, then Dow Inc. from 2019. */
+const REUSED_TICKER_GAP_DAYS = 31;
+/**
+ * Alpaca fills such a silence with copies of the last price (DOW sat at 66.65
+ * for 19 months), so a long run of unchanged days counts as one too.
+ */
+const FROZEN_RUN_DAYS = 20;
+
+function dropReusedHistory(symbol: string, byDay: Map<string, [number, number]>): Map<string, [number, number]> {
+  const days = [...byDay.keys()].sort();
+  let cut = 0;
+  let frozen = 0;
+  for (let i = 1; i < days.length; i++) {
+    const [open, close] = byDay.get(days[i])!;
+    const prevClose = byDay.get(days[i - 1])![1];
+    const r = open / prevClose;
+    const gap = (Date.parse(days[i]) - Date.parse(days[i - 1])) / 86_400_000;
+    if (r > REUSED_TICKER_JUMP || r < 1 / REUSED_TICKER_JUMP || gap > REUSED_TICKER_GAP_DAYS) cut = i;
+    if (open === prevClose && close === prevClose) {
+      frozen++;
+    } else {
+      if (frozen >= FROZEN_RUN_DAYS) cut = i;
+      frozen = 0;
+    }
+  }
+  if (cut === 0) return byDay;
+  console.warn(`${symbol}: dropped history before ${days[cut]}, which looks like another company`);
+  return new Map(days.slice(cut).map((d) => [d, byDay.get(d)!]));
+}
+
 function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(`--${name}`);
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
@@ -47,14 +84,26 @@ async function main() {
   const prices = new Map<string, Map<string, [number, number]>>();
   for (let i = 0; i < symbols.length; i += BATCH) {
     const batch = symbols.slice(i, i + BATCH);
-    const bars = await dailyBars(batch, `${fromYear}-01-01`, asOf);
-    for (const [symbol, list] of bars) {
+    // Spin-off adjustment keeps a spin-off from looking like a crash, but
+    // Alpaca's factors are sometimes wrong (IP in December 2026 went
+    // negative). Fetch both and fall back to split-only when that happens.
+    const [withSpinOffs, splitOnly] = await Promise.all([
+      dailyBars(batch, `${fromYear}-01-01`, asOf, 'split,spin-off'),
+      dailyBars(batch, `${fromYear}-01-01`, asOf, 'split'),
+    ]);
+    for (const symbol of batch) {
+      let list = withSpinOffs.get(symbol);
+      if (list && list.some((b) => !(b.o > 0 && b.c > 0))) {
+        console.warn(`${symbol}: spin-off adjusted prices are not all positive; using split-adjusted only`);
+        list = splitOnly.get(symbol);
+      }
+      if (!list?.length) continue;
       const byDay = new Map<string, [number, number]>();
       for (const b of list) {
         const d = newYorkDate(new Date(new Date(b.t).getTime() + 12 * 3_600_000));
-        if (d <= asOf) byDay.set(d, [round(b.o), round(b.c)]);
+        if (d <= asOf && b.o > 0 && b.c > 0) byDay.set(d, [round(b.o), round(b.c)]);
       }
-      prices.set(symbol, byDay);
+      prices.set(symbol, dropReusedHistory(symbol, byDay));
     }
     console.log(`Fetched ${Math.min(i + BATCH, symbols.length)} of ${symbols.length} symbols`);
   }

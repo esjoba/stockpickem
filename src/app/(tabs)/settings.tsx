@@ -50,7 +50,7 @@ export default function SettingsScreen() {
 
         <Card>
           <Text variant="heading">Data</Text>
-          <KeyValue label="Prices" value={market.source === 'simulated' ? 'Simulated' : 'Alpaca, split-adjusted'} />
+          <KeyValue label="Prices" value={market.source === 'simulated' ? 'Simulated' : 'Alpaca, adjusted for splits and spin-offs'} />
           <KeyValue label="Latest close" value={shortDateYear(market.asOf)} />
           {prices.kind === 'ready' ? (
             <KeyValue label="Years loaded" value={`${prices.loadedYears[0]} to ${prices.loadedYears[prices.loadedYears.length - 1]}`} />

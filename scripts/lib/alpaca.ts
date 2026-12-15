@@ -46,25 +46,27 @@ async function getPage(url: string): Promise<BarsResponse> {
 }
 
 /**
- * Daily bars for many symbols between two dates, split-adjusted, from the
+ * Daily bars for many symbols between two dates, adjusted for splits and
+ * spin-offs, from the
  * consolidated (SIP) feed. Follows pagination until done.
  */
+export type Adjustment = 'split' | 'split,spin-off';
+
 export async function dailyBars(
   symbols: readonly string[],
   start: string,
   end: string,
-  onPage?: (pages: number) => void,
+  adjustment: Adjustment,
 ): Promise<Map<string, AlpacaBar[]>> {
   const out = new Map<string, AlpacaBar[]>();
   let token: string | null = null;
-  let pages = 0;
   do {
     const params = new URLSearchParams({
       symbols: symbols.join(','),
       timeframe: '1Day',
       start,
       end,
-      adjustment: 'split',
+      adjustment,
       feed: 'sip',
       limit: String(PAGE_LIMIT),
       sort: 'asc',
@@ -77,7 +79,17 @@ export async function dailyBars(
       out.set(symbol, list);
     }
     token = page.next_page_token;
-    onPage?.(++pages);
   } while (token);
+
+  // Alpaca can leave a symbol out of a many-symbol request (DOW, for one)
+  // while returning it when asked alone. Ask again for any that are missing.
+  if (symbols.length > 1) {
+    for (const s of symbols) {
+      if (out.has(s)) continue;
+      const single = await dailyBars([s], start, end, adjustment);
+      const bars = single.get(s);
+      if (bars?.length) out.set(s, bars);
+    }
+  }
   return out;
 }
