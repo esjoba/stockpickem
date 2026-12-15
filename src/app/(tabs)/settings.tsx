@@ -34,7 +34,7 @@ export default function SettingsScreen() {
           <Text variant="heading">How it works</Text>
           <Stack gap="sm">
             <Text variant="small">
-              {`Each team drafts ${s.rosterSize} S&P 500 stocks in a snake draft in December, with at most ${s.sectorCap} from any one sector.`}
+              {`Each team drafts ${s.rosterSize} S&P 500 stocks in a snake draft in December, with room for each sector sized by its share of the index. Big sectors like technology get 3 spots, small ones like utilities get 1.`}
             </Text>
             <Text variant="small">
               {`Every week you start ${s.starters} and bench ${s.rosterSize - s.starters}. Lineups lock when the Tokyo market opens on Monday, which is Sunday evening in Europe and the Americas.`}

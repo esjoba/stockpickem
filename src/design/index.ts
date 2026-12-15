@@ -28,3 +28,4 @@ export { Stat, type StatProps } from './components/Stat';
 export { TopBar, type TopBarProps } from './components/TopBar';
 export { BarStrip, type BarStripProps } from './components/BarStrip';
 export { KeyValue, type KeyValueProps } from './components/KeyValue';
+export { Points, type PointsProps } from './components/Points';

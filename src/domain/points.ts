@@ -1,0 +1,129 @@
+/**
+ * Points: how a stock's week becomes fantasy points.
+ *
+ * By default a stock earns one point per percent it gains (and loses one per
+ * percent it falls), a bonus for finishing in the top three of its sector
+ * that week, and a bigger one for the top three of the whole S&P 500. Ranks
+ * are taken across the whole index, not just the stocks people started, so a
+ * stock's points never depend on who else is in your league.
+ *
+ * League admins can change every number here.
+ */
+import type { MarketData } from '@/data/market/types';
+import { STOCKS, getStock, type Sector } from '@/data/universe';
+
+import { periodReturn } from './scoring';
+import type { DateStr } from './time';
+
+export interface ScoringSettings {
+  /** Points per percentage point of return. */
+  pointsPerPercent: number;
+  /** Bonus for first, second, third... in the stock's own sector. */
+  sectorBonus: number[];
+  /** Bonus for first, second, third... across the whole S&P 500. */
+  overallBonus: number[];
+}
+
+export const DEFAULT_SCORING: ScoringSettings = {
+  pointsPerPercent: 1,
+  sectorBonus: [3, 2, 1],
+  overallBonus: [6, 4, 2],
+};
+
+/** Every stock's return in a week and where it ranked. */
+export interface WeekBoard {
+  returns: Map<string, number>;
+  /** 1-based rank across the index. */
+  overallRank: Map<string, number>;
+  /** 1-based rank within the stock's sector. */
+  sectorRank: Map<string, number>;
+  /** Stocks with a price in the week, by sector, for "3rd of 21". */
+  sectorSize: Map<Sector, number>;
+}
+
+const boards = new Map<string, WeekBoard>();
+
+export function weekBoard(market: MarketData, days: readonly DateStr[]): WeekBoard {
+  const key = `${market.id}:${days[0]}:${days.length}`;
+  const hit = boards.get(key);
+  if (hit) return hit;
+  const returns = new Map<string, number>();
+  for (const s of STOCKS) {
+    const r = periodReturn(market.series(s.symbol), days);
+    if (r) returns.set(s.symbol, r.ret);
+  }
+  // Highest return first; ties broken by ticker so ranks are stable.
+  const sorted = [...returns.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const overallRank = new Map<string, number>();
+  const sectorRank = new Map<string, number>();
+  const sectorSize = new Map<Sector, number>();
+  sorted.forEach(([symbol], i) => {
+    overallRank.set(symbol, i + 1);
+    const sector = getStock(symbol).sector;
+    const n = (sectorSize.get(sector) ?? 0) + 1;
+    sectorSize.set(sector, n);
+    sectorRank.set(symbol, n);
+  });
+  const board = { returns, overallRank, sectorRank, sectorSize };
+  boards.set(key, board);
+  return board;
+}
+
+export interface StockPoints {
+  symbol: string;
+  ret: number;
+  fromReturn: number;
+  sectorBonus: number;
+  overallBonus: number;
+  total: number;
+  overallRank: number;
+  sectorRank: number;
+}
+
+export function stockPoints(board: WeekBoard, symbol: string, scoring: ScoringSettings): StockPoints | null {
+  const ret = board.returns.get(symbol);
+  if (ret === undefined) return null;
+  const overallRank = board.overallRank.get(symbol)!;
+  const sectorRank = board.sectorRank.get(symbol)!;
+  const fromReturn = ret * 100 * scoring.pointsPerPercent;
+  const sectorBonus = scoring.sectorBonus[sectorRank - 1] ?? 0;
+  const overallBonus = scoring.overallBonus[overallRank - 1] ?? 0;
+  return {
+    symbol,
+    ret,
+    fromReturn,
+    sectorBonus,
+    overallBonus,
+    total: fromReturn + sectorBonus + overallBonus,
+    overallRank,
+    sectorRank,
+  };
+}
+
+export interface LineupPoints {
+  /** Sum of the starters' points. Null before the week has a trading day. */
+  total: number | null;
+  parts: Array<{ symbol: string; points: StockPoints | null }>;
+}
+
+export function lineupPoints(
+  market: MarketData,
+  starters: readonly string[],
+  days: readonly DateStr[],
+  scoring: ScoringSettings,
+): LineupPoints {
+  const board = weekBoard(market, days);
+  const parts = starters.map((symbol) => ({ symbol, points: stockPoints(board, symbol, scoring) }));
+  const priced = parts.filter((p) => p.points !== null);
+  const total = priced.length === 0 ? null : priced.reduce((s, p) => s + p.points!.total, 0);
+  return { total, parts };
+}
+
+export type Outcome = 'win' | 'loss' | 'tie';
+
+/** Points are compared to a hundredth; closer than that is a tie. */
+export function outcome(mine: number, theirs: number): Outcome {
+  const a = Math.round(mine * 100);
+  const b = Math.round(theirs * 100);
+  return a > b ? 'win' : a < b ? 'loss' : 'tie';
+}

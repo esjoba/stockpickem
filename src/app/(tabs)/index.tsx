@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 
-import { Avatar, Card, Delta, Divider, Row, Screen, Stack, Text, countdown, localMoment, ordinal, record } from '@/design';
+import { Avatar, Card, Points, Divider, Row, Screen, Stack, Text, countdown, localMoment, ordinal, record } from '@/design';
 import { DEMO_LEAGUE, LEAGUES, teamById, userTeam } from '@/game/league';
 import { matchupFor, standings } from '@/game/season';
 import { useLeague, type LeagueView } from '@/game/useLeague';
@@ -51,13 +51,13 @@ function LeagueCard({ view }: { view: LeagueView }) {
         <Row gap="md" justify="between">
           <Row gap="sm">
             <Avatar initials={me.initials} color={me.color} size="sm" ring />
-            <Delta value={mine.score.total} variant="heading" />
+            <Points value={mine.score.total} variant="heading" />
           </Row>
           <Text variant="caption" color="textFaint">
             vs
           </Text>
           <Row gap="sm">
-            <Delta value={theirs.score.total} variant="heading" />
+            <Points value={theirs.score.total} variant="heading" />
             <Avatar initials={opp.initials} color={opp.color} size="sm" />
           </Row>
         </Row>

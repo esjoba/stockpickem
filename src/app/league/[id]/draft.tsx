@@ -25,7 +25,7 @@ import {
   sectorPalette,
   space,
 } from '@/design';
-import { SECTORS, SECTOR_SHORT } from '@/data/universe';
+import { SECTORS, SECTOR_SHORT, type Sector } from '@/data/universe';
 import { checkPick, pickPosition, sectorCounts } from '@/domain/draft';
 import { teamById, userTeam } from '@/game/league';
 import { draftBoard } from '@/game/rankings';
@@ -122,7 +122,7 @@ function DraftRoom({
       <Card>
         <Text variant="title">{`${draft.season} redraft`}</Text>
         <Text variant="small" color="textMuted">
-          {`A snake draft over ${settings.rosterSize} rounds, ${settings.pickSeconds} seconds a pick, at most ${settings.sectorCap} stocks from one sector. It has to finish before Week 1 locks ${phase.kind === 'offseason' ? localMoment(phase.firstLock) : ''}.`}
+          {`A snake draft over ${settings.rosterSize} rounds, ${settings.pickSeconds} seconds a pick, with sector spots sized by each sector's share of the index. It has to finish before Week 1 locks ${phase.kind === 'offseason' ? localMoment(phase.firstLock) : ''}.`}
         </Text>
         <Stack gap="xs">
           <Text variant="caption" color="textFaint">
@@ -254,7 +254,7 @@ function DraftRoom({
           <DraftBoard league={league} draft={draft} />
         </Stack>
       ) : null}
-      {tab === 'team' ? <MyDraftTeam roster={myRoster} sectorCap={settings.sectorCap} rosterSize={settings.rosterSize} leagueId={league.id} /> : null}
+      {tab === 'team' ? <MyDraftTeam roster={myRoster} sectorCaps={settings.sectorCaps} rosterSize={settings.rosterSize} leagueId={league.id} /> : null}
       {tab === 'queue' ? (
         <Stack gap="md">
           <Text variant="small" color="textMuted">
@@ -308,7 +308,7 @@ function DraftActions({ symbol, queued, canDraft, onQueue, onDraft }: { symbol: 
   );
 }
 
-function MyDraftTeam({ roster, sectorCap, rosterSize, leagueId }: { roster: string[]; sectorCap: number; rosterSize: number; leagueId: string }) {
+function MyDraftTeam({ roster, sectorCaps, rosterSize, leagueId }: { roster: string[]; sectorCaps: Record<Sector, number>; rosterSize: number; leagueId: string }) {
   const counts = sectorCounts(roster);
   return (
     <Stack gap="lg">
@@ -323,10 +323,10 @@ function MyDraftTeam({ roster, sectorCap, rosterSize, leagueId }: { roster: stri
                 </Text>
               </Stack>
               <Stack flex>
-                <Meter value={(counts.get(s) ?? 0) / sectorCap} tint={sectorPalette[s].fg} />
+                <Meter value={(counts.get(s) ?? 0) / sectorCaps[s]} tint={sectorPalette[s].fg} />
               </Stack>
               <Text variant="caption" color="textMuted" tabular>
-                {`${counts.get(s) ?? 0}/${sectorCap}`}
+                {`${counts.get(s) ?? 0}/${sectorCaps[s]}`}
               </Text>
             </Row>
           ))}

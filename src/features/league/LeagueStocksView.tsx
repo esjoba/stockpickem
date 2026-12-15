@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 
-import { Delta, Segmented } from '@/design';
+import { Delta, Points, Segmented } from '@/design';
 import { teamById } from '@/game/league';
 import { draftBoard } from '@/game/rankings';
 import { researchRows } from '@/game/research';
@@ -28,10 +28,10 @@ export function LeagueStocksView({ view }: { view: LeagueView }) {
       { key: 'week', label: 'Last week', value: (s) => rows.get(s)!.lastWeek, render: (s) => <Delta value={rows.get(s)!.lastWeek} /> },
       {
         key: 'avg',
-        label: `Avg wk ${ctx.season - 1}`,
+        label: `Pts/wk ${ctx.season - 1}`,
         wide: true,
-        value: (s) => board.get(s)!.avgWeek,
-        render: (s) => <Delta value={board.get(s)!.avgWeek} />,
+        value: (s) => board.get(s)!.avgPoints,
+        render: (s) => <Points value={board.get(s)!.avgPoints} />,
       },
       { key: 'ytd', label: 'This year', value: (s) => rows.get(s)!.ytd, render: (s) => <Delta value={rows.get(s)!.ytd} digits={1} /> },
     ],

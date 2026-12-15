@@ -8,6 +8,14 @@ export function pct(value: number | null | undefined, digits = 2): string {
   return `${sign}${Math.abs(rounded).toFixed(digits)}%`;
 }
 
+/** Fantasy points with one decimal and a sign: "+12.4". */
+export function pts(value: number | null | undefined, digits = 1): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '–';
+  const rounded = Number(value.toFixed(digits));
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '';
+  return `${sign}${Math.abs(rounded).toFixed(digits)}`;
+}
+
 /** A size of gap, such as a lead, without a sign. */
 export function pctGap(value: number, digits = 2): string {
   return `${(Math.abs(value) * 100).toFixed(digits)}%`;

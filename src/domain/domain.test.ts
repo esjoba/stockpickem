@@ -9,10 +9,12 @@ import { completeDraft, draftOrder, seasonContext, standings, weekMatchups } fro
 import { EMPTY_SEASON } from '@/state/store';
 
 import { isTradingDay, lastClosedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
-import { checkPick, sectorCounts, snakeOrder } from './draft';
+import { checkPick, checkSwap, sectorCounts, snakeOrder } from './draft';
 import { DEFAULT_SETTINGS } from './rules';
 import { roundRobin } from './schedule';
-import { outcome, periodReturn } from './scoring';
+import { periodReturn } from './scoring';
+import { DEFAULT_SCORING, outcome, stockPoints, weekBoard } from './points';
+import { capsFillRoster, sectorCapsFor } from './rules';
 import { makeSeries } from '@/data/market/types';
 
 test('NYSE holidays for 2026', () => {
@@ -64,13 +66,44 @@ test('snake order reverses every other round', () => {
   assert.deepEqual(snakeOrder(['a', 'b', 'c'], 3), ['a', 'b', 'c', 'c', 'b', 'a', 'a', 'b', 'c']);
 });
 
-test('sector cap blocks a fourth stock from one sector', () => {
+test('sector caps follow the size of each sector', () => {
+  const caps = sectorCapsFor(14);
+  assert.equal(caps['Information Technology'], 3);
+  assert.equal(caps.Industrials, 3);
+  assert.equal(caps.Financials, 3);
+  assert.equal(caps['Health Care'], 2);
+  assert.equal(caps.Energy, 1);
+  assert.equal(caps.Utilities, 1);
+  assert.ok(capsFillRoster(caps, 14));
+});
+
+test('sector cap blocks one stock too many', () => {
   const roster = ['AAPL', 'MSFT', 'NVDA'];
   assert.equal(getStock('ORCL').sector, 'Information Technology');
-  const r = checkPick('ORCL', roster, new Set(roster), DEFAULT_SETTINGS);
-  assert.equal(r.ok, false);
+  assert.equal(checkPick('ORCL', roster, new Set(roster), DEFAULT_SETTINGS).ok, false);
   assert.equal(checkPick('JPM', roster, new Set(roster), DEFAULT_SETTINGS).ok, true);
   assert.equal(checkPick('AAPL', [], new Set(['AAPL']), DEFAULT_SETTINGS).ok, false);
+  // Energy allows one: a second is refused, but swapping the first for it is fine.
+  assert.equal(checkPick('CVX', ['XOM'], new Set(['XOM']), DEFAULT_SETTINGS).ok, false);
+  assert.equal(checkSwap('XOM', 'CVX', ['XOM'], new Set(['XOM']), DEFAULT_SETTINGS).ok, true);
+});
+
+test('points: one per percent, plus sector and overall bonuses', () => {
+  const market = new SimulatedMarket('2026-06-12');
+  const week = seasonWeeks(2026).find((w) => w.monday === '2026-06-08')!;
+  const board = weekBoard(market, week.days);
+  const best = [...board.overallRank.entries()].find(([, r]) => r === 1)![0];
+  const p = stockPoints(board, best, DEFAULT_SCORING)!;
+  assert.equal(p.overallBonus, 6);
+  assert.equal(p.sectorBonus, 3);
+  assert.ok(Math.abs(p.fromReturn - p.ret * 100) < 1e-9);
+  assert.ok(Math.abs(p.total - (p.ret * 100 + 9)) < 1e-9);
+  // A stock outside the top three of everything gets only its return.
+  const plain = [...board.overallRank.entries()].find(([s, r]) => r > 3 && board.sectorRank.get(s)! > 3)![0];
+  const q = stockPoints(board, plain, DEFAULT_SCORING)!;
+  assert.equal(q.sectorBonus + q.overallBonus, 0);
+  // Every sector has exactly one sector winner.
+  assert.equal([...board.sectorRank.values()].filter((r) => r === 1).length, 11);
 });
 
 test('round robin meets everyone once', () => {
@@ -98,8 +131,8 @@ test('week return runs from the first open to the last close', () => {
   assert.ok(r);
   assert.equal(r.daysCounted, 2);
   assert.ok(Math.abs(r.ret - 0.1) < 1e-12);
-  assert.equal(outcome(0.01234, 0.01231), 'tie');
-  assert.equal(outcome(0.0125, 0.0123), 'win');
+  assert.equal(outcome(12.341, 12.339), 'tie');
+  assert.equal(outcome(12.35, 12.33), 'win');
 });
 
 test('a full auto draft respects every rule', () => {
@@ -114,7 +147,7 @@ test('a full auto draft respects every rule', () => {
   for (const t of DEMO_LEAGUE.teams) {
     const roster = picks.filter((p) => p.teamId === t.id).map((p) => p.symbol);
     assert.equal(roster.length, s.rosterSize);
-    for (const n of sectorCounts(roster).values()) assert.ok(n <= s.sectorCap);
+    for (const [sector, n] of sectorCounts(roster)) assert.ok(n <= s.sectorCaps[sector]);
   }
 });
 

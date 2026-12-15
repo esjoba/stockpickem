@@ -129,9 +129,9 @@ export function TeamView({ view }: { view: LeagueView }) {
             .map(([sector, n]) => (
               <Stack key={sector} gap="xxs" width={layout.sectorMeter}>
                 <Text variant="micro" tint={sectorPalette[sector].fg}>
-                  {`${SECTOR_SHORT[sector]} ${n}/${league.settings.sectorCap}`}
+                  {`${SECTOR_SHORT[sector]} ${n}/${league.settings.sectorCaps[sector]}`}
                 </Text>
-                <Meter value={n / league.settings.sectorCap} tint={sectorPalette[sector].fg} />
+                <Meter value={n / league.settings.sectorCaps[sector]} tint={sectorPalette[sector].fg} />
               </Stack>
             ))}
         </Row>
