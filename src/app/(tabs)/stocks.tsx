@@ -46,7 +46,7 @@ export default function StocksScreen() {
           <Stack gap="xs">
             <Row justify="between">
               <Text variant="display">Stocks</Text>
-              {market.source === 'simulated' ? <Badge label="SIMULATED PRICES" tone="highlight" /> : null}
+              {market.source === 'simulated' ? <Badge label="SIMULATED PRICES" tone="neutral" /> : null}
             </Row>
             <Text color="textMuted">Every stock in the S&P 500. Tap one for its history, grades and seasons.</Text>
           </Stack>

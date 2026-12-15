@@ -56,7 +56,7 @@ function JoinLeague() {
       </Pressable>
       <Row gap="sm">
         <Stack flex>
-          <TextField value={code} onChangeText={setCode} placeholder="Invite code" accessibilityLabel="Invite code" />
+          <TextField kind="code" value={code} onChangeText={setCode} placeholder="Invite code" accessibilityLabel="Invite code" />
         </Stack>
         <Button variant="secondary" label="Join" disabled={!clean} onPress={() => router.push(`/invite/${encodeURIComponent(clean)}`)} />
       </Row>

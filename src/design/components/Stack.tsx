@@ -62,6 +62,8 @@ export function Stack({
         backgroundColor: background ? colors[background] : undefined,
         borderRadius: rounded ? radii[rounded] : undefined,
         width,
+        // A fixed width never pushes past a narrow screen.
+        maxWidth: width ? '100%' : undefined,
       }}
     >
       {children}

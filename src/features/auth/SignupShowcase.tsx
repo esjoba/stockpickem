@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated } from 'react-native';
+import { Animated, Pressable } from 'react-native';
 
-import { Badge, Card, Divider, Points, Row, Stack, Text, TickerBadge } from '@/design';
+import { Badge, Card, Divider, PlayToggle, Points, Row, Stack, Text, TickerBadge, useReducedMotion } from '@/design';
 import { getStock } from '@/data/universe';
 import { initialsOf } from '@/game/myTeams';
 import { StockRow } from '@/features/StockRow';
@@ -35,23 +35,41 @@ const CROWN_MS = 3600;
  */
 export function SignupShowcase({ teamName }: { teamName: string }) {
   const [scene, setScene] = useState<Scene>('pick');
+  const [playing, setPlaying] = useState(true);
+  const reduced = useReducedMotion();
+  const live = playing && !reduced;
   const fade = useRef(new Animated.Value(0)).current;
   const name = teamName.trim() || 'Your team';
 
   useEffect(() => {
-    fade.setValue(0);
-    Animated.timing(fade, { toValue: 1, duration: 300, useNativeDriver: true }).start();
+    fade.setValue(reduced ? 1 : 0);
+    if (!reduced) Animated.timing(fade, { toValue: 1, duration: 300, useNativeDriver: true }).start();
+    if (!live) return;
     const ms = scene === 'pick' ? PICKS.length * PICK_MS + HOLD_MS : scene === 'compete' ? (DAYS.length + 1) * DAY_MS + HOLD_MS : CROWN_MS;
     const t = setTimeout(() => setScene(scene === 'pick' ? 'compete' : scene === 'compete' ? 'crown' : 'pick'), ms);
     return () => clearTimeout(t);
-  }, [scene, fade]);
+  }, [scene, fade, live, reduced]);
 
   return (
     <Stack gap="lg">
-      <Row gap="xs" wrap>
-        {STEPS.map((s, i) => (
-          <Badge key={s.scene} label={`${i + 1} ${s.label.toUpperCase()}`} tone={s.scene === scene ? 'accent' : 'neutral'} />
-        ))}
+      <Row gap="sm" justify="between" wrap>
+        <Row gap="xs" wrap flex>
+          {STEPS.map((s, i) => (
+            <Pressable
+              key={s.scene}
+              onPress={() => {
+                setScene(s.scene);
+                setPlaying(false);
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: s.scene === scene }}
+              accessibilityLabel={s.label}
+            >
+              <Badge label={`${i + 1} ${s.label.toUpperCase()}`} tone={s.scene === scene ? 'accent' : 'neutral'} />
+            </Pressable>
+          ))}
+        </Row>
+        <PlayToggle playing={live} onChange={setPlaying} accessibilityLabel="Showcase playback" />
       </Row>
       <Animated.View style={{ opacity: fade }}>
         {scene === 'pick' ? <PickScene name={name} /> : null}
@@ -72,7 +90,7 @@ export function SignupShowcase({ teamName }: { teamName: string }) {
   );
 }
 
-function PickScene({ name }: { name: string }) {
+export function PickScene({ name }: { name: string }) {
   const [count, setCount] = useState(0);
   useEffect(() => {
     if (count >= PICKS.length) return;

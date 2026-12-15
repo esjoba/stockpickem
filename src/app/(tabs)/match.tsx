@@ -26,7 +26,7 @@ export default function MatchScreen() {
           </Text>
         </Stack>
       </Row>
-      {clock.mode === 'demo' ? <Badge label="DEMO CLOCK" tone="highlight" /> : null}
+      {clock.mode === 'demo' ? <Badge label="DEMO CLOCK" tone="neutral" /> : null}
     </Row>
   ) : undefined;
 

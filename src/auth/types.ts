@@ -3,8 +3,9 @@
  * and the Supabase version are interchangeable.
  *
  * Sign-up is invite only: a player invites someone by email, the invitee
- * signs up from the link with a team name, confirms their email, and lands
- * signed in.
+ * signs up from the link with a team name and a password, confirms their
+ * email, and lands signed in. After that they sign in with email and
+ * password, or ask for a one-time link.
  */
 
 export interface Profile {
@@ -28,12 +29,21 @@ export type AuthResult<T = void> = { ok: true; value: T } | { ok: false; error: 
 export interface AuthClient {
   /** 'local' keeps accounts on this device, for development. */
   kind: 'local' | 'supabase';
-  /** Sends a confirmation link. The account exists once the link is opened. */
-  signUp(input: { email: string; teamName: string; invite: string }): Promise<AuthResult<{ devLink?: string }>>;
-  /** Sends a sign-in link to an existing player. */
-  signIn(email: string): Promise<AuthResult<{ devLink?: string }>>;
-  /** Finishes sign-up or sign-in from the link's query parameters. */
+  /**
+   * Makes the account and sends a confirmation link; it can be used once the
+   * link is opened. Where the backend skips confirmation, `profile` is set and
+   * the player is signed in straight away.
+   */
+  signUp(input: { email: string; password: string; teamName: string; invite: string }): Promise<AuthResult<{ devLink?: string; profile?: Profile }>>;
+  signIn(email: string, password: string): Promise<AuthResult<{ profile: Profile }>>;
+  /** Sends a one-time sign-in link to an existing player, for when they would rather not type a password. */
+  sendSignInLink(email: string): Promise<AuthResult<{ devLink?: string }>>;
+  /** Finishes sign-up or a link sign-in from the link's query parameters. */
   completeLink(params: Record<string, string | undefined>): Promise<AuthResult<{ profile: Profile; isNew: boolean; invite?: Invite }>>;
+  /** Emails a link to choose a new password. Succeeds whether or not the email has an account, so it can't be used to find players. */
+  requestPasswordReset(email: string): Promise<AuthResult<{ devLink?: string }>>;
+  /** Sets the new password from the reset link's query parameters, and signs in. */
+  completePasswordReset(params: Record<string, string | undefined>, password: string): Promise<AuthResult<{ profile: Profile }>>;
   signOut(): Promise<void>;
   lookupInvite(code: string): Promise<Invite | null>;
   /** Invites someone by email, to the game or to a league. */
@@ -51,5 +61,13 @@ export function teamNameProblem(value: string): string | undefined {
   const name = value.trim();
   if (name.length < TEAM_NAME_MIN) return 'Give your team a name.';
   if (name.length > TEAM_NAME_MAX) return `Keep it to ${TEAM_NAME_MAX} characters.`;
+  return undefined;
+}
+
+export const PASSWORD_MIN = 8;
+
+export function passwordProblem(value: string): string | undefined {
+  if (value.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`;
+  if (value.trim() !== value) return "Leave out spaces at the start and end.";
   return undefined;
 }

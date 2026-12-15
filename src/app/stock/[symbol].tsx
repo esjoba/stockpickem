@@ -115,7 +115,7 @@ function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: 
   }
 
   return (
-    <Screen header={<TopBar title={stock.name} onBack={onBack} right={market.source === 'simulated' ? <Badge label="SIMULATED" tone="highlight" /> : undefined} />}>
+    <Screen header={<TopBar title={stock.name} onBack={onBack} right={market.source === 'simulated' ? <Badge label="SIMULATED" tone="neutral" /> : undefined} />}>
       <Stack gap="xl">
         <Stack gap="md">
           <Row gap="md">

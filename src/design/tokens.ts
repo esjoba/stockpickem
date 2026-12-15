@@ -3,35 +3,41 @@ import { Platform } from 'react-native';
 /**
  * Design tokens: every colour, size and space the app uses.
  *
- * The look is Sleeper in daylight: cool white surfaces, bold numbers, rounded
- * cards, mint for action, and one colour per sector the way fantasy apps
- * colour positions. Screens never use literal values; they use these.
+ * Brand: "Crown and Ticker". Royal indigo is the brand and every action; green
+ * and red only ever mean a stock went up or down; gold is for winning, the
+ * crown, first place. Bricolage Grotesque sets the big headlines, Inter the
+ * rest, with tabular figures for every number. Screens never use literal
+ * values; they use these.
  */
 
 export const palette = {
-  snow: '#F4F6FA',
+  snow: '#F6F7FB',
   white: '#FFFFFF',
-  cloud: '#EBEEF4',
-  haze: '#E1E5EE',
-  fog: '#97A1B6',
-  slate: '#5A6580',
-  ink: '#101828',
+  cloud: '#EDEFF6',
+  haze: '#E2E5EF',
+  fog: '#5D6680',
+  slate: '#525B76',
+  ink: '#0E1330',
 
-  mint: '#2BD9B9',
-  mintDeep: '#078A74',
-  mintWash: '#DCF8F1',
+  royal: '#4B3CF0',
+  royalDeep: '#3A2BD8',
+  royalWash: '#ECEAFF',
 
-  gain: '#0B9466',
-  gainWash: '#E0F5EC',
-  loss: '#DF3B57',
-  lossWash: '#FCE6EA',
+  gain: '#06783F',
+  gainWash: '#E3F6EC',
+  loss: '#C41E3A',
+  lossWash: '#FDE8EC',
 
-  amber: '#E89B12',
-  amberWash: '#FDF1D9',
-  violet: '#6D5DF3',
-  violetWash: '#ECEAFE',
+  gold: '#FFB800',
+  goldDeep: '#8A5A00',
+  goldWash: '#FFF3D1',
 
-  scrim: 'rgba(16, 24, 40, 0.35)',
+  ember: '#B23B0A',
+  emberWash: '#FFEADF',
+
+  scrim: 'rgba(14, 19, 48, 0.4)',
+  /** The focus ring for keyboard users. */
+  focus: '#4B3CF0',
 } as const;
 
 /** Sector colours: a strong tone for text and a wash behind it. */
@@ -97,18 +103,36 @@ export const radius = {
   full: 999,
 } as const;
 
+/**
+ * Font files by weight, loaded in the root layout. Native platforms need one
+ * family per weight, so text picks the file rather than setting fontWeight.
+ */
+export const fontFiles = {
+  sans: {
+    '400': 'Inter_400Regular',
+    '500': 'Inter_500Medium',
+    '600': 'Inter_600SemiBold',
+    '700': 'Inter_700Bold',
+    '800': 'Inter_800ExtraBold',
+  },
+  display: {
+    '700': 'BricolageGrotesque_700Bold',
+    '800': 'BricolageGrotesque_800ExtraBold',
+  },
+} as const;
+
+const FALLBACK = Platform.select({ ios: 'System', android: 'sans-serif', default: 'system-ui, sans-serif' });
+
 export const fontFamily = {
-  sans: Platform.select({
-    ios: 'System',
-    android: 'sans-serif',
-    default: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
-  }),
+  /** For text outside the type scale. Prefer `font()`. */
+  sans: fontFiles.sans['400'],
+  fallback: FALLBACK,
 } as const;
 
 export const typeScale = {
-  hero: { fontSize: 40, lineHeight: 44, fontWeight: '800', letterSpacing: -1 },
-  display: { fontSize: 30, lineHeight: 36, fontWeight: '800', letterSpacing: -0.6 },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: -0.3 },
+  hero: { fontSize: 44, lineHeight: 48, fontWeight: '800', letterSpacing: -1.2 },
+  display: { fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: -0.8 },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.3 },
   heading: { fontSize: 17, lineHeight: 22, fontWeight: '700', letterSpacing: -0.1 },
   body: { fontSize: 15, lineHeight: 21, fontWeight: '400', letterSpacing: 0 },
   label: { fontSize: 14, lineHeight: 18, fontWeight: '700', letterSpacing: 0 },
@@ -118,6 +142,23 @@ export const typeScale = {
 } as const;
 
 export type TypeVariant = keyof typeof typeScale;
+export type FontWeight = '400' | '500' | '600' | '700' | '800';
+
+/** The big type is set in the display face. */
+const DISPLAY: ReadonlySet<TypeVariant> = new Set(['hero', 'display', 'title']);
+
+/**
+ * Everything a text style needs for a variant: size, line height, spacing and
+ * the font file for its weight. Use this anywhere text is styled.
+ */
+export function font(variant: TypeVariant, weight?: FontWeight) {
+  const { fontWeight, ...rest } = typeScale[variant];
+  const w = weight ?? (fontWeight as FontWeight);
+  const family = DISPLAY.has(variant)
+    ? (fontFiles.display[w as '700' | '800'] ?? fontFiles.display['800'])
+    : fontFiles.sans[w];
+  return { ...rest, fontFamily: family, fontWeight: 'normal' as const };
+}
 
 export const layout = {
   /** Horizontal page margin. */
@@ -164,10 +205,23 @@ export const layout = {
   /** The chart a matchup replay draws. */
   raceHeight: 180,
   searchHeight: 42,
+  /** Toasts sit this far above the bottom edge, clear of the tab bar. */
+  toastOffset: 84,
+  /** The confirm dialog. */
+  dialogWidth: 380,
+  /** The phone frames of the sign-in showcase. */
+  deviceFrame: { width: 340, height: 540, compactHeight: 360 },
 } as const;
 
 /** A raised surface, such as an open menu. */
 export const elevation = {
+  card: {
+    shadowColor: palette.ink,
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
   menu: {
     shadowColor: palette.ink,
     shadowOpacity: 0.16,
@@ -186,8 +240,16 @@ export const icon = {
 
 export const motion = {
   pressedOpacity: 0.65,
+  /** Quick changes of state, such as a fade. */
+  fastMs: 160,
+  /** Larger moves, such as a screen in a showcase sliding in. */
+  slowMs: 420,
   /** How long a computer manager takes to make a pick. */
   botPickMs: 900,
   /** One trading day of a matchup replay. */
   replayDayMs: 1100,
+  /** How long a toast stays. */
+  toastMs: 3200,
+  /** How long each slide of the sign-in showcase stays. */
+  showcaseSlideMs: 4200,
 } as const;

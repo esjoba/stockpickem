@@ -121,7 +121,7 @@ export function LineupEditor(props: LineupEditorProps) {
       </Card>
 
       {selected ? (
-        <Card tone="highlight" gap="sm">
+        <Card tone="accent" gap="sm">
           <Text variant="label">{`${selected} is selected`}</Text>
           <Text variant="small" color="textMuted">
             {starters.includes(selected) ? 'Tap Bench on a bench stock to switch places with it.' : 'Tap Start on a starter to switch places with it.'}

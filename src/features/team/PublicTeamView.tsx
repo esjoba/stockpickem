@@ -47,7 +47,7 @@ function CreatePublicTeam({ clock, defaultName }: { clock: GameClock; defaultNam
           {`Pick any fourteen S&P 500 stocks and start ten each week. Every public team is ranked on one leaderboard. Yours plays from ${weekLabel(start)}.`}
         </Text>
       </Stack>
-      <TextField value={name} onChangeText={setName} placeholder="Team name" accessibilityLabel="Team name" />
+      <TextField kind="name" value={name} onChangeText={setName} placeholder="Team name" accessibilityLabel="Team name" />
       <Stack gap="xs">
         <Text variant="label">A team to start with</Text>
         <Text variant="small" color="textMuted">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Avatar, Badge, Button, Card, Icon, Points, RaceChart, Row, Stack, Text, avatarPalette, motion, valueAt, type AvatarColor } from '@/design';
+import { Avatar, Badge, Button, Card, Icon, Points, RaceChart, Row, Stack, Text, avatarPalette, motion, useReducedMotion, valueAt, type AvatarColor } from '@/design';
 
 export interface ReplaySide {
   name: string;
@@ -46,9 +46,19 @@ export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = mot
   const [progress, setProgress] = useState(autoplay ? 0 : end);
   const [run, setRun] = useState(autoplay ? 1 : 0);
   const finished = useRef(false);
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     if (run === 0) return;
+    if (reduced) {
+      // No race: show the final standings straight away.
+      setProgress(end);
+      if (!finished.current) {
+        finished.current = true;
+        onFinish?.();
+      }
+      return;
+    }
     let frame = 0;
     const start = Date.now();
     finished.current = false;
@@ -66,7 +76,7 @@ export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = mot
     return () => cancelAnimationFrame(frame);
     // A new run restarts the clock; the other inputs are fixed for a replay.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run]);
+  }, [run, reduced]);
 
   const mine = valueAt(a, progress);
   const theirs = valueAt(b, progress);
@@ -84,7 +94,7 @@ export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = mot
           <Text variant="label" numberOfLines={1}>
             {s.name}
           </Text>
-          {leading ? <Badge label={done ? 'WINNER' : 'LEADS'} tone="accent" /> : null}
+          {leading ? <Badge label={done ? 'WINNER' : 'LEADS'} tone={done ? 'highlight' : 'accent'} /> : null}
         </Stack>
         {align === 'end' ? <Avatar initials={s.initials} color={s.color} size="md" ring={leading} /> : null}
       </Row>
