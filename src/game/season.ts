@@ -10,6 +10,7 @@ import { bestAvailable, pickPosition, rosters, snakeOrder, type Pick } from '@/d
 import { playoffWeeks } from '@/domain/rules';
 import { regularSeasonPairs } from '@/domain/schedule';
 import { lineupPoints, outcome, type LineupPoints } from '@/domain/points';
+import { rosterAt } from '@/domain/roster';
 import { addDays, type DateStr } from '@/domain/time';
 import type { SeasonSave } from '@/state/store';
 
@@ -108,7 +109,8 @@ export interface SeasonContext {
   market: MarketData;
   save: SeasonSave;
   draft: DraftState;
-  rosters: Map<string, string[]>;
+  /** Rosters as drafted. Use rosterFor for a week, which adds later swaps. */
+  draftRosters: Map<string, string[]>;
   weeks: SeasonWeek[];
   regularWeeks: number;
   /** Team order used for the round robin. */
@@ -124,7 +126,7 @@ export function seasonContext(league: League, season: number, phase: SeasonPhase
     market,
     save,
     draft,
-    rosters: rosters(draft.picks),
+    draftRosters: rosters(draft.picks),
     weeks,
     regularWeeks: weeks.length - playoffWeeks(league.settings),
     scheduleOrder: shuffle(
@@ -151,9 +153,23 @@ function trailingReturn(market: MarketData, symbol: string, before: DateStr, day
   return bars[i].c / bars[i - days].c - 1;
 }
 
+/** A team's roster in a week: its draft with every swap made before that week locked. */
+export function rosterFor(ctx: SeasonContext, teamId: string, week: number): string[] {
+  const drafted = ctx.draftRosters.get(teamId) ?? [];
+  const team = ctx.league.teams.find((t) => t.id === teamId);
+  return team?.isUser ? rosterAt(drafted, ctx.save.transactions ?? [], week) : drafted;
+}
+
+/** Who owns each stock in a week. */
+export function ownersAt(ctx: SeasonContext, week: number): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const teamId of ctx.draftRosters.keys()) for (const s of rosterFor(ctx, teamId, week)) out.set(s, teamId);
+  return out;
+}
+
 /** The starters a team plays in a week. */
 export function startersFor(ctx: SeasonContext, teamId: string, week: number): string[] {
-  const roster = ctx.rosters.get(teamId) ?? [];
+  const roster = rosterFor(ctx, teamId, week);
   const n = ctx.league.settings.starters;
   const team = ctx.league.teams.find((t) => t.id === teamId)!;
   if (team.isUser) {
@@ -240,7 +256,7 @@ export interface StandingRow {
 const standingsCache = new Map<string, StandingRow[]>();
 
 function lineupKey(ctx: SeasonContext): string {
-  return JSON.stringify(ctx.save.lineups);
+  return JSON.stringify([ctx.save.lineups, ctx.save.transactions ?? []]);
 }
 
 /** Regular-season standings from every final week up to `now`. */
@@ -322,6 +338,17 @@ export function champion(ctx: SeasonContext, now: Date): string | undefined {
   const final = weekMatchups(ctx, ctx.weeks.length, now).find((m) => m.kind === 'final');
   if (!final || final.status !== 'final') return undefined;
   return final.winner ?? final.home.teamId;
+}
+
+/**
+ * The week whose rosters a screen shows: the one the manager can still change,
+ * else the one being played, else the last.
+ */
+export function rosterWeek(ctx: SeasonContext, phase: SeasonPhase): number {
+  const edit = editableWeek(ctx, phase);
+  if (edit !== undefined) return edit;
+  if (phase.kind === 'live' && phase.season === ctx.season) return phase.week.week;
+  return ctx.weeks.length;
 }
 
 /** The week whose lineup the manager can still change, if any. */

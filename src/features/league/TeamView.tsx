@@ -23,7 +23,7 @@ import { SECTOR_SHORT } from '@/data/universe';
 import { sectorCounts } from '@/domain/draft';
 import { periodReturn } from '@/domain/scoring';
 import { userTeam } from '@/game/league';
-import { editableWeek, standings, startersFor } from '@/game/season';
+import { editableWeek, rosterFor, rosterWeek, standings, startersFor } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
 import { actions } from '@/state/store';
 import { StockRow } from '@/features/StockRow';
@@ -31,12 +31,12 @@ import { StockRow } from '@/features/StockRow';
 export function TeamView({ view }: { view: LeagueView }) {
   const { league, ctx, results, phase, now, market, openDraft } = view;
   const me = userTeam(league);
-  const roster = ctx.rosters.get(me.id) ?? [];
   const editWeek = editableWeek(ctx, phase);
   const [selected, setSelected] = useState<string | null>(null);
 
   // The lineup shown: the one being edited, or the live week's when nothing is editable.
-  const shownWeek = editWeek ?? (phase.kind === 'offseason' ? ctx.weeks.length : phase.week.week);
+  const shownWeek = rosterWeek(ctx, phase);
+  const roster = rosterFor(ctx, me.id, shownWeek);
   const starters = startersFor(ctx, me.id, shownWeek);
   const bench = roster.filter((s) => !starters.includes(s));
 

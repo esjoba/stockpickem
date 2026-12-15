@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { SimulatedMarket } from '@/data/market/simulated';
 import { getStock } from '@/data/universe';
 import { DEMO_LEAGUE } from '@/game/league';
+import { leaderboard, publicEditWeek, suggestedRoster } from '@/game/publicGame';
 import { completeDraft, draftOrder, seasonContext, standings, weekMatchups } from '@/game/season';
 import { EMPTY_SEASON } from '@/state/store';
 
@@ -12,6 +13,7 @@ import { isTradingDay, lastClosedTradingDay, nyseHolidays, phaseAt, seasonWeeks 
 import { checkPick, checkSwap, sectorCounts, snakeOrder } from './draft';
 import { DEFAULT_SETTINGS } from './rules';
 import { roundRobin } from './schedule';
+import { checkTransaction, fromWeekKey, recordTransaction, rosterAt, swapInLineup, weekKey } from './roster';
 import { periodReturn } from './scoring';
 import { DEFAULT_SCORING, outcome, stockPoints, weekBoard } from './points';
 import { capsFillRoster, sectorCapsFor } from './rules';
@@ -176,4 +178,44 @@ test('real price files read into a market and clip to a day', async () => {
   assert.equal(earlier.series('AAPL').bars.length, 2);
   assert.equal(earlier.asOf, '2025-12-31');
   assert.equal(m.series('MSFT').bars.length, 0);
+});
+
+test('transactions apply from their week on', () => {
+  const start = ['AAPL', 'MSFT', 'XOM'];
+  const txs = [
+    { week: 3, drop: 'XOM', add: 'CVX', at: 1 },
+    { week: 5, drop: 'CVX', add: 'COP', at: 2 },
+  ];
+  assert.deepEqual(rosterAt(start, txs, 2), ['AAPL', 'MSFT', 'XOM']);
+  assert.deepEqual(rosterAt(start, txs, 3), ['AAPL', 'MSFT', 'CVX']);
+  assert.deepEqual(rosterAt(start, txs, 9), ['AAPL', 'MSFT', 'COP']);
+  assert.deepEqual(swapInLineup(['MSFT', 'XOM'], 'XOM', 'CVX'), ['MSFT', 'CVX']);
+  assert.equal(checkTransaction('NVDA', 'CVX', start, new Set(), DEFAULT_SETTINGS).ok, false);
+  assert.equal(checkTransaction('XOM', 'CVX', start, new Set(['CVX']), DEFAULT_SETTINGS).ok, false);
+  assert.equal(checkTransaction('XOM', 'CVX', start, new Set(), DEFAULT_SETTINGS).ok, true);
+  assert.equal(weekKey(2027, 3), 202703);
+  assert.deepEqual(fromWeekKey(202703), { season: 2027, week: 3 });
+});
+
+test('a stock added and dropped in one week folds into one move', () => {
+  const a = recordTransaction([], { week: 4, drop: 'XOM', add: 'CVX', at: 1 });
+  const b = recordTransaction(a, { week: 4, drop: 'CVX', add: 'COP', at: 2 });
+  assert.deepEqual(b.map((t) => [t.drop, t.add]), [['XOM', 'COP']]);
+  assert.deepEqual(recordTransaction(b, { week: 4, drop: 'COP', add: 'XOM', at: 3 }), []);
+  assert.equal(recordTransaction(a, { week: 5, drop: 'CVX', add: 'COP', at: 2 }).length, 2);
+});
+
+test('public teams: edit week, a legal suggested roster and a ranked leaderboard', () => {
+  assert.equal(publicEditWeek(phaseAt(new Date('2026-12-15T12:00:00Z'))), 202701);
+  assert.equal(publicEditWeek(phaseAt(new Date('2026-06-10T12:00:00Z'))), weekKey(2026, phaseAt(new Date('2026-06-10T12:00:00Z')).kind === 'live' ? 24 : 23));
+  const market = new SimulatedMarket('2026-06-10');
+  const roster = suggestedRoster(market, 2026);
+  assert.equal(roster.length, DEFAULT_SETTINGS.rosterSize);
+  for (const [sector, n] of sectorCounts(roster)) assert.ok(n <= DEFAULT_SETTINGS.sectorCaps[sector]);
+  const mine = { name: 'Mine', startWeek: weekKey(2026, 10), start: roster, lineups: {}, transactions: [] };
+  const rows = leaderboard(market, 2026, new Date('2026-06-10T21:30:00Z'), mine);
+  assert.equal(rows.length, 25);
+  assert.ok(rows.every((r, i) => i === 0 || rows[i - 1].total >= r.total));
+  const me = rows.find((r) => r.isUser)!;
+  assert.ok(me.weeksPlayed > 0 && me.weeksPlayed < rows[0].weeksPlayed);
 });

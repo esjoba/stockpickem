@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import type { Pick } from '@/domain/draft';
+import { recordTransaction, type Transaction } from '@/domain/roster';
 
 export type ClockMode = 'live' | 'demo';
 
@@ -20,12 +21,29 @@ export interface SeasonSave {
   /** Stocks the user wants next, in order. */
   queue: string[];
   autopick: boolean;
+  /** Adds and drops after the draft, by week number. */
+  transactions?: Transaction[];
+}
+
+/**
+ * The user's public team: any stocks within the sector caps, on the public
+ * leaderboard against everyone who plays. It carries on from season to season,
+ * so its weeks are week keys (season * 100 + week).
+ */
+export interface PublicTeamSave {
+  name: string;
+  /** The first week it plays. */
+  startWeek: number;
+  start: string[];
+  lineups: Record<string, string[]>;
+  transactions: Transaction[];
 }
 
 export interface AppState {
   hydrated: boolean;
   clock: ClockMode;
   seasons: Record<string, SeasonSave>;
+  publicTeam?: PublicTeamSave;
 }
 
 const STORAGE_KEY = 'stockpickem:v1';
@@ -56,7 +74,7 @@ export async function hydrate() {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
     const saved = raw ? (JSON.parse(raw) as Partial<AppState>) : {};
-    state = { hydrated: true, clock: saved.clock ?? 'live', seasons: saved.seasons ?? {} };
+    state = { hydrated: true, clock: saved.clock ?? 'live', seasons: saved.seasons ?? {}, publicTeam: saved.publicTeam };
   } catch {
     state = { ...state, hydrated: true };
   }
@@ -116,8 +134,39 @@ export const actions = {
       queue: s.queue.includes(symbol) ? s.queue.filter((q) => q !== symbol) : [...s.queue, symbol],
     }));
   },
+  /** Swaps a stock from `tx.week` on and starts the new stock where the old one started. */
+  swapStock(leagueId: string, season: number, tx: Transaction, starters: string[]) {
+    updateSeason(leagueId, season, (s) => ({
+      ...s,
+      transactions: recordTransaction(s.transactions ?? [], tx),
+      lineups: { ...s.lineups, [String(tx.week)]: starters },
+    }));
+  },
+  createPublicTeam(team: PublicTeamSave) {
+    update((s) => ({ ...s, publicTeam: team }));
+  },
+  setPublicLineup(week: number, starters: string[]) {
+    update((s) => (s.publicTeam ? { ...s, publicTeam: { ...s.publicTeam, lineups: { ...s.publicTeam.lineups, [String(week)]: starters } } } : s));
+  },
+  swapPublicStock(tx: Transaction, starters: string[]) {
+    update((s) =>
+      s.publicTeam
+        ? {
+            ...s,
+            publicTeam: {
+              ...s.publicTeam,
+              transactions: recordTransaction(s.publicTeam.transactions, tx),
+              lineups: { ...s.publicTeam.lineups, [String(tx.week)]: starters },
+            },
+          }
+        : s,
+    );
+  },
   setAutopick(leagueId: string, season: number, autopick: boolean) {
     updateSeason(leagueId, season, (s) => ({ ...s, autopick }));
+  },
+  resetPublicTeam() {
+    update((s) => ({ ...s, publicTeam: undefined }));
   },
   resetLeague(leagueId: string) {
     update((s) => ({

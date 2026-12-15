@@ -25,7 +25,7 @@ import {
 } from '@/design';
 import { getStock } from '@/data/universe';
 import { teamById, userTeam } from '@/game/league';
-import { champion, matchupFor, standings, weekStatus, type Matchup, type TeamWeek } from '@/game/season';
+import { champion, matchupFor, rosterFor, standings, weekStatus, type Matchup, type TeamWeek } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
 
 import { TeamChip } from './TeamChip';
@@ -132,7 +132,7 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
   const sortParts = (t: TeamWeek) => [...t.score.parts].sort((a, b) => (b.points?.total ?? -Infinity) - (a.points?.total ?? -Infinity));
   const left = sortParts(mine);
   const right = sortParts(theirs);
-  const roster = view.ctx.rosters.get(me.id) ?? [];
+  const roster = rosterFor(view.ctx, me.id, m.week);
   const bench = roster.filter((s) => !mine.starters.includes(s));
 
   return (

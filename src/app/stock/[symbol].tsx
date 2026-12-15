@@ -33,6 +33,7 @@ import { loadAllYears } from '@/data/market/source';
 import { useGameClock } from '@/game/clock';
 import { getLeague, teamById } from '@/game/league';
 import { universeGrades } from '@/game/research';
+import { ownersAt, rosterWeek } from '@/game/season';
 import { useLeague } from '@/game/useLeague';
 
 type Range = '1M' | '6M' | 'YTD' | '1Y' | '5Y';
@@ -285,7 +286,7 @@ function Ownership({ leagueId, symbol }: { leagueId: string; symbol: string }) {
   if (!view || !league) return null;
   const ctx = view.openDraft && view.openDraft.status !== 'complete' ? null : view.ctx;
   let owner: string | undefined;
-  if (ctx) for (const [teamId, list] of ctx.rosters) if (list.includes(symbol)) owner = teamId;
+  if (ctx) owner = ownersAt(ctx, rosterWeek(ctx, view.phase)).get(symbol);
   const draftPick = view.openDraft?.picks.find((p) => p.symbol === symbol);
   const text = ctx
     ? owner
