@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import type { Pick } from '@/domain/draft';
+import type { Profile } from '@/auth/types';
 import type { ScoringSettings } from '@/domain/points';
 import { recordTransaction, type Transaction } from '@/domain/roster';
 
@@ -49,11 +50,17 @@ export interface AppState {
   activeTeam?: string;
   /** Scoring a league admin has changed, by league id. */
   leagueScoring: Record<string, ScoringSettings>;
+  /** The signed-in player, if any. */
+  profile?: Profile;
+  /** Leagues the player belongs to. */
+  leagues: string[];
+  /** Whether the first-run tour is done. */
+  onboarded: boolean;
 }
 
 const STORAGE_KEY = 'stockpickem:v1';
 
-let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {} };
+let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagues: [], onboarded: false };
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -82,6 +89,9 @@ export async function hydrate() {
     state = { hydrated: true, clock: saved.clock ?? 'live', seasons: saved.seasons ?? {}, publicTeam: saved.publicTeam,
       activeTeam: saved.activeTeam,
       leagueScoring: saved.leagueScoring ?? {},
+      profile: saved.profile,
+      leagues: saved.leagues ?? [],
+      onboarded: saved.onboarded ?? false,
     };
   } catch {
     state = { ...state, hydrated: true };
@@ -172,6 +182,19 @@ export const actions = {
   },
   setAutopick(leagueId: string, season: number, autopick: boolean) {
     updateSeason(leagueId, season, (s) => ({ ...s, autopick }));
+  },
+  signedIn(profile: Profile) {
+    update((s) => ({ ...s, profile }));
+  },
+  /** Signing out leaves this device's game data for the next sign-in. */
+  signedOut() {
+    update((s) => ({ ...s, profile: undefined }));
+  },
+  joinLeague(leagueId: string) {
+    update((s) => (s.leagues.includes(leagueId) ? s : { ...s, leagues: [...s.leagues, leagueId] }));
+  },
+  setOnboarded(onboarded: boolean) {
+    update((s) => ({ ...s, onboarded }));
   },
   setActiveTeam(team: string) {
     update((s) => ({ ...s, activeTeam: team }));

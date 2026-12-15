@@ -16,7 +16,7 @@ export default function TeamScreen() {
   // Asking for the public team before it exists shows the card that makes it.
   const wantsPublic = app.activeTeam === PUBLIC_TEAM || !active;
   const current = wantsPublic ? undefined : active;
-  const defaultName = userTeam(LEAGUES[0]).name;
+  const defaultName = app.profile?.teamName ?? userTeam(LEAGUES[0]).name;
 
   const trigger = (t: Pick<MyTeam, 'name' | 'initials' | 'color' | 'where'>) => (
     <Row gap="sm">

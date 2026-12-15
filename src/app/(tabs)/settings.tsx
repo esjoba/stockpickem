@@ -1,17 +1,39 @@
-import { Button, Card, KeyValue, Screen, Segmented, Stack, Text, shortDateYear } from '@/design';
+import { Button, Card, KeyValue, Row, Screen, Segmented, Stack, Text, shortDateYear } from '@/design';
 import { usePriceStatus } from '@/data/market/source';
 import { DEMO_NOW, useGameClock } from '@/game/clock';
 import { DEMO_LEAGUE } from '@/game/league';
-import { actions, type ClockMode } from '@/state/store';
+import { actions, useAppState, type ClockMode } from '@/state/store';
+import { auth } from '@/auth';
+import { router } from 'expo-router';
 
 export default function SettingsScreen() {
   const { mode, market } = useGameClock();
+  const { profile } = useAppState();
   const prices = usePriceStatus();
   const s = DEMO_LEAGUE.settings;
   return (
     <Screen>
       <Stack gap="xl">
         <Text variant="display">Settings</Text>
+
+        {profile ? (
+          <Card>
+            <Text variant="heading">Account</Text>
+            <KeyValue label="Team name" value={profile.teamName} />
+            <KeyValue label="Email" value={profile.email} />
+            <Row gap="sm" wrap>
+              <Button variant="secondary" icon="users" label="Invite a friend" onPress={() => router.push('/send-invite')} />
+              <Button
+                variant="quiet"
+                label="Sign out"
+                onPress={async () => {
+                  await auth.signOut();
+                  actions.signedOut();
+                }}
+              />
+            </Row>
+          </Card>
+        ) : null}
 
         <Card>
           <Text variant="heading">Clock</Text>

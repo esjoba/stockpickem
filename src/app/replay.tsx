@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { Button, Screen, Stack, Text, TopBar, weekday } from '@/design';
@@ -15,9 +15,12 @@ import { MatchReplay } from '@/features/match/MatchReplay';
 export default function ReplayScreen() {
   const clock = useGameClock();
   const { publicTeam } = useAppState();
+  const { next: then } = useLocalSearchParams<{ next?: string }>();
+  const touring = then === 'onboarding';
   const [done, setDone] = useState(false);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  const header = <TopBar title="Last week, replayed" onBack={back} />;
+  // During the tour there is no going back to the team step.
+  const header = <TopBar title="Last week, replayed" onBack={touring ? undefined : back} />;
 
   if (!publicTeam) {
     return (
@@ -36,7 +39,15 @@ export default function ReplayScreen() {
   return (
     <Screen
       header={header}
-      footer={done ? <Button block label={`Set my lineup for ${next}`} onPress={() => router.navigate('/')} /> : undefined}
+      footer={
+        done ? (
+          touring ? (
+            <Button block label="Continue the tour" onPress={() => router.replace({ pathname: '/onboarding', params: { step: 'leagues' } })} />
+          ) : (
+            <Button block label={`Set my lineup for ${next}`} onPress={() => router.navigate('/')} />
+          )
+        ) : undefined
+      }
     >
       <Stack gap="lg">
         <Stack gap="xs">

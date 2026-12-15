@@ -34,7 +34,7 @@ export function useMyTeams(): { teams: MyTeam[]; active: MyTeam | undefined } {
     const name = app.publicTeam.name;
     teams.push({ key: PUBLIC_TEAM, name, initials: initialsOf(name), color: 'sky', where: 'Public leaderboard' });
   }
-  for (const league of LEAGUES) {
+  for (const league of LEAGUES.filter((l) => app.leagues.includes(l.id))) {
     const t = userTeam(league);
     teams.push({ key: league.id, name: t.name, initials: t.initials, color: t.color, where: league.name, leagueId: league.id });
   }

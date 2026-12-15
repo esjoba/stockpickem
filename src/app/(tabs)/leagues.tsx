@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { Pressable } from 'react-native';
 
 import { Avatar, Button, Card, Divider, Points, Row, Screen, Stack, Text, TextField, layout } from '@/design';
 import { useGameClock } from '@/game/clock';
@@ -12,7 +13,9 @@ import { LeagueCard } from '@/features/league/LeagueCard';
 import { SeasonClockCard } from '@/features/SeasonClockCard';
 
 export default function LeaguesScreen() {
+  const { leagues } = useAppState();
   const view = useLeague(LEAGUES[0].id);
+  const inDemo = leagues.includes(LEAGUES[0].id);
   return (
     <Screen>
       <Stack gap="xl">
@@ -22,7 +25,12 @@ export default function LeaguesScreen() {
         </Stack>
         <Stack gap="md">
           <Text variant="heading">Your leagues</Text>
-          {view ? <LeagueCard view={view} /> : null}
+          {view && inDemo ? <LeagueCard view={view} /> : null}
+          {!inDemo ? (
+            <Text variant="small" color="textMuted">
+              You're not in a league yet. A league is a group of friends who draft in December and play each other every week.
+            </Text>
+          ) : null}
           <JoinLeague />
         </Stack>
         <LeaderboardCard />
@@ -41,6 +49,11 @@ function JoinLeague() {
       <Text variant="small" color="textMuted">
         Leagues are invite only. Open the link in your invite email, or paste its code here.
       </Text>
+      <Pressable onPress={() => router.push('/send-invite')} accessibilityRole="link">
+        <Text variant="label" color="accentText">
+          Invite a friend
+        </Text>
+      </Pressable>
       <Row gap="sm">
         <Stack flex>
           <TextField value={code} onChangeText={setCode} placeholder="Invite code" accessibilityLabel="Invite code" />

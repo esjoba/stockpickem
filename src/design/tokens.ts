@@ -124,6 +124,11 @@ export const layout = {
   gutter: space.lg,
   /** Content never gets wider than this on large screens. */
   maxContentWidth: 760,
+  maxWideWidth: 1120,
+  /** Side by side from this width, such as the sign-up form and its showcase. */
+  splitBreakpoint: 900,
+  /** The sign-up and sign-in forms. */
+  authFormWidth: 400,
   hitTarget: 44,
   border: 1,
   borderStrong: 2,
