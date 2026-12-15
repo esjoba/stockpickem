@@ -1,7 +1,9 @@
 /**
- * Accounts on Supabase. Sign-up and sign-in are email links (no passwords).
- * The invite code and team name travel as user metadata, and the database
- * refuses a new account without a valid invite (see supabase/migrations).
+ * Accounts on Supabase: email and password, with a confirmation email at
+ * sign-up and email links for a forgotten password or a password-free
+ * sign-in. The invite code and team name travel as user metadata, and the
+ * database refuses a new account without a valid invite (see
+ * supabase/migrations).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -25,10 +27,22 @@ export function supabase(url: string, anonKey: string): SupabaseClient {
   return client;
 }
 
-/** Where the email link opens the app: the web origin, or the app's own scheme. */
-function callbackUrl(): string {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') return `${window.location.origin}/auth/callback`;
-  return Linking.createURL('/auth/callback');
+/** Where an email link opens the app: the web origin, or the app's own scheme. */
+function appUrl(path: '/auth/callback' | '/reset-password'): string {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') return `${window.location.origin}${path}`;
+  return Linking.createURL(path);
+}
+
+/** Supabase's messages, in the app's voice. */
+function friendly(message: string): string {
+  if (/invalid login credentials/i.test(message)) return "That email and password don't match. Try again or reset your password.";
+  if (/email not confirmed/i.test(message)) return 'Confirm your email first: open the link we sent when you signed up.';
+  if (/already registered|already exists/i.test(message)) return 'There is already an account for that email. Sign in instead.';
+  if (/signups not allowed|user not found/i.test(message)) return 'No account uses that email. Ask a player to invite you.';
+  if (/rate limit|too many/i.test(message)) return 'Too many tries in a short time. Wait a minute and try again.';
+  if (/database error saving new user/i.test(message)) return "That invite doesn't match this email. Use the email your invite went to.";
+  if (/password should be|weak password/i.test(message)) return 'Choose a longer password, with at least 8 characters.';
+  return message;
 }
 
 async function profileFor(db: SupabaseClient, id: string, email: string): Promise<Profile> {
@@ -49,19 +63,46 @@ export function supabaseAuth(url: string, anonKey: string): AuthClient {
   return {
     kind: 'supabase',
 
-    async signUp({ email, teamName, invite }) {
+    async signUp({ email, password, teamName, invite }) {
       if (!(await lookupInvite(invite))) return { ok: false, error: "That invite code doesn't work. Check the link in your invite email." };
-      const { error } = await db.auth.signInWithOtp({
+      const { data, error } = await db.auth.signUp({
         email,
-        options: { shouldCreateUser: true, emailRedirectTo: callbackUrl(), data: { team_name: teamName, invite: invite.trim().toUpperCase() } },
+        password,
+        options: { emailRedirectTo: appUrl('/auth/callback'), data: { team_name: teamName, invite: invite.trim().toUpperCase() } },
       });
-      return error ? { ok: false, error: error.message } : { ok: true, value: {} };
+      if (error) return { ok: false, error: friendly(error.message) };
+      // With email confirmation turned off in Supabase, the account is ready now.
+      if (data.session && data.user) return { ok: true, value: { profile: await profileFor(db, data.user.id, data.user.email ?? email) } };
+      return { ok: true, value: {} };
     },
 
-    async signIn(email) {
-      const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: callbackUrl() } });
-      if (error) return { ok: false, error: /signups not allowed|not found/i.test(error.message) ? 'No account uses that email. Sign up from your invite link.' : error.message };
+    async signIn(email, password) {
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+      if (error || !data.user) return { ok: false, error: friendly(error?.message ?? 'Sign-in failed. Try again.') };
+      return { ok: true, value: { profile: await profileFor(db, data.user.id, data.user.email ?? email) } };
+    },
+
+    async sendSignInLink(email) {
+      const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: appUrl('/auth/callback') } });
+      return error ? { ok: false, error: friendly(error.message) } : { ok: true, value: {} };
+    },
+
+    async requestPasswordReset(email) {
+      const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: appUrl('/reset-password') });
+      // Rate limits are worth reporting; anything about the account is not.
+      if (error && /rate limit|too many/i.test(error.message)) return { ok: false, error: friendly(error.message) };
       return { ok: true, value: {} };
+    },
+
+    async completePasswordReset(params, password) {
+      if (params.error_description) return { ok: false, error: params.error_description };
+      if (params.code) {
+        const { error } = await db.auth.exchangeCodeForSession(params.code);
+        if (error) return { ok: false, error: 'This reset link has expired, was already used, or was opened in another browser. Ask for a new one.' };
+      }
+      const { data, error } = await db.auth.updateUser({ password });
+      if (error || !data.user) return { ok: false, error: friendly(error?.message ?? 'Open the reset link from your email again.') };
+      return { ok: true, value: { profile: await profileFor(db, data.user.id, data.user.email ?? '') } };
     },
 
     async completeLink(params) {

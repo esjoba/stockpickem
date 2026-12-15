@@ -1,16 +1,19 @@
 import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { colors } from '@/design';
+import { colors, Toaster } from '@/design';
 import { loadPrices } from '@/data/market/source';
 import { hydrate, useAppState } from '@/state/store';
+import { documentTitle } from '@/features/pageTitles';
+
+export { ErrorBoundary } from '@/features/ErrorScreen';
 
 // Keep the splash up until fonts and saved data are ready, so nothing flashes.
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -34,6 +37,10 @@ export default function RootLayout() {
     hydrate();
     loadPrices();
   }, []);
+  const pathname = usePathname();
+  useEffect(() => {
+    if (typeof document !== 'undefined') document.title = documentTitle(pathname);
+  }, [pathname]);
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
@@ -69,6 +76,7 @@ export default function RootLayout() {
       ) : (
         <View style={{ flex: 1, backgroundColor: colors.background }} />
       )}
+      <Toaster />
     </SafeAreaProvider>
   );
 }

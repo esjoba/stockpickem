@@ -1,45 +1,118 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 
-import { Button, Screen, Stack, Text, TextField, layout } from '@/design';
+import { Button, Card, Divider, Logo, Row, Screen, Stack, Text, TextField, layout } from '@/design';
 import { auth, isEmail } from '@/auth';
+import { actions } from '@/state/store';
+import { AppShowcase } from '@/features/auth/AppShowcase';
+import { TextLink } from '@/features/auth/TextLink';
 
+/** Sign in with email and password, beside a showcase of the game for anyone new. */
 export default function SignInScreen() {
+  const { width } = useWindowDimensions();
+  const wide = width >= layout.splitBreakpoint;
   const [email, setEmail] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
+  const [busy, setBusy] = useState<'password' | 'link' | null>(null);
+  const [newHere, setNewHere] = useState(false);
 
   const submit = async () => {
-    if (!isEmail(email)) return setError('Enter the email you signed up with.');
-    setBusy(true);
-    setError(null);
-    const result = await auth.signIn(email.trim());
-    setBusy(false);
-    if (!result.ok) return setError(result.error);
+    const next = {
+      email: isEmail(email) ? undefined : 'Enter the email you signed up with.',
+      password: password ? undefined : 'Enter your password.',
+    };
+    setErrors(next);
+    if (next.email || next.password) return;
+    setBusy('password');
+    const result = await auth.signIn(email.trim(), password);
+    setBusy(null);
+    if (!result.ok) return setErrors({ form: result.error });
+    actions.signedIn(result.value.profile);
+  };
+
+  const sendLink = async () => {
+    if (!isEmail(email)) return setErrors({ email: 'Enter your email and we will send a one-time link.' });
+    setBusy('link');
+    setErrors({});
+    const result = await auth.sendSignInLink(email.trim());
+    setBusy(null);
+    if (!result.ok) return setErrors({ form: result.error });
     router.replace({ pathname: '/check-email', params: { email: email.trim(), dev: result.value.devLink ?? '', kind: 'signin' } });
   };
 
-  return (
-    <Screen>
-      <Stack gap="lg" width={layout.authFormWidth}>
+  const form = (
+    <Stack gap="xl" width={layout.authFormWidth}>
+      <Stack gap="lg">
+        <Logo wordmark />
         <Stack gap="xs">
-          <Text variant="hero">Sign in</Text>
-          <Text color="textMuted">We'll email you a link. No password to remember.</Text>
+          <Text variant="display">Sign in</Text>
+          <Text color="textMuted">Your team is waiting. Lineups lock on Monday.</Text>
         </Stack>
-        <TextField value={email} onChangeText={setEmail} placeholder="you@example.com" accessibilityLabel="Email" />
-        {error ? (
-          <Text variant="small" color="loss">
-            {error}
-          </Text>
-        ) : null}
-        <Button label={busy ? 'Sending' : 'Send me a link'} onPress={submit} disabled={busy} block />
-        <Pressable onPress={() => router.replace('/signup')} accessibilityRole="link">
-          <Text variant="label" color="accentText" align="center">
-            Got an invite? Sign up
-          </Text>
-        </Pressable>
       </Stack>
+
+      <Stack gap="md">
+        <TextField kind="email" label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" error={errors.email} returnKeyType="next" />
+        <Stack gap="sm">
+          <TextField kind="password" label="Password" value={password} onChangeText={setPassword} error={errors.password} onSubmit={submit} />
+          <Row justify="end">
+            <TextLink
+              label="Forgot password?"
+              onPress={() => router.push({ pathname: '/forgot-password', params: isEmail(email) ? { email: email.trim() } : {} })}
+            />
+          </Row>
+        </Stack>
+      </Stack>
+
+      {errors.form ? (
+        <Card tone="sunken" padding="md">
+          <Text variant="small" color="loss" role="alert">
+            {errors.form}
+          </Text>
+        </Card>
+      ) : null}
+
+      <Stack gap="sm">
+        <Button label="Sign in" onPress={submit} loading={busy === 'password'} disabled={busy === 'link'} block />
+        <Button variant="quiet" label="Email me a sign-in link instead" onPress={sendLink} loading={busy === 'link'} block />
+      </Stack>
+
+      <Divider />
+
+      <Stack gap="md">
+        <Row gap="xs" justify="center">
+          <Text variant="label" color="textMuted">
+            New to Stock Pick'em?
+          </Text>
+          <TextLink label="Sign up" onPress={() => setNewHere(true)} />
+        </Row>
+        {newHere ? (
+          <Card tone="accent" padding="md" gap="sm">
+            <Text variant="heading">Stock Pick'em is invite only</Text>
+            <Text variant="small" color="textMuted">
+              Ask a friend who already plays to invite you. They open Settings and choose Invite a friend, and your sign-up link arrives by email.
+            </Text>
+            <TextLink label="I have an invite code" onPress={() => router.push('/signup')} />
+          </Card>
+        ) : null}
+      </Stack>
+    </Stack>
+  );
+
+  return (
+    <Screen wide>
+      {wide ? (
+        <Row gap="xxxl" align="center">
+          {form}
+          <AppShowcase />
+        </Row>
+      ) : (
+        <Stack gap="xl" align="center">
+          <AppShowcase compact />
+          {form}
+        </Stack>
+      )}
     </Screen>
   );
 }

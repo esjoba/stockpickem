@@ -205,6 +205,12 @@ export const layout = {
   /** The chart a matchup replay draws. */
   raceHeight: 180,
   searchHeight: 42,
+  /** Toasts sit this far above the bottom edge, clear of the tab bar. */
+  toastOffset: 84,
+  /** The confirm dialog. */
+  dialogWidth: 380,
+  /** The phone frames of the sign-in showcase. */
+  deviceFrame: { width: 340, height: 540, compactHeight: 360 },
 } as const;
 
 /** A raised surface, such as an open menu. */
@@ -242,4 +248,8 @@ export const motion = {
   botPickMs: 900,
   /** One trading day of a matchup replay. */
   replayDayMs: 1100,
+  /** How long a toast stays. */
+  toastMs: 3200,
+  /** How long each slide of the sign-in showcase stays. */
+  showcaseSlideMs: 4200,
 } as const;

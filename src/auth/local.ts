@@ -3,6 +3,9 @@
  * Emails are not sent: the confirmation link is handed back as `devLink`
  * and the check-email screen offers it. The invite code DEMO always works
  * and joins the demo league.
+ *
+ * Passwords are kept as a salted hash, but a weak one: this store is for
+ * trying the app on one device, never for real accounts.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -13,14 +16,18 @@ const KEY = 'stockpickem:local-auth:v1';
 interface Pending {
   token: string;
   email: string;
+  kind?: 'signup' | 'link' | 'reset';
   teamName?: string;
   invite?: string;
+  passwordHash?: string;
 }
 
 interface LocalDb {
   accounts: Profile[];
   pending: Pending[];
   invites: Invite[];
+  /** Password hashes by email. */
+  passwords?: Record<string, string>;
 }
 
 export const DEMO_INVITE: Invite = {
@@ -48,6 +55,16 @@ function token(): string {
   return Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
 }
 
+/** FNV-1a over the salted password. Fine for a dev store on one device, nothing more. */
+function hash(email: string, password: string): string {
+  let h = 0x811c9dc5;
+  for (const ch of `stockpickem:${email}:${password}`) {
+    h ^= ch.charCodeAt(0);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16);
+}
+
 function normal(email: string): string {
   return email.trim().toLowerCase();
 }
@@ -62,33 +79,49 @@ async function findInvite(code: string): Promise<Invite | null> {
 export const localAuth: AuthClient = {
   kind: 'local',
 
-  async signUp({ email, teamName, invite }) {
+  async signUp({ email, password, teamName, invite }) {
     const found = await findInvite(invite);
     if (!found) return { ok: false, error: "That invite code doesn't work. Check the link in your invite email." };
     const db = await load();
-    if (db.accounts.some((a) => a.email === normal(email))) {
+    const e = normal(email);
+    if (db.accounts.some((a) => a.email === e)) {
       return { ok: false, error: 'There is already an account for that email. Sign in instead.' };
     }
     const t = token();
-    db.pending = [...db.pending.filter((p) => p.email !== normal(email)), { token: t, email: normal(email), teamName: teamName.trim(), invite: found.code }];
+    db.pending = [...db.pending.filter((p) => p.email !== e), { token: t, email: e, kind: 'signup', teamName: teamName.trim(), invite: found.code, passwordHash: hash(e, password) }];
     await save(db);
     return { ok: true, value: { devLink: `/auth/callback?token=${t}` } };
   },
 
-  async signIn(email) {
+  async signIn(email, password) {
     const db = await load();
-    if (!db.accounts.some((a) => a.email === normal(email))) {
-      return { ok: false, error: 'No account uses that email. Sign up from your invite link.' };
+    const e = normal(email);
+    const profile = db.accounts.find((a) => a.email === e);
+    const stored = db.passwords?.[e];
+    if (!profile || !stored || stored !== hash(e, password)) {
+      if (db.pending.some((p) => p.email === e && p.kind === 'signup')) {
+        return { ok: false, error: 'Confirm your email first: open the link we sent when you signed up.' };
+      }
+      return { ok: false, error: "That email and password don't match. Try again or reset your password." };
+    }
+    return { ok: true, value: { profile } };
+  },
+
+  async sendSignInLink(email) {
+    const db = await load();
+    const e = normal(email);
+    if (!db.accounts.some((a) => a.email === e)) {
+      return { ok: false, error: 'No account uses that email. Ask a player to invite you.' };
     }
     const t = token();
-    db.pending = [...db.pending.filter((p) => p.email !== normal(email)), { token: t, email: normal(email) }];
+    db.pending = [...db.pending.filter((p) => p.email !== e), { token: t, email: e, kind: 'link' }];
     await save(db);
     return { ok: true, value: { devLink: `/auth/callback?token=${t}` } };
   },
 
   async completeLink(params) {
     const db = await load();
-    const pending = db.pending.find((p) => p.token === params.token);
+    const pending = db.pending.find((p) => p.token === params.token && p.kind !== 'reset');
     if (!pending) return { ok: false, error: 'This link has expired or was already used.' };
     db.pending = db.pending.filter((p) => p !== pending);
     let profile = db.accounts.find((a) => a.email === pending.email);
@@ -97,9 +130,32 @@ export const localAuth: AuthClient = {
       profile = { id: `local-${token()}`, email: pending.email, teamName: pending.teamName ?? 'My Team' };
       db.accounts.push(profile);
     }
+    if (pending.passwordHash) db.passwords = { ...db.passwords, [pending.email]: pending.passwordHash };
     await save(db);
     const invite = pending.invite ? ((await findInvite(pending.invite)) ?? undefined) : undefined;
     return { ok: true, value: { profile, isNew, invite } };
+  },
+
+  async requestPasswordReset(email) {
+    const db = await load();
+    const e = normal(email);
+    // Same answer either way, as on a real backend; only a known email gets a link.
+    if (!db.accounts.some((a) => a.email === e)) return { ok: true, value: {} };
+    const t = token();
+    db.pending = [...db.pending.filter((p) => !(p.email === e && p.kind === 'reset')), { token: t, email: e, kind: 'reset' }];
+    await save(db);
+    return { ok: true, value: { devLink: `/reset-password?token=${t}` } };
+  },
+
+  async completePasswordReset(params, password) {
+    const db = await load();
+    const pending = db.pending.find((p) => p.token === params.token && p.kind === 'reset');
+    const profile = pending && db.accounts.find((a) => a.email === pending.email);
+    if (!pending || !profile) return { ok: false, error: 'This reset link has expired or was already used. Ask for a new one.' };
+    db.pending = db.pending.filter((p) => p !== pending);
+    db.passwords = { ...db.passwords, [profile.email]: hash(profile.email, password) };
+    await save(db);
+    return { ok: true, value: { profile } };
   },
 
   async signOut() {},

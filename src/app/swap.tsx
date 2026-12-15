@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 
-import { Button, Delta, Icon, PageColumn, Points, Screen, Stack, Text, TopBar, layout } from '@/design';
+import { Button, Delta, Icon, PageColumn, Points, Screen, Stack, Text, TopBar, layout, toast } from '@/design';
 import { getStock } from '@/data/universe';
 import { checkTransaction, swapInLineup } from '@/domain/roster';
 import { useGameClock } from '@/game/clock';
@@ -102,6 +102,7 @@ export default function SwapScreen() {
     const starters = swapInLineup(setup.starters, drop, choice);
     if (team === PUBLIC_TEAM) actions.swapPublicStock(tx, starters);
     else actions.swapStock(team, setup.season, tx, starters);
+    toast(`${choice} in for ${drop} from next lock`);
     back();
   };
 

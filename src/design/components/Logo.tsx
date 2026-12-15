@@ -21,7 +21,7 @@ export interface LogoProps {
 /** The Stock Pick'em mark, with the name beside it when there is room. */
 export function Logo({ size = 32, wordmark }: LogoProps) {
   const mark = (
-    <Svg width={size} height={size} viewBox="0 0 32 32" accessibilityElementsHidden importantForAccessibility="no">
+    <Svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
       <Rect width={32} height={32} rx={9} fill={palette.royal} />
       <Path d={LOGO_PATHS.crown} fill={palette.white} />
       <Path d={LOGO_PATHS.base} fill={palette.white} />

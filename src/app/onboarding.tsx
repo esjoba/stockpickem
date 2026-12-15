@@ -91,7 +91,7 @@ function TeamStep({ onNext }: { onNext: () => void }) {
         title="Set your team for the week"
         body={`Your team is fourteen S&P 500 stocks, and ten start each week. It plays the public leaderboard against everyone, from ${weekLabel(start)}. Here's a team to start with. Swap any stock later on the Team tab.`}
       />
-      <TextField value={name} onChangeText={setName} placeholder="Team name" accessibilityLabel="Team name" />
+      <TextField kind="name" value={name} onChangeText={setName} placeholder="Team name" accessibilityLabel="Team name" />
       <Row gap="xs" wrap>
         {roster.map((s) => (
           <TickerBadge key={s} symbol={s} sector={getStock(s).sector} />

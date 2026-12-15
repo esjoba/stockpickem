@@ -50,7 +50,7 @@ export default function SendInviteScreen() {
             accessibilityLabel="Invite to"
           />
         ) : null}
-        <TextField value={email} onChangeText={setEmail} placeholder="friend@example.com" accessibilityLabel="Friend's email" />
+        <TextField kind="email" label="Their email" value={email} onChangeText={setEmail} placeholder="friend@example.com" />
         {error ? (
           <Text variant="small" color="loss">
             {error}

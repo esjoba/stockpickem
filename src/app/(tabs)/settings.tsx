@@ -1,4 +1,6 @@
-import { Button, Card, KeyValue, Row, Screen, Segmented, Stack, Text, shortDateYear } from '@/design';
+import { useState } from 'react';
+
+import { Button, Card, ConfirmDialog, KeyValue, Row, Screen, Segmented, Stack, Text, shortDateYear, toast } from '@/design';
 import { usePriceStatus } from '@/data/market/source';
 import { DEMO_NOW, useGameClock } from '@/game/clock';
 import { DEMO_LEAGUE } from '@/game/league';
@@ -11,6 +13,7 @@ export default function SettingsScreen() {
   const { profile } = useAppState();
   const prices = usePriceStatus();
   const s = DEMO_LEAGUE.settings;
+  const [asking, setAsking] = useState<'signOut' | 'reset' | null>(null);
   return (
     <Screen>
       <Stack gap="xl">
@@ -26,17 +29,14 @@ export default function SettingsScreen() {
               <Button
                 variant="quiet"
                 label="Sign out"
-                onPress={async () => {
-                  await auth.signOut();
-                  actions.signedOut();
-                }}
+                onPress={() => setAsking('signOut')}
               />
             </Row>
           </Card>
         ) : null}
 
         <Card>
-          <Text variant="heading">Clock</Text>
+          <Text variant="heading">Testing clock</Text>
           <Text variant="small" color="textMuted">
             {`Live follows today's date. The demo clock stops on ${shortDateYear(DEMO_NOW.toISOString().slice(0, 10))}, a Wednesday evening mid-season, so you can try a live matchup while the real season is off.`}
           </Text>
@@ -90,13 +90,38 @@ export default function SettingsScreen() {
         </Card>
 
         <Card>
-          <Text variant="heading">Reset</Text>
+          <Text variant="heading">Reset demo league</Text>
           <Text variant="small" color="textMuted">
             Clears your draft picks, lineups and queue in the demo league.
           </Text>
-          <Button variant="secondary" label="Reset league" onPress={() => actions.resetLeague(DEMO_LEAGUE.id)} />
+          <Button variant="secondary" label="Reset league" onPress={() => setAsking('reset')} />
         </Card>
       </Stack>
+      <ConfirmDialog
+        visible={asking === 'signOut'}
+        title="Sign out?"
+        message="Your team and picks stay saved. Sign in again with your email and password."
+        confirmLabel="Sign out"
+        onCancel={() => setAsking(null)}
+        onConfirm={async () => {
+          setAsking(null);
+          await auth.signOut();
+          actions.signedOut();
+        }}
+      />
+      <ConfirmDialog
+        visible={asking === 'reset'}
+        title="Reset the demo league?"
+        message="This clears your draft picks, lineups and queue in the demo league. It cannot be undone."
+        confirmLabel="Reset league"
+        destructive
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          setAsking(null);
+          actions.resetLeague(DEMO_LEAGUE.id);
+          toast('Demo league reset');
+        }}
+      />
     </Screen>
   );
 }

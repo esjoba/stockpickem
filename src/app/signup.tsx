@@ -1,9 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { Button, Card, Row, Screen, Stack, Text, TextField, colors, layout, radius, space } from '@/design';
-import { auth, isEmail, teamNameProblem, type Invite } from '@/auth';
+import { auth, isEmail, passwordProblem, teamNameProblem, type Invite } from '@/auth';
+import { actions } from '@/state/store';
+import { TextLink } from '@/features/auth/TextLink';
 import { SignupShowcase } from '@/features/auth/SignupShowcase';
 
 /** Sign-up from an invite: team name and email on the left, the showcase on the right. */
@@ -13,6 +15,7 @@ export default function SignUpScreen() {
   const wide = width >= layout.splitBreakpoint;
   const [teamName, setTeamName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [code, setCode] = useState(params.invite ?? '');
   const [invite, setInvite] = useState<Invite | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,13 +32,23 @@ export default function SignUpScreen() {
   }, [code]);
 
   const submit = async () => {
-    const problem = teamNameProblem(teamName) ?? (!isEmail(email) ? 'Enter the email your invite went to.' : undefined) ?? (!invite ? 'Stock Pick\'em is invite only. Add the code from your invite.' : undefined);
+    const problem =
+      teamNameProblem(teamName) ??
+      (!isEmail(email) ? 'Enter the email your invite went to.' : undefined) ??
+      passwordProblem(password) ??
+      (!invite ? "Stock Pick'em is invite only. Add the code from your invite." : undefined);
     if (problem) return setError(problem);
     setBusy(true);
     setError(null);
-    const result = await auth.signUp({ email: email.trim(), teamName: teamName.trim(), invite: code.trim() });
+    const result = await auth.signUp({ email: email.trim(), password, teamName: teamName.trim(), invite: code.trim() });
     setBusy(false);
     if (!result.ok) return setError(result.error);
+    if (result.value.profile) {
+      // The backend skipped email confirmation: straight in, to make a team.
+      actions.setOnboarded(false);
+      if (invite?.leagueId) actions.joinLeague(invite.leagueId);
+      return actions.signedIn(result.value.profile);
+    }
     router.replace({ pathname: '/check-email', params: { email: email.trim(), dev: result.value.devLink ?? '', kind: 'signup' } });
   };
 
@@ -53,29 +66,21 @@ export default function SignUpScreen() {
           </Text>
         </Card>
       ) : null}
-      <Stack gap="sm">
-        <Text variant="label">Team name</Text>
-        <TextField value={teamName} onChangeText={setTeamName} placeholder="Bull Run" accessibilityLabel="Team name" />
-        <Text variant="label">Email</Text>
-        <TextField value={email} onChangeText={setEmail} placeholder="you@example.com" accessibilityLabel="Email" />
+      <Stack gap="md">
+        <TextField kind="name" label="Team name" value={teamName} onChangeText={setTeamName} placeholder="Bull Run" returnKeyType="next" />
+        <TextField kind="email" label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" hint="The one your invite went to." returnKeyType="next" />
+        <TextField kind="newPassword" label="Password" value={password} onChangeText={setPassword} hint="At least 8 characters." onSubmit={params.invite ? submit : undefined} />
         {!params.invite ? (
-          <>
-            <Text variant="label">Invite code</Text>
-            <TextField value={code} onChangeText={setCode} placeholder="From your invite email" accessibilityLabel="Invite code" />
-          </>
+          <TextField kind="code" label="Invite code" value={code} onChangeText={setCode} placeholder="From your invite email" onSubmit={submit} />
         ) : null}
       </Stack>
       {error ? (
-        <Text variant="small" color="loss">
+        <Text variant="small" color="loss" role="alert">
           {error}
         </Text>
       ) : null}
-      <Button label={busy ? 'Sending' : 'Submit'} onPress={submit} disabled={busy} block />
-      <Pressable onPress={() => router.replace('/signin')} accessibilityRole="link">
-        <Text variant="label" color="accentText" align="center">
-          Already playing? Sign in
-        </Text>
-      </Pressable>
+      <Button label="Create my account" onPress={submit} loading={busy} block />
+      <TextLink label="Already playing? Sign in" align="center" onPress={() => router.replace('/signin')} />
     </Stack>
   );
 
