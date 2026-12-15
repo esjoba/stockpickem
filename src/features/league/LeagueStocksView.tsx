@@ -1,0 +1,66 @@
+import { router } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+
+import { Delta, Segmented } from '@/design';
+import { teamById } from '@/game/league';
+import { draftBoard } from '@/game/rankings';
+import { researchRows } from '@/game/research';
+import type { LeagueView } from '@/game/useLeague';
+import { StockList, type StockColumn } from '@/features/StockList';
+
+type Key = 'week' | 'ytd' | 'avg';
+type Show = 'all' | 'free';
+
+/** Every stock with who owns it in this league. */
+export function LeagueStocksView({ view }: { view: LeagueView }) {
+  const { league, ctx, market } = view;
+  const [show, setShow] = useState<Show>('all');
+  const owner = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const [teamId, list] of ctx.rosters) for (const s of list) map.set(s, teamById(league, teamId).name);
+    return map;
+  }, [ctx, league]);
+  const rows = useMemo(() => new Map(researchRows(market).map((r) => [r.symbol, r])), [market]);
+  const board = useMemo(() => new Map(draftBoard(market, ctx.season).map((r) => [r.symbol, r])), [market, ctx.season]);
+
+  const columns = useMemo<Array<StockColumn<Key>>>(
+    () => [
+      { key: 'week', label: 'Last week', value: (s) => rows.get(s)!.lastWeek, render: (s) => <Delta value={rows.get(s)!.lastWeek} /> },
+      {
+        key: 'avg',
+        label: `Avg wk ${ctx.season - 1}`,
+        wide: true,
+        value: (s) => board.get(s)!.avgWeek,
+        render: (s) => <Delta value={board.get(s)!.avgWeek} />,
+      },
+      { key: 'ytd', label: 'This year', value: (s) => rows.get(s)!.ytd, render: (s) => <Delta value={rows.get(s)!.ytd} digits={1} /> },
+    ],
+    [rows, board, ctx.season],
+  );
+  const include = useCallback((s: string) => show === 'all' || !owner.has(s), [show, owner]);
+
+  return (
+    <StockList
+      columns={columns}
+      sorts={[
+        { value: 'week', label: 'Last week' },
+        { value: 'avg', label: 'Avg week' },
+        { value: 'ytd', label: 'This year' },
+      ]}
+      include={include}
+      detail={(s) => (owner.has(s) ? `On ${owner.get(s)}` : 'Not on a team')}
+      onPress={(s) => router.push(`/stock/${s}?league=${league.id}`)}
+      extraFilter={
+        <Segmented<Show>
+          options={[
+            { value: 'all', label: 'All' },
+            { value: 'free', label: 'Not on a team' },
+          ]}
+          value={show}
+          onChange={setShow}
+          accessibilityLabel="Show"
+        />
+      }
+    />
+  );
+}
