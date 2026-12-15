@@ -20,6 +20,8 @@ export interface PriceSeries {
  */
 export interface MarketData {
   source: 'simulated' | 'alpaca';
+  /** Identifies this exact data, for caches: source, version and last day. */
+  id: string;
   /** The last trading day included. Nothing after it is visible. */
   asOf: DateStr;
   series(symbol: string): PriceSeries;

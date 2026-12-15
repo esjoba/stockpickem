@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { getSeason, useAppState } from '@/state/store';
 
 import { useGameClock, type GameClock } from './clock';
-import { getLeague, type League } from './league';
+import { getLeague, withScoring, type League } from './league';
 import { getDraft, seasonContext, type DraftState, type SeasonContext } from './season';
 
 export interface LeagueView extends GameClock {
@@ -20,7 +20,9 @@ export interface LeagueView extends GameClock {
 export function useLeague(leagueId: string, tickMs?: number): LeagueView | undefined {
   const clock = useGameClock(tickMs);
   const app = useAppState();
-  const league = getLeague(leagueId);
+  const base = getLeague(leagueId);
+  const scoring = app.leagueScoring[leagueId];
+  const league = useMemo(() => (base ? withScoring(base, scoring) : undefined), [base, scoring]);
   const { phase, market } = clock;
 
   return useMemo(() => {

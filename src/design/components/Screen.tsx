@@ -15,14 +15,16 @@ export interface ScreenProps {
   footer?: ReactNode;
   /** Leave out the top safe-area inset, when a navigator header already covers it. */
   underHeader?: boolean;
+  /** A wider column, for screens laid out side by side on a large display. */
+  wide?: boolean;
 }
 
-function Column({ children, fill, flush }: { children: ReactNode; fill?: boolean; flush?: boolean }) {
+function Column({ children, fill, flush, wide }: { children: ReactNode; fill?: boolean; flush?: boolean; wide?: boolean }) {
   return (
     <View
       style={{
         width: '100%',
-        maxWidth: layout.maxContentWidth,
+        maxWidth: wide ? layout.maxWideWidth : layout.maxContentWidth,
         alignSelf: 'center',
         paddingHorizontal: flush ? 0 : layout.gutter,
         flex: fill ? 1 : undefined,
@@ -33,7 +35,7 @@ function Column({ children, fill, flush }: { children: ReactNode; fill?: boolean
   );
 }
 
-export function Screen({ children, scroll = true, header, footer, underHeader }: ScreenProps) {
+export function Screen({ children, scroll = true, header, footer, underHeader, wide }: ScreenProps) {
   return (
     <SafeAreaView
       edges={underHeader ? ['left', 'right'] : ['top', 'left', 'right']}
@@ -46,7 +48,7 @@ export function Screen({ children, scroll = true, header, footer, underHeader }:
       ) : null}
       {scroll ? (
         <ScrollView contentContainerStyle={{ paddingVertical: space.lg, paddingBottom: space.xxxl }} keyboardShouldPersistTaps="handled">
-          <Column>{children}</Column>
+          <Column wide={wide}>{children}</Column>
         </ScrollView>
       ) : (
         <View style={{ flex: 1 }}>{children}</View>

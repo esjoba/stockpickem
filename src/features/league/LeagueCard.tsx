@@ -1,0 +1,67 @@
+import { router } from 'expo-router';
+import type { ReactNode } from 'react';
+
+import { Avatar, Card, Divider, Points, Row, Stack, Text, countdown, localMoment, ordinal, record } from '@/design';
+import { teamById, userTeam } from '@/game/league';
+import { matchupFor, standings } from '@/game/season';
+import type { LeagueView } from '@/game/useLeague';
+
+/** A league at a glance: where the team stands and this week's matchup. Opens the league. */
+export function LeagueCard({ view }: { view: LeagueView }) {
+  const { league, ctx, results, phase, now, openDraft } = view;
+  const me = userTeam(league);
+  const table = standings(results, now);
+  const myRow = table.find((r) => r.teamId === me.id)!;
+  const rank = table.indexOf(myRow) + 1;
+
+  let status: string;
+  let matchupLine: ReactNode = null;
+  if (openDraft && openDraft.status !== 'complete') {
+    status =
+      openDraft.status === 'live'
+        ? `The ${openDraft.season} draft is under way.`
+        : `The ${openDraft.season} redraft is open. Draft before Week 1 locks in ${countdown(phase.kind === 'offseason' ? phase.firstLock.getTime() - now.getTime() : 0)}.`;
+  } else if (phase.kind === 'offseason') {
+    status = `Drafted for ${ctx.season}. Week 1 locks ${localMoment(phase.firstLock)}.`;
+  } else {
+    const m = matchupFor(ctx, me.id, phase.week.week, now);
+    status = phase.kind === 'live' ? `Week ${phase.week.week} is live.` : `Week ${phase.week.week} locks ${localMoment(phase.week.lockAt)}.`;
+    if (m) {
+      const mine = m.home.teamId === me.id ? m.home : m.away;
+      const theirs = m.home.teamId === me.id ? m.away : m.home;
+      const opp = teamById(league, theirs.teamId);
+      matchupLine = (
+        <Row gap="md" justify="between">
+          <Row gap="sm">
+            <Avatar initials={me.initials} color={me.color} size="sm" ring />
+            <Points value={mine.score.total} variant="heading" />
+          </Row>
+          <Text variant="caption" color="textFaint">
+            vs
+          </Text>
+          <Row gap="sm">
+            <Points value={theirs.score.total} variant="heading" />
+            <Avatar initials={opp.initials} color={opp.color} size="sm" />
+          </Row>
+        </Row>
+      );
+    }
+  }
+
+  return (
+    <Card onPress={() => router.push(`/league/${league.id}`)} accessibilityLabel={`Open ${league.name}`}>
+      <Row gap="md">
+        <Avatar initials="FC" color="indigo" size="lg" />
+        <Stack flex shrink gap="xxs">
+          <Text variant="title">{league.name}</Text>
+          <Text variant="small" color="textMuted">
+            {`${league.teams.length} teams. ${me.name} is ${ordinal(rank)} at ${record(myRow.wins, myRow.losses, myRow.ties)} in ${results.season}.`}
+          </Text>
+        </Stack>
+      </Row>
+      <Divider />
+      <Text variant="label">{status}</Text>
+      {matchupLine}
+    </Card>
+  );
+}

@@ -8,6 +8,14 @@ export function pct(value: number | null | undefined, digits = 2): string {
   return `${sign}${Math.abs(rounded).toFixed(digits)}%`;
 }
 
+/** Fantasy points with one decimal and a sign: "+12.4". */
+export function pts(value: number | null | undefined, digits = 1): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '–';
+  const rounded = Number(value.toFixed(digits));
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '';
+  return `${sign}${Math.abs(rounded).toFixed(digits)}`;
+}
+
 /** A size of gap, such as a lead, without a sign. */
 export function pctGap(value: number, digits = 2): string {
   return `${(Math.abs(value) * 100).toFixed(digits)}%`;
@@ -62,4 +70,9 @@ export function ordinal(n: number): string {
   const s = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;
   return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
+}
+
+/** The weekday of a date, such as "Wed". */
+export function weekday(d: string, long = false): string {
+  return new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: long ? 'long' : 'short', timeZone: 'UTC' });
 }

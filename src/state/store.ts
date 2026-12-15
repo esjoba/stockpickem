@@ -7,6 +7,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import type { Pick } from '@/domain/draft';
+import type { Profile } from '@/auth/types';
+import type { ScoringSettings } from '@/domain/points';
+import { recordTransaction, type Transaction } from '@/domain/roster';
 
 export type ClockMode = 'live' | 'demo';
 
@@ -20,17 +23,44 @@ export interface SeasonSave {
   /** Stocks the user wants next, in order. */
   queue: string[];
   autopick: boolean;
+  /** Adds and drops after the draft, by week number. */
+  transactions?: Transaction[];
+}
+
+/**
+ * The user's public team: any stocks within the sector caps, on the public
+ * leaderboard against everyone who plays. It carries on from season to season,
+ * so its weeks are week keys (season * 100 + week).
+ */
+export interface PublicTeamSave {
+  name: string;
+  /** The first week it plays. */
+  startWeek: number;
+  start: string[];
+  lineups: Record<string, string[]>;
+  transactions: Transaction[];
 }
 
 export interface AppState {
   hydrated: boolean;
   clock: ClockMode;
   seasons: Record<string, SeasonSave>;
+  publicTeam?: PublicTeamSave;
+  /** The team the Team tab shows: 'public' or a league id. */
+  activeTeam?: string;
+  /** Scoring a league admin has changed, by league id. */
+  leagueScoring: Record<string, ScoringSettings>;
+  /** The signed-in player, if any. */
+  profile?: Profile;
+  /** Leagues the player belongs to. */
+  leagues: string[];
+  /** Whether the first-run tour is done. */
+  onboarded: boolean;
 }
 
 const STORAGE_KEY = 'stockpickem:v1';
 
-let state: AppState = { hydrated: false, clock: 'live', seasons: {} };
+let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagues: [], onboarded: false };
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -56,7 +86,13 @@ export async function hydrate() {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
     const saved = raw ? (JSON.parse(raw) as Partial<AppState>) : {};
-    state = { hydrated: true, clock: saved.clock ?? 'live', seasons: saved.seasons ?? {} };
+    state = { hydrated: true, clock: saved.clock ?? 'live', seasons: saved.seasons ?? {}, publicTeam: saved.publicTeam,
+      activeTeam: saved.activeTeam,
+      leagueScoring: saved.leagueScoring ?? {},
+      profile: saved.profile,
+      leagues: saved.leagues ?? [],
+      onboarded: saved.onboarded ?? false,
+    };
   } catch {
     state = { ...state, hydrated: true };
   }
@@ -116,8 +152,63 @@ export const actions = {
       queue: s.queue.includes(symbol) ? s.queue.filter((q) => q !== symbol) : [...s.queue, symbol],
     }));
   },
+  /** Swaps a stock from `tx.week` on and starts the new stock where the old one started. */
+  swapStock(leagueId: string, season: number, tx: Transaction, starters: string[]) {
+    updateSeason(leagueId, season, (s) => ({
+      ...s,
+      transactions: recordTransaction(s.transactions ?? [], tx),
+      lineups: { ...s.lineups, [String(tx.week)]: starters },
+    }));
+  },
+  createPublicTeam(team: PublicTeamSave) {
+    update((s) => ({ ...s, publicTeam: team }));
+  },
+  setPublicLineup(week: number, starters: string[]) {
+    update((s) => (s.publicTeam ? { ...s, publicTeam: { ...s.publicTeam, lineups: { ...s.publicTeam.lineups, [String(week)]: starters } } } : s));
+  },
+  swapPublicStock(tx: Transaction, starters: string[]) {
+    update((s) =>
+      s.publicTeam
+        ? {
+            ...s,
+            publicTeam: {
+              ...s.publicTeam,
+              transactions: recordTransaction(s.publicTeam.transactions, tx),
+              lineups: { ...s.publicTeam.lineups, [String(tx.week)]: starters },
+            },
+          }
+        : s,
+    );
+  },
   setAutopick(leagueId: string, season: number, autopick: boolean) {
     updateSeason(leagueId, season, (s) => ({ ...s, autopick }));
+  },
+  signedIn(profile: Profile) {
+    update((s) => ({ ...s, profile }));
+  },
+  /** Signing out leaves this device's game data for the next sign-in. */
+  signedOut() {
+    update((s) => ({ ...s, profile: undefined }));
+  },
+  joinLeague(leagueId: string) {
+    update((s) => (s.leagues.includes(leagueId) ? s : { ...s, leagues: [...s.leagues, leagueId] }));
+  },
+  setOnboarded(onboarded: boolean) {
+    update((s) => ({ ...s, onboarded }));
+  },
+  setActiveTeam(team: string) {
+    update((s) => ({ ...s, activeTeam: team }));
+  },
+  setLeagueScoring(leagueId: string, scoring: ScoringSettings | undefined) {
+    update((s) => {
+      const next = { ...s.leagueScoring };
+      if (scoring) next[leagueId] = scoring;
+      else delete next[leagueId];
+      return { ...s, leagueScoring: next };
+    });
+  },
+  resetPublicTeam() {
+    update((s) => ({ ...s, publicTeam: undefined }));
   },
   resetLeague(leagueId: string) {
     update((s) => ({

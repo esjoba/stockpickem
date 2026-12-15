@@ -25,13 +25,15 @@ const PATHS = {
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16v-4M12 8h.01',
   bolt: 'M13 2L3 14h9l-1 8 10-12h-9z',
   home: 'M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  crown: 'M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5zM5 21h14',
+  play: 'M7 4l13 8-13 8z',
 } as const;
 
 export type IconName = keyof typeof PATHS;
 
 export interface IconProps {
   name: IconName;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
   color?: ColorRole;
   /** A raw colour from a token palette. */
   tint?: string;
@@ -40,7 +42,7 @@ export interface IconProps {
 }
 
 export function Icon({ name, size = 'md', color = 'text', tint, filled }: IconProps) {
-  const px = size === 'md' ? icon.size : icon.small;
+  const px = size === 'lg' ? icon.large : size === 'md' ? icon.size : icon.small;
   const c = tint ?? colors[color];
   return (
     <Svg width={px} height={px} viewBox="0 0 24 24" fill="none">

@@ -124,6 +124,11 @@ export const layout = {
   gutter: space.lg,
   /** Content never gets wider than this on large screens. */
   maxContentWidth: 760,
+  maxWideWidth: 1120,
+  /** Side by side from this width, such as the sign-up form and its showcase. */
+  splitBreakpoint: 900,
+  /** The sign-up and sign-in forms. */
+  authFormWidth: 400,
   hitTarget: 44,
   border: 1,
   borderStrong: 2,
@@ -136,7 +141,7 @@ export const layout = {
   numberColumn: 72,
   wideNumberColumn: 88,
   rankColumn: 32,
-  recordColumn: 52,
+  recordColumn: 68,
   /** Width of the star and Draft button at the end of a draft row. */
   rowActions: 104,
   /** From this window width, lists show every number column. */
@@ -152,12 +157,30 @@ export const layout = {
   /** Width of one sector's use meter on a team card. */
   sectorMeter: 64,
   tabBarHeight: 60,
+  /** The dropdown the team picker opens. */
+  menuWidth: 320,
+  /** The number between a stepper's minus and plus. */
+  stepperValue: 56,
+  /** The chart a matchup replay draws. */
+  raceHeight: 180,
   searchHeight: 42,
+} as const;
+
+/** A raised surface, such as an open menu. */
+export const elevation = {
+  menu: {
+    shadowColor: palette.ink,
+    shadowOpacity: 0.16,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
 } as const;
 
 export const icon = {
   size: 20,
   small: 16,
+  large: 48,
   stroke: 2,
 } as const;
 
@@ -165,4 +188,6 @@ export const motion = {
   pressedOpacity: 0.65,
   /** How long a computer manager takes to make a pick. */
   botPickMs: 900,
+  /** One trading day of a matchup replay. */
+  replayDayMs: 1100,
 } as const;

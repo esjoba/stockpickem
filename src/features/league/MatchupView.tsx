@@ -7,7 +7,6 @@ import {
   Badge,
   Button,
   Card,
-  Delta,
   Divider,
   Icon,
   Row,
@@ -19,14 +18,14 @@ import {
   localMoment,
   motion,
   ordinal,
-  pct,
-  pctGap,
+  Points,
+  pts,
   record,
   space,
 } from '@/design';
 import { getStock } from '@/data/universe';
 import { teamById, userTeam } from '@/game/league';
-import { champion, matchupFor, standings, weekStatus, type Matchup, type TeamWeek } from '@/game/season';
+import { champion, matchupFor, rosterFor, standings, weekStatus, type Matchup, type TeamWeek } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
 
 import { TeamChip } from './TeamChip';
@@ -107,7 +106,7 @@ function statusLine(view: LeagueView, m: Matchup, mine: TeamWeek, theirs: TeamWe
   }
   const a = mine.score.total ?? 0;
   const b = theirs.score.total ?? 0;
-  const gap = pctGap(a - b);
+  const gap = `${Math.abs(a - b).toFixed(1)} points`;
   if (m.status === 'live') {
     const counted = w.days.filter((d) => d <= view.market.asOf).length;
     const left = w.days.length - counted;
@@ -130,10 +129,10 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
     const r = table.find((x) => x.teamId === id)!;
     return record(r.wins, r.losses, r.ties);
   };
-  const sortParts = (t: TeamWeek) => [...t.score.parts].sort((a, b) => (b.ret ?? -Infinity) - (a.ret ?? -Infinity));
+  const sortParts = (t: TeamWeek) => [...t.score.parts].sort((a, b) => (b.points?.total ?? -Infinity) - (a.points?.total ?? -Infinity));
   const left = sortParts(mine);
   const right = sortParts(theirs);
-  const roster = view.ctx.rosters.get(me.id) ?? [];
+  const roster = rosterFor(view.ctx, me.id, m.week);
   const bench = roster.filter((s) => !mine.starters.includes(s));
 
   return (
@@ -157,7 +156,7 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
                 {rec(me.id)}
               </Text>
             </Stack>
-            <Delta value={mine.score.total} variant="display" />
+            <Points value={mine.score.total} variant="display" />
           </Stack>
           <Stack align="end" gap="sm" flex shrink>
             <Avatar initials={opp.initials} color={opp.color} size="lg" />
@@ -169,7 +168,7 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
                 {`${opp.manager}, ${rec(opp.id)}`}
               </Text>
             </Stack>
-            <Delta value={theirs.score.total} variant="display" align="right" />
+            <Points value={theirs.score.total} variant="display" align="right" />
           </Stack>
         </Row>
         <Text variant="small" color="textMuted">
@@ -190,8 +189,8 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
           <Stack key={p.symbol}>
             {i > 0 ? <Divider /> : null}
             <Row paddingY="sm" gap="sm">
-              <PartCell symbol={p.symbol} ret={p.ret} />
-              <PartCell symbol={right[i]?.symbol} ret={right[i]?.ret ?? null} mirrored />
+              <PartCell symbol={p.symbol} value={p.points?.total ?? null} />
+              <PartCell symbol={right[i]?.symbol} value={right[i]?.points?.total ?? null} mirrored />
             </Row>
           </Stack>
         ))}
@@ -215,15 +214,15 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
   );
 }
 
-function PartCell({ symbol, ret, mirrored }: { symbol?: string; ret: number | null; mirrored?: boolean }) {
+function PartCell({ symbol, value: points, mirrored }: { symbol?: string; value: number | null; mirrored?: boolean }) {
   if (!symbol) return <Stack flex />;
   const stock = getStock(symbol);
   const badge = <TickerBadge symbol={symbol} sector={stock.sector} />;
-  const value = <Delta value={ret} align={mirrored ? 'left' : 'right'} />;
+  const value = <Points value={points} align={mirrored ? 'left' : 'right'} />;
   return (
     <Pressable
       onPress={() => router.push(`/stock/${symbol}`)}
-      accessibilityLabel={`${symbol} ${pct(ret)}`}
+      accessibilityLabel={`${symbol} ${pts(points)} points`}
       style={({ pressed }) => ({ flex: 1, opacity: pressed ? motion.pressedOpacity : 1 })}
     >
       <Row gap="sm" justify="between">
@@ -256,7 +255,7 @@ function SeasonRecap({ view }: { view: LeagueView }) {
         )}
         <Divider />
         <Text variant="small">
-          {`${me.name} finished the regular season ${ordinal(myIndex + 1)} at ${record(mine.wins, mine.losses, mine.ties)}, with ${pct(mine.returnFor, 1)} in total weekly returns.`}
+          {`${me.name} finished the regular season ${ordinal(myIndex + 1)} at ${record(mine.wins, mine.losses, mine.ties)}, with ${pts(mine.pointsFor)} points.`}
         </Text>
       </Card>
       <Card>

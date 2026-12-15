@@ -11,10 +11,11 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/domain/domain.test.ts",
     "data:universe": "tsx scripts/build-universe.ts",
-    "data:alpaca": "tsx scripts/sync-alpaca.ts"
+    "data:prices": "tsx scripts/sync-prices.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@supabase/supabase-js": "^2.120.1",
     "expo": "~58.1.1",
     "expo-constants": "~58.0.16",
     "expo-linking": "~58.0.17",

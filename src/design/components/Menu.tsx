@@ -1,0 +1,121 @@
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Modal, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { colors } from '../theme';
+import { elevation, layout, motion, radius, space } from '../tokens';
+import { Icon } from './Icon';
+import { Text } from './Text';
+
+export interface MenuItem {
+  key: string;
+  label: string;
+  detail?: string;
+  leading?: ReactNode;
+}
+
+export interface MenuProps {
+  /** What the closed menu shows: usually the current choice. */
+  trigger: ReactNode;
+  items: readonly MenuItem[];
+  value?: string;
+  onSelect: (key: string) => void;
+  /** An extra row at the bottom, such as "Make a public team". */
+  footer?: MenuItem;
+  onFooter?: () => void;
+  accessibilityLabel: string;
+}
+
+/** A dropdown that opens from the top left, for switching between a few things. */
+export function Menu({ trigger, items, value, onSelect, footer, onFooter, accessibilityLabel }: MenuProps) {
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const triggerRef = useRef<ComponentRef<typeof View>>(null);
+  const insets = useSafeAreaInsets();
+  // Open under the trigger, wherever the page column puts it.
+  const show = () => {
+    const node = triggerRef.current;
+    if (!node) return setOpen(true);
+    node.measureInWindow((x, y, _w, h) => {
+      setAnchor({ x, y: y + h });
+      setOpen(true);
+    });
+  };
+  const choose = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
+  const row = (item: MenuItem, selected: boolean, onPress: () => void) => (
+    <Pressable
+      key={item.key}
+      onPress={onPress}
+      accessibilityRole="menuitem"
+      accessibilityState={{ selected }}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        padding: space.md,
+        minHeight: layout.hitTarget,
+        borderRadius: radius.md,
+        backgroundColor: selected ? colors.accentWash : 'transparent',
+        opacity: pressed ? motion.pressedOpacity : 1,
+      })}
+    >
+      {item.leading}
+      <View style={{ flex: 1 }}>
+        <Text variant="label" numberOfLines={1}>
+          {item.label}
+        </Text>
+        {item.detail ? (
+          <Text variant="caption" color="textMuted" numberOfLines={1}>
+            {item.detail}
+          </Text>
+        ) : null}
+      </View>
+      {selected ? <Icon name="check" color="accentText" /> : null}
+    </Pressable>
+  );
+
+  return (
+    <>
+      <Pressable
+        ref={triggerRef}
+        onPress={show}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.xs, opacity: pressed ? motion.pressedOpacity : 1 })}
+      >
+        {trigger}
+        <Icon name="chevronDown" size="sm" color="textMuted" />
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: colors.scrim }} onPress={() => setOpen(false)} accessibilityLabel="Close menu">
+          <View
+            onStartShouldSetResponder={() => true}
+            style={{
+              position: 'absolute',
+              top: anchor ? anchor.y + space.xs : insets.top + space.sm,
+              left: anchor ? Math.max(space.sm, anchor.x - space.sm) : space.lg,
+              width: layout.menuWidth,
+              maxWidth: '90%',
+              backgroundColor: colors.surface,
+              borderRadius: radius.lg,
+              padding: space.xs,
+              gap: space.xxs,
+              ...elevation.menu,
+            }}
+          >
+            {items.map((item) => row(item, item.key === value, choose(() => onSelect(item.key))))}
+            {footer && onFooter ? (
+              <>
+                <View style={{ height: layout.border, backgroundColor: colors.line, marginVertical: space.xs }} />
+                {row(footer, false, choose(onFooter))}
+              </>
+            ) : null}
+          </View>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}

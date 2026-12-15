@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { Pressable } from 'react-native';
 
-import { Card, Delta, Divider, Row, Stack, Text, layout, pct, record } from '@/design';
-import { teamById } from '@/game/league';
+import { Card, Divider, Points, Row, Stack, Text, layout, pts, record } from '@/design';
+import { isAdmin, teamById } from '@/game/league';
 import { standings, weekMatchups } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
 
@@ -38,7 +38,7 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
             </Stack>
             <Stack width={layout.numberColumn} align="end">
               <Text variant="caption" color="textFaint">
-                Return
+                Points
               </Text>
             </Stack>
           </Row>
@@ -76,7 +76,7 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
                     </Text>
                   </Stack>
                   <Stack width={layout.numberColumn} align="end">
-                    <Delta value={r.returnFor} digits={1} />
+                    <Points value={r.pointsFor} />
                   </Stack>
                 </Row>
               </Stack>
@@ -84,7 +84,7 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
           })}
         </Card>
         <Text variant="caption" color="textMuted">
-          Return adds up every week's lineup score. It breaks ties in the standings.
+          Points adds up every week's lineup score. It breaks ties in the standings.
         </Text>
       </Stack>
 
@@ -98,16 +98,16 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
               return (
                 <Stack key={a.id}>
                   {i > 0 ? <Divider /> : null}
-                  <Stack accessibilityLabel={`${a.name} ${pct(g.home.score.total)} against ${b.name} ${pct(g.away.score.total)}`}>
+                  <Stack accessibilityLabel={`${a.name} ${pts(g.home.score.total)} points against ${b.name} ${pts(g.away.score.total)} points`}>
                     <Row paddingY="sm" gap="sm">
                       <Stack flex shrink>
                         <TeamChip team={a} size="sm" />
                       </Stack>
                       <Stack width={layout.numberColumn} align="end">
-                        <Delta value={g.home.score.total} />
+                        <Points value={g.home.score.total} />
                       </Stack>
                       <Stack width={layout.numberColumn}>
-                        <Delta value={g.away.score.total} align="left" />
+                        <Points value={g.away.score.total} align="left" />
                       </Stack>
                       <Stack flex shrink align="end">
                         <TeamChip team={b} size="sm" align="right" />
@@ -124,11 +124,11 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
       <Card tone="sunken" gap="xs">
         <Text variant="heading">League rules</Text>
         <Text variant="small" color="textMuted">
-          {`${s.teamCount} teams, each with ${s.rosterSize} stocks and ${s.starters} starters. At most ${s.sectorCap} stocks from one sector. The top ${s.playoffTeams} reach the playoffs in November.`}
+          {`${s.teamCount} teams, each with ${s.rosterSize} stocks and ${s.starters} starters. Sector spots are sized by each sector's share of the index. The top ${s.playoffTeams} reach the playoffs in November.`}
         </Text>
-        <Pressable onPress={() => router.push('/settings')} accessibilityRole="link">
+        <Pressable onPress={() => router.push(`/league/${league.id}/scoring`)} accessibilityRole="link">
           <Text variant="label" color="accentText">
-            How scoring works
+            {isAdmin(league) ? 'Scoring, which you can change' : 'How scoring works'}
           </Text>
         </Pressable>
       </Card>

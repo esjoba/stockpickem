@@ -12,6 +12,9 @@ export interface Pick {
   symbol: string;
 }
 
+/** The rules a roster must keep, in a league or on a public team. */
+export type RosterRules = Readonly<{ rosterSize: LeagueSettings['rosterSize']; sectorCaps: LeagueSettings['sectorCaps'] }>;
+
 /** The team on the clock for each overall pick. Even rounds run backwards. */
 export function snakeOrder(order: readonly string[], rounds: number): string[] {
   const out: string[] = [];
@@ -40,15 +43,31 @@ export function checkPick(
   symbol: string,
   roster: readonly string[],
   taken: ReadonlySet<string>,
-  settings: LeagueSettings,
+  settings: RosterRules,
 ): PickCheck {
-  if (taken.has(symbol)) return { ok: false, reason: 'Already drafted' };
+  if (roster.includes(symbol)) return { ok: false, reason: 'Already on your team' };
+  if (taken.has(symbol)) return { ok: false, reason: 'On another team' };
   if (roster.length >= settings.rosterSize) return { ok: false, reason: 'Roster is full' };
   const sector = getStock(symbol).sector;
-  if ((sectorCounts(roster).get(sector) ?? 0) >= settings.sectorCap) {
-    return { ok: false, reason: `${settings.sectorCap} ${sector} stocks already` };
+  const cap = settings.sectorCaps[sector];
+  if ((sectorCounts(roster).get(sector) ?? 0) >= cap) {
+    return { ok: false, reason: cap === 1 ? `You have your ${sector} stock` : `You have ${cap} ${sector} stocks` };
   }
   return { ok: true };
+}
+
+/**
+ * Whether `add` can replace `drop` on a roster: the swap must keep every
+ * sector within its cap, and `add` must not be on another team.
+ */
+export function checkSwap(
+  drop: string,
+  add: string,
+  roster: readonly string[],
+  taken: ReadonlySet<string>,
+  settings: RosterRules,
+): PickCheck {
+  return checkPick(add, roster.filter((s) => s !== drop), taken, settings);
 }
 
 /** The best legal pick from a ranked list, or undefined if none is legal. */
@@ -56,7 +75,7 @@ export function bestAvailable(
   ranked: readonly string[],
   roster: readonly string[],
   taken: ReadonlySet<string>,
-  settings: LeagueSettings,
+  settings: RosterRules,
 ): string | undefined {
   return ranked.find((s) => checkPick(s, roster, taken, settings).ok);
 }

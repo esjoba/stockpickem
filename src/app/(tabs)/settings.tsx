@@ -1,15 +1,39 @@
-import { Button, Card, KeyValue, Screen, Segmented, Stack, Text, shortDateYear } from '@/design';
+import { Button, Card, KeyValue, Row, Screen, Segmented, Stack, Text, shortDateYear } from '@/design';
+import { usePriceStatus } from '@/data/market/source';
 import { DEMO_NOW, useGameClock } from '@/game/clock';
 import { DEMO_LEAGUE } from '@/game/league';
-import { actions, type ClockMode } from '@/state/store';
+import { actions, useAppState, type ClockMode } from '@/state/store';
+import { auth } from '@/auth';
+import { router } from 'expo-router';
 
 export default function SettingsScreen() {
   const { mode, market } = useGameClock();
+  const { profile } = useAppState();
+  const prices = usePriceStatus();
   const s = DEMO_LEAGUE.settings;
   return (
     <Screen>
       <Stack gap="xl">
         <Text variant="display">Settings</Text>
+
+        {profile ? (
+          <Card>
+            <Text variant="heading">Account</Text>
+            <KeyValue label="Team name" value={profile.teamName} />
+            <KeyValue label="Email" value={profile.email} />
+            <Row gap="sm" wrap>
+              <Button variant="secondary" icon="users" label="Invite a friend" onPress={() => router.push('/send-invite')} />
+              <Button
+                variant="quiet"
+                label="Sign out"
+                onPress={async () => {
+                  await auth.signOut();
+                  actions.signedOut();
+                }}
+              />
+            </Row>
+          </Card>
+        ) : null}
 
         <Card>
           <Text variant="heading">Clock</Text>
@@ -32,13 +56,16 @@ export default function SettingsScreen() {
           <Text variant="heading">How it works</Text>
           <Stack gap="sm">
             <Text variant="small">
-              {`Each team drafts ${s.rosterSize} S&P 500 stocks in a snake draft in December, with at most ${s.sectorCap} from any one sector.`}
+              {`In a league, each team drafts ${s.rosterSize} S&P 500 stocks in a snake draft in December, with room for each sector sized by its share of the index. Big sectors like technology get 3 spots, small ones like utilities get 1.`}
+            </Text>
+            <Text variant="small">
+              Outside a league, a public team holds any stocks within the same sector spots and is ranked on the public leaderboard.
             </Text>
             <Text variant="small">
               {`Every week you start ${s.starters} and bench ${s.rosterSize - s.starters}. Lineups lock when the Tokyo market opens on Monday, which is Sunday evening in Europe and the Americas.`}
             </Text>
             <Text variant="small">
-              A stock scores its return from Monday's open to Friday's close in New York. Your score is the average of your starters, so each counts the same. The higher score wins the matchup.
+              A stock's week runs from Monday's open to Friday's close in New York. It earns a point for every percent it gains, plus a bonus for a top three finish in its sector and a bigger one for a top three finish in the whole S&P 500. Your week is the sum of your starters, and the higher total wins the matchup.
             </Text>
             <Text variant="small">
               {`The season runs from the first Monday of January to the end of November. The top ${s.playoffTeams} teams meet in a playoff over its last two weeks.`}
@@ -48,10 +75,17 @@ export default function SettingsScreen() {
 
         <Card>
           <Text variant="heading">Data</Text>
-          <KeyValue label="Prices" value={market.source === 'simulated' ? 'Simulated' : 'Alpaca'} />
+          <KeyValue label="Prices" value={market.source === 'simulated' ? 'Simulated' : 'Alpaca, adjusted for splits and spin-offs'} />
           <KeyValue label="Latest close" value={shortDateYear(market.asOf)} />
+          {prices.kind === 'ready' ? (
+            <KeyValue label="Years loaded" value={`${prices.loadedYears[0]} to ${prices.loadedYears[prices.loadedYears.length - 1]}`} />
+          ) : null}
           <Text variant="caption" color="textMuted">
-            Simulated prices follow the real index's yearly path but are not real quotes. Real prices from Alpaca come next.
+            {prices.kind === 'loading'
+              ? 'Loading real prices. Simulated ones show until they arrive.'
+              : prices.kind === 'failed'
+                ? `Real prices could not be loaded, so these are simulated. ${prices.error}`
+                : 'Real daily prices, updated after every New York close. Returns are price returns, without dividends.'}
           </Text>
         </Card>
 

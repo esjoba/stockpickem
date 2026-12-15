@@ -3,6 +3,7 @@
  * each with a drafting and lineup style, so a draft and a season can be played.
  */
 import type { AvatarColor } from '@/design/tokens';
+import type { ScoringSettings } from '@/domain/points';
 import { DEFAULT_SETTINGS, type LeagueSettings } from '@/domain/rules';
 
 /**
@@ -27,6 +28,8 @@ export interface Team {
 export interface League {
   id: string;
   name: string;
+  /** The team whose manager runs the league and can change its scoring. */
+  adminTeamId: string;
   settings: LeagueSettings;
   teams: Team[];
 }
@@ -41,6 +44,7 @@ export const STRATEGY_LABEL: Record<Strategy, string> = {
 export const DEMO_LEAGUE: League = {
   id: 'friday-close-club',
   name: 'Friday Close Club',
+  adminTeamId: 'you',
   settings: DEFAULT_SETTINGS,
   teams: [
     { id: 'you', name: 'Bull Run', manager: 'You', initials: 'BR', color: 'mint', isUser: true, strategy: 'balanced' },
@@ -60,6 +64,15 @@ export const LEAGUES: League[] = [DEMO_LEAGUE];
 
 export function getLeague(id: string): League | undefined {
   return LEAGUES.find((l) => l.id === id);
+}
+
+/** A league with the scoring its admin set, if any. */
+export function withScoring(league: League, scoring: ScoringSettings | undefined): League {
+  return scoring ? { ...league, settings: { ...league.settings, scoring } } : league;
+}
+
+export function isAdmin(league: League): boolean {
+  return userTeam(league).id === league.adminTeamId;
 }
 
 export function teamById(league: League, id: string): Team {

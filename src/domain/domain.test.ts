@@ -5,14 +5,18 @@ import { test } from 'node:test';
 import { SimulatedMarket } from '@/data/market/simulated';
 import { getStock } from '@/data/universe';
 import { DEMO_LEAGUE } from '@/game/league';
+import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
 import { completeDraft, draftOrder, seasonContext, standings, weekMatchups } from '@/game/season';
 import { EMPTY_SEASON } from '@/state/store';
 
 import { isTradingDay, lastClosedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
-import { checkPick, sectorCounts, snakeOrder } from './draft';
+import { checkPick, checkSwap, sectorCounts, snakeOrder } from './draft';
 import { DEFAULT_SETTINGS } from './rules';
 import { roundRobin } from './schedule';
-import { outcome, periodReturn } from './scoring';
+import { checkTransaction, fromWeekKey, recordTransaction, rosterAt, swapInLineup, weekKey } from './roster';
+import { periodReturn } from './scoring';
+import { DEFAULT_SCORING, outcome, stockPoints, weekBoard } from './points';
+import { capsFillRoster, sectorCapsFor } from './rules';
 import { makeSeries } from '@/data/market/types';
 
 test('NYSE holidays for 2026', () => {
@@ -64,13 +68,44 @@ test('snake order reverses every other round', () => {
   assert.deepEqual(snakeOrder(['a', 'b', 'c'], 3), ['a', 'b', 'c', 'c', 'b', 'a', 'a', 'b', 'c']);
 });
 
-test('sector cap blocks a fourth stock from one sector', () => {
+test('sector caps follow the size of each sector', () => {
+  const caps = sectorCapsFor(14);
+  assert.equal(caps['Information Technology'], 3);
+  assert.equal(caps.Industrials, 3);
+  assert.equal(caps.Financials, 3);
+  assert.equal(caps['Health Care'], 2);
+  assert.equal(caps.Energy, 1);
+  assert.equal(caps.Utilities, 1);
+  assert.ok(capsFillRoster(caps, 14));
+});
+
+test('sector cap blocks one stock too many', () => {
   const roster = ['AAPL', 'MSFT', 'NVDA'];
   assert.equal(getStock('ORCL').sector, 'Information Technology');
-  const r = checkPick('ORCL', roster, new Set(roster), DEFAULT_SETTINGS);
-  assert.equal(r.ok, false);
+  assert.equal(checkPick('ORCL', roster, new Set(roster), DEFAULT_SETTINGS).ok, false);
   assert.equal(checkPick('JPM', roster, new Set(roster), DEFAULT_SETTINGS).ok, true);
   assert.equal(checkPick('AAPL', [], new Set(['AAPL']), DEFAULT_SETTINGS).ok, false);
+  // Energy allows one: a second is refused, but swapping the first for it is fine.
+  assert.equal(checkPick('CVX', ['XOM'], new Set(['XOM']), DEFAULT_SETTINGS).ok, false);
+  assert.equal(checkSwap('XOM', 'CVX', ['XOM'], new Set(['XOM']), DEFAULT_SETTINGS).ok, true);
+});
+
+test('points: one per percent, plus sector and overall bonuses', () => {
+  const market = new SimulatedMarket('2026-06-12');
+  const week = seasonWeeks(2026).find((w) => w.monday === '2026-06-08')!;
+  const board = weekBoard(market, week.days);
+  const best = [...board.overallRank.entries()].find(([, r]) => r === 1)![0];
+  const p = stockPoints(board, best, DEFAULT_SCORING)!;
+  assert.equal(p.overallBonus, 6);
+  assert.equal(p.sectorBonus, 3);
+  assert.ok(Math.abs(p.fromReturn - p.ret * 100) < 1e-9);
+  assert.ok(Math.abs(p.total - (p.ret * 100 + 9)) < 1e-9);
+  // A stock outside the top three of everything gets only its return.
+  const plain = [...board.overallRank.entries()].find(([s, r]) => r > 3 && board.sectorRank.get(s)! > 3)![0];
+  const q = stockPoints(board, plain, DEFAULT_SCORING)!;
+  assert.equal(q.sectorBonus + q.overallBonus, 0);
+  // Every sector has exactly one sector winner.
+  assert.equal([...board.sectorRank.values()].filter((r) => r === 1).length, 11);
 });
 
 test('round robin meets everyone once', () => {
@@ -98,8 +133,8 @@ test('week return runs from the first open to the last close', () => {
   assert.ok(r);
   assert.equal(r.daysCounted, 2);
   assert.ok(Math.abs(r.ret - 0.1) < 1e-12);
-  assert.equal(outcome(0.01234, 0.01231), 'tie');
-  assert.equal(outcome(0.0125, 0.0123), 'win');
+  assert.equal(outcome(12.341, 12.339), 'tie');
+  assert.equal(outcome(12.35, 12.33), 'win');
 });
 
 test('a full auto draft respects every rule', () => {
@@ -114,7 +149,7 @@ test('a full auto draft respects every rule', () => {
   for (const t of DEMO_LEAGUE.teams) {
     const roster = picks.filter((p) => p.teamId === t.id).map((p) => p.symbol);
     assert.equal(roster.length, s.rosterSize);
-    for (const n of sectorCounts(roster).values()) assert.ok(n <= s.sectorCap);
+    for (const [sector, n] of sectorCounts(roster)) assert.ok(n <= s.sectorCaps[sector]);
   }
 });
 
@@ -128,4 +163,76 @@ test('a finished season has a full table and a champion bracket', () => {
   const final = weekMatchups(ctx, ctx.weeks.length, now);
   assert.equal(final.length, 2);
   assert.equal(final[0].kind, 'final');
+});
+
+test('real price files read into a market and clip to a day', async () => {
+  const { RemoteMarket } = await import('@/data/market/remote');
+  const files = [
+    { version: 1, year: 2025, days: ['2025-12-30', '2025-12-31'], bars: { AAPL: [[100, 101], [101, 102]] as Array<[number, number] | null>, SPY: [[500, 501], [501, 502]] as Array<[number, number] | null> } },
+    { version: 1, year: 2026, days: ['2026-01-02', '2026-01-05'], bars: { AAPL: [null, [103, 104]] as Array<[number, number] | null>, SPY: [[502, 503], [503, 504]] as Array<[number, number] | null> } },
+  ];
+  const m = new RemoteMarket(files, '2026-01-05', 'v1');
+  assert.deepEqual(m.series('AAPL').bars.map((b) => b.d), ['2025-12-30', '2025-12-31', '2026-01-05']);
+  assert.equal(m.benchmark().bars.length, 4);
+  const earlier = m.clip('2025-12-31', 'v1');
+  assert.equal(earlier.series('AAPL').bars.length, 2);
+  assert.equal(earlier.asOf, '2025-12-31');
+  assert.equal(m.series('MSFT').bars.length, 0);
+});
+
+test('transactions apply from their week on', () => {
+  const start = ['AAPL', 'MSFT', 'XOM'];
+  const txs = [
+    { week: 3, drop: 'XOM', add: 'CVX', at: 1 },
+    { week: 5, drop: 'CVX', add: 'COP', at: 2 },
+  ];
+  assert.deepEqual(rosterAt(start, txs, 2), ['AAPL', 'MSFT', 'XOM']);
+  assert.deepEqual(rosterAt(start, txs, 3), ['AAPL', 'MSFT', 'CVX']);
+  assert.deepEqual(rosterAt(start, txs, 9), ['AAPL', 'MSFT', 'COP']);
+  assert.deepEqual(swapInLineup(['MSFT', 'XOM'], 'XOM', 'CVX'), ['MSFT', 'CVX']);
+  assert.equal(checkTransaction('NVDA', 'CVX', start, new Set(), DEFAULT_SETTINGS).ok, false);
+  assert.equal(checkTransaction('XOM', 'CVX', start, new Set(['CVX']), DEFAULT_SETTINGS).ok, false);
+  assert.equal(checkTransaction('XOM', 'CVX', start, new Set(), DEFAULT_SETTINGS).ok, true);
+  assert.equal(weekKey(2027, 3), 202703);
+  assert.deepEqual(fromWeekKey(202703), { season: 2027, week: 3 });
+});
+
+test('a stock added and dropped in one week folds into one move', () => {
+  const a = recordTransaction([], { week: 4, drop: 'XOM', add: 'CVX', at: 1 });
+  const b = recordTransaction(a, { week: 4, drop: 'CVX', add: 'COP', at: 2 });
+  assert.deepEqual(b.map((t) => [t.drop, t.add]), [['XOM', 'COP']]);
+  assert.deepEqual(recordTransaction(b, { week: 4, drop: 'COP', add: 'XOM', at: 3 }), []);
+  assert.equal(recordTransaction(a, { week: 5, drop: 'CVX', add: 'COP', at: 2 }).length, 2);
+});
+
+test('public teams: edit week, a legal suggested roster and a ranked leaderboard', () => {
+  assert.equal(publicEditWeek(phaseAt(new Date('2026-12-15T12:00:00Z'))), 202701);
+  assert.equal(publicEditWeek(phaseAt(new Date('2026-06-10T12:00:00Z'))), weekKey(2026, phaseAt(new Date('2026-06-10T12:00:00Z')).kind === 'live' ? 24 : 23));
+  const market = new SimulatedMarket('2026-06-10');
+  const roster = suggestedRoster(market, 2026);
+  assert.equal(roster.length, DEFAULT_SETTINGS.rosterSize);
+  for (const [sector, n] of sectorCounts(roster)) assert.ok(n <= DEFAULT_SETTINGS.sectorCaps[sector]);
+  const mine = { name: 'Mine', startWeek: weekKey(2026, 10), start: roster, lineups: {}, transactions: [] };
+  const rows = leaderboard(market, 2026, new Date('2026-06-10T21:30:00Z'), mine);
+  assert.equal(rows.length, 25);
+  assert.ok(rows.every((r, i) => i === 0 || rows[i - 1].total >= r.total));
+  const me = rows.find((r) => r.isUser)!;
+  assert.ok(me.weeksPlayed > 0 && me.weeksPlayed < rows[0].weeksPlayed);
+});
+
+test('a public heads-up: the opponent shares no starters and the replay ends on the final score', () => {
+  const market = new SimulatedMarket('2026-12-11');
+  const now = new Date('2026-12-15T12:00:00Z');
+  const team = { name: 'Mine', startWeek: weekKey(2027, 1), start: suggestedRoster(market, 2027), lineups: {}, transactions: [] };
+  const key = lastFinishedWeek(now);
+  assert.equal(key, weekKey(2026, 47));
+  const m = publicMatch(market, team, key, now)!;
+  assert.equal(m.status, 'final');
+  assert.equal(m.opponent.starters.length, DEFAULT_SETTINGS.starters);
+  assert.ok(m.opponent.starters.every((s) => !m.me.starters.includes(s)));
+  for (const [sector, n] of sectorCounts(m.opponent.starters)) assert.ok(n <= DEFAULT_SETTINGS.sectorCaps[sector]);
+  const daily = matchDaily(market, m);
+  assert.equal(daily.me.length, m.week.days.length);
+  assert.ok(Math.abs(daily.me[daily.me.length - 1] - m.me.score.total!) < 1e-9);
+  assert.ok(m.outcome);
 });

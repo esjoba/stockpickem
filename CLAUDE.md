@@ -6,14 +6,16 @@ A fantasy-sports style game for S&P 500 stocks, in the spirit of Sleeper. Expo S
 
 - Season = calendar year. Week 1 is the first Monday on or after 1 January; the last week is the last one whose Friday is in November. December is the redraft.
 - A week locks and starts at the Tokyo open on Monday (09:00 JST = 00:00 UTC) and ends at the New York close on its last trading day.
-- A stock's week return is the first trading day's open to the last trading day's close. Lineup score = plain average of the starters. Higher score wins; within 0.01% is a tie.
-- 10 teams, 14-stock rosters, 10 starters, at most 3 stocks per GICS sector, snake draft, top 4 make a two-week playoff.
+- A stock's week return is the first trading day's open to the last trading day's close. Points (`src/domain/points.ts`): 1 per percent, plus 3/2/1 for the top three in its sector and 6/4/2 for the top three in the S&P 500, ranked across the whole index. A lineup scores the sum of its starters; within 0.01 points is a tie. League admins can change the numbers.
+- 10 teams, 14-stock rosters, 10 starters, snake draft, top 4 make a two-week playoff. Sector spots are sized by each sector's share of the index (`sectorCapsFor`).
+- A user has at most one public team (any stocks, public leaderboard, a weekly heads-up against a computer opponent holding none of its starters) and one team per league. League rosters are the draft plus adds and drops (`src/domain/roster.ts`) of stocks no other team owns; changes apply from the next week that has not locked.
 
 ## Code layout
 
 - `src/domain/`: pure rules (calendar, scoring, draft, schedule, stats, grades). Tested in `src/domain/domain.test.ts`.
-- `src/data/`: the S&P 500 universe (`npm run data:universe`) and market data behind the `MarketData` interface. Prices are simulated for now.
+- `src/data/`: the S&P 500 universe (`npm run data:universe`) and market data behind the `MarketData` interface. Real prices are yearly JSON files on the `data` branch, built from Alpaca by `scripts/sync-prices.ts` in the nightly Prices workflow; simulated prices are the fallback. Caches keyed by price data use `market.id`.
 - `src/game/`: the league, season engine (draft, lineups, matchups, standings), clock and hooks. Everything is derived from the clock, market and saved state in `src/state/store.ts`.
+- `src/auth/`: accounts behind `AuthClient`. `local.ts` keeps accounts on the device (invite code DEMO); `supabase.ts` is used when `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are set. Schema and rules are in `supabase/migrations/`.
 - `src/design/`: the design system. `src/features/`: screen parts. `src/app/`: routes.
 
 ## Conventions

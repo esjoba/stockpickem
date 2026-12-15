@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 
-import { Delta, Segmented } from '@/design';
+import { Delta, Points, Segmented } from '@/design';
 import { teamById } from '@/game/league';
 import { draftBoard } from '@/game/rankings';
 import { researchRows } from '@/game/research';
+import { ownersAt, rosterWeek } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
 import { StockList, type StockColumn } from '@/features/StockList';
 
@@ -13,13 +14,13 @@ type Show = 'all' | 'free';
 
 /** Every stock with who owns it in this league. */
 export function LeagueStocksView({ view }: { view: LeagueView }) {
-  const { league, ctx, market } = view;
+  const { league, ctx, market, phase } = view;
   const [show, setShow] = useState<Show>('all');
   const owner = useMemo(() => {
     const map = new Map<string, string>();
-    for (const [teamId, list] of ctx.rosters) for (const s of list) map.set(s, teamById(league, teamId).name);
+    for (const [s, teamId] of ownersAt(ctx, rosterWeek(ctx, phase))) map.set(s, teamById(league, teamId).name);
     return map;
-  }, [ctx, league]);
+  }, [ctx, league, phase]);
   const rows = useMemo(() => new Map(researchRows(market).map((r) => [r.symbol, r])), [market]);
   const board = useMemo(() => new Map(draftBoard(market, ctx.season).map((r) => [r.symbol, r])), [market, ctx.season]);
 
@@ -28,10 +29,10 @@ export function LeagueStocksView({ view }: { view: LeagueView }) {
       { key: 'week', label: 'Last week', value: (s) => rows.get(s)!.lastWeek, render: (s) => <Delta value={rows.get(s)!.lastWeek} /> },
       {
         key: 'avg',
-        label: `Avg wk ${ctx.season - 1}`,
+        label: `Pts/wk ${ctx.season - 1}`,
         wide: true,
-        value: (s) => board.get(s)!.avgWeek,
-        render: (s) => <Delta value={board.get(s)!.avgWeek} />,
+        value: (s) => board.get(s)!.avgPoints,
+        render: (s) => <Points value={board.get(s)!.avgPoints} />,
       },
       { key: 'ytd', label: 'This year', value: (s) => rows.get(s)!.ytd, render: (s) => <Delta value={rows.get(s)!.ytd} digits={1} /> },
     ],
