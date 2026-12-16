@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 
 import { Avatar, Button, Card, Points, Row, Stack, Text, TextField, TickerBadge, ordinal } from '@/design';
-import { getStock } from '@/data/universe';
 import { seasonWeeks } from '@/domain/calendar';
 import { fromWeekKey } from '@/domain/roster';
 import type { GameClock } from '@/game/clock';
@@ -55,7 +54,7 @@ function CreatePublicTeam({ clock, defaultName }: { clock: GameClock; defaultNam
         </Text>
         <Row gap="xs" wrap>
           {roster.map((s) => (
-            <TickerBadge key={s} symbol={s} sector={getStock(s).sector} />
+            <TickerBadge key={s} symbol={s} />
           ))}
         </Row>
       </Stack>

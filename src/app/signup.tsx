@@ -100,7 +100,7 @@ export default function SignUpScreen() {
   );
 
   const showcase = (
-    <View style={{ flex: 1, backgroundColor: colors.accentWash, borderRadius: radius.xl, padding: space.xl }}>
+    <View style={{ flex: 1, backgroundColor: colors.sunken, borderRadius: radius.xl, padding: space.xl }}>
       <SignupShowcase teamName={teamName} />
     </View>
   );

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
-import { Badge, Button, Card, Divider, Meter, Points, Row, Stack, Text, countdown, layout, localMoment, sectorPalette } from '@/design';
+import { Badge, Button, Card, Divider, Meter, Points, Row, Stack, Text, countdown, layout, localMoment } from '@/design';
 import type { MarketData } from '@/data/market/types';
 import { SECTORS, SECTOR_SHORT } from '@/data/universe';
 import type { SeasonWeek } from '@/domain/calendar';
@@ -145,10 +145,10 @@ export function LineupEditor(props: LineupEditorProps) {
               const cap = rules.sectorCaps[sector];
               return (
                 <Stack key={sector} gap="xxs" width={layout.sectorMeter}>
-                  <Text variant="micro" tint={sectorPalette[sector].fg}>
+                  <Text variant="micro" color="textMuted">
                     {`${SECTOR_SHORT[sector]} ${n}/${cap}`}
                   </Text>
-                  <Meter value={n / cap} tint={sectorPalette[sector].fg} />
+                  <Meter value={n / cap} />
                 </Stack>
               );
             })}

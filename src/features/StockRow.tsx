@@ -29,7 +29,7 @@ export function StockRow({ symbol, detail, right, onPress, muted, leading }: Sto
       >
         <Row gap="md">
           {leading}
-          <TickerBadge symbol={symbol} sector={stock.sector} muted={muted} />
+          <TickerBadge symbol={symbol} muted={muted} />
           <Stack shrink flex gap="xxs">
             <Text variant="label" numberOfLines={1} color={muted ? 'textFaint' : 'text'}>
               {stock.name}

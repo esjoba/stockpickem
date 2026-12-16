@@ -34,8 +34,12 @@ test('season weeks start on the first Monday and end in November', () => {
   assert.equal(weeks[0].monday, '2026-01-05');
   assert.equal(weeks.at(-1)!.friday, '2026-11-27');
   assert.equal(weeks.length, 47);
-  // Lock is Monday 09:00 in Tokyo, which is Monday 00:00 UTC.
-  assert.equal(weeks[0].lockAt.toISOString(), '2026-01-05T00:00:00.000Z');
+  // Lock is Sunday 23:59 Central European time: CET (UTC+1) in winter, CEST (UTC+2) in summer.
+  assert.equal(weeks[0].lockAt.toISOString(), '2026-01-04T22:59:00.000Z');
+  assert.equal(weeks.find((w) => w.monday === '2026-06-08')!.lockAt.toISOString(), '2026-06-07T21:59:00.000Z');
+  // Summer time starts on 29 March 2026 at 01:00 UTC and ends on 25 October.
+  assert.equal(weeks.find((w) => w.monday === '2026-03-30')!.lockAt.toISOString(), '2026-03-29T21:59:00.000Z');
+  assert.equal(weeks.find((w) => w.monday === '2026-10-26')!.lockAt.toISOString(), '2026-10-25T22:59:00.000Z');
   // Winter close: 16:00 New York is 21:00 UTC. Summer close: 20:00 UTC.
   assert.equal(weeks[0].endAt.toISOString(), '2026-01-09T21:00:00.000Z');
   const june = weeks.find((w) => w.monday === '2026-06-08')!;

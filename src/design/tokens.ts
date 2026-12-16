@@ -3,81 +3,70 @@ import { Platform } from 'react-native';
 /**
  * Design tokens: every colour, size and space the app uses.
  *
- * Brand: "Crown and Ticker". Royal indigo is the brand and every action; green
- * and red only ever mean a stock went up or down; gold is for winning, the
- * crown, first place. Bricolage Grotesque sets the big headlines, Inter the
- * rest, with tabular figures for every number. Screens never use literal
+ * Brand: "Crown and Ticker", kept deliberately small. A light base, greys,
+ * one strong colour (royal indigo) with one muted version of it, and a muted
+ * green and red that only ever mean a stock went up or down. Nothing else.
+ * Colour sits in text, lines or a solid fill, never as dark text on a tint of
+ * its own hue. Bricolage Grotesque sets the big headlines, Inter
+ * the rest, with tabular figures for every number. Screens never use literal
  * values; they use these.
  */
 
 export const palette = {
-  snow: '#F6F7FB',
+  snow: '#F7F8FA',
   white: '#FFFFFF',
-  cloud: '#EDEFF6',
-  haze: '#E2E5EF',
-  fog: '#5D6680',
-  slate: '#525B76',
-  ink: '#0E1330',
+  cloud: '#EFF1F5',
+  haze: '#E2E5EB',
+  fog: '#5F6577',
+  slate: '#4B5164',
+  ink: '#10131C',
 
+  /** The one strong colour. */
   royal: '#4B3CF0',
+  /** Royal under the pointer or finger. */
   royalDeep: '#3A2BD8',
-  royalWash: '#ECEAFF',
+  /** The muted royal: a light background for ink text, or quiet text on royal. */
+  royalMuted: '#EEECFE',
 
-  gain: '#06783F',
-  gainWash: '#E3F6EC',
-  loss: '#C41E3A',
-  lossWash: '#FDE8EC',
-
+  /** Only in the logo mark. */
   gold: '#FFB800',
-  goldDeep: '#8A5A00',
-  goldWash: '#FFF3D1',
 
-  ember: '#B23B0A',
-  emberWash: '#FFEADF',
+  /** Muted, so returns read clearly without shouting. */
+  gain: '#2B7350',
+  loss: '#B23E4C',
 
-  scrim: 'rgba(14, 19, 48, 0.4)',
+  scrim: 'rgba(16, 19, 28, 0.4)',
   /** The focus ring for keyboard users. */
   focus: '#4B3CF0',
 } as const;
 
-/** Sector colours: a strong tone for text and a wash behind it. */
-export const sectorPalette = {
-  'Information Technology': { fg: '#2563EB', bg: '#E3ECFE' },
-  'Health Care': { fg: '#DB2E6E', bg: '#FCE4EE' },
-  Financials: { fg: '#0D8F63', bg: '#DFF4EB' },
-  'Consumer Discretionary': { fg: '#D9680F', bg: '#FDEBDC' },
-  'Communication Services': { fg: '#7C4DEB', bg: '#EEE7FE' },
-  Industrials: { fg: '#43607F', bg: '#E5EBF2' },
-  'Consumer Staples': { fg: '#0A8C98', bg: '#DCF2F4' },
-  Energy: { fg: '#C53A20', bg: '#FBE4DE' },
-  Utilities: { fg: '#A97F00', bg: '#FAF0D2' },
-  'Real Estate': { fg: '#8C5E33', bg: '#F2E8DC' },
-  Materials: { fg: '#5F7C12', bg: '#ECF2D9' },
-} as const;
-
-/** Team avatar colours. */
+/**
+ * Team avatar fills: one neutral ramp, so a table of ten teams stays calm.
+ * The keys are stable ids saved with teams, not descriptions of the colour.
+ * The signed-in team stands out with an accent ring, not a hue.
+ */
 export const avatarPalette = {
-  mint: '#1FBF9F',
-  violet: '#6D5DF3',
-  coral: '#F2645A',
-  sky: '#3B8BF5',
-  amber: '#F0A020',
-  pink: '#E2508E',
-  teal: '#119AA8',
-  indigo: '#4255D4',
-  lime: '#7DAE1C',
-  brown: '#A8703F',
+  mint: '#10131C',
+  violet: '#2A2E3B',
+  coral: '#4B5164',
+  sky: '#10131C',
+  amber: '#5F6577',
+  pink: '#2A2E3B',
+  teal: '#4B5164',
+  indigo: '#5F6577',
+  lime: '#10131C',
+  brown: '#2A2E3B',
 } as const;
 
 export type AvatarColor = keyof typeof avatarPalette;
 
-/** Grade colours, from deep green for A to red for F. */
+/** Grade colours: green for A and B, grey for C, red for D and F. */
 export const gradePalette = {
-  A: { fg: '#FFFFFF', bg: '#0B8A4C' },
-  B: { fg: '#FFFFFF', bg: '#4FAF5A' },
-  C: { fg: '#4A3A00', bg: '#F2C230' },
-  D: { fg: '#FFFFFF', bg: '#EA7A1E' },
-  F: { fg: '#FFFFFF', bg: '#D63B3B' },
+  A: { fg: '#FFFFFF', bg: palette.gain },
+  B: { fg: '#FFFFFF', bg: palette.gain },
+  C: { fg: '#FFFFFF', bg: palette.fog },
+  D: { fg: '#FFFFFF', bg: palette.loss },
+  F: { fg: '#FFFFFF', bg: palette.loss },
 } as const;
 
 /** 4-point spacing scale. Use the names, never the numbers. */
@@ -174,6 +163,8 @@ export const layout = {
   border: 1,
   borderStrong: 2,
   disabledOpacity: 0.4,
+  /** Unselected text on the accent, still readable (AA) on royal. */
+  quietOpacity: 0.75,
   /** Sizes of team avatars. */
   avatar: { sm: 28, md: 40, lg: 56 },
   /** Width of the ticker badge in a stock row. */
@@ -209,8 +200,8 @@ export const layout = {
   toastOffset: 84,
   /** The confirm dialog. */
   dialogWidth: 380,
-  /** The phone frames of the sign-in showcase. */
-  deviceFrame: { width: 340, height: 540, compactHeight: 360 },
+  /** The app window in the sign-in showcase. */
+  showcaseWindow: { width: 380, height: 456 },
 } as const;
 
 /** A raised surface, such as an open menu. */

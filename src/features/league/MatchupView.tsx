@@ -23,7 +23,6 @@ import {
   record,
   space,
 } from '@/design';
-import { getStock } from '@/data/universe';
 import { teamById, userTeam } from '@/game/league';
 import { champion, matchupFor, rosterFor, standings, weekStatus, type Matchup, type TeamWeek } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
@@ -204,7 +203,7 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
           <Row gap="sm" wrap>
             {bench.map((s) => (
               <Pressable key={s} onPress={() => router.push(`/stock/${s}?league=${league.id}`)} accessibilityLabel={s}>
-                <TickerBadge symbol={s} sector={getStock(s).sector} muted />
+                <TickerBadge symbol={s} muted />
               </Pressable>
             ))}
           </Row>
@@ -216,8 +215,7 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
 
 function PartCell({ symbol, value: points, mirrored }: { symbol?: string; value: number | null; mirrored?: boolean }) {
   if (!symbol) return <Stack flex />;
-  const stock = getStock(symbol);
-  const badge = <TickerBadge symbol={symbol} sector={stock.sector} />;
+  const badge = <TickerBadge symbol={symbol} />;
   const value = <Points value={points} align={mirrored ? 'left' : 'right'} />;
   return (
     <Pressable

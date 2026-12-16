@@ -27,13 +27,11 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const TEXT = ['text', 'textMuted', 'textFaint', 'accentText'];
-const BACKGROUNDS = ['background', 'surface', 'sunken', 'accentWash', 'highlightWash', 'liveWash'];
+const TEXT = ['text', 'textMuted', 'textFaint', 'accentText', 'gain', 'loss', 'live', 'highlight'];
+const BACKGROUNDS = ['background', 'surface', 'sunken', 'accentWash', 'highlightWash', 'liveWash', 'gainWash', 'lossWash'];
 const PAIRS: Array<[string, string]> = [
   ...TEXT.flatMap((fg) => BACKGROUNDS.map((bg): [string, string] => [fg, bg])),
-  ['gain', 'surface'], ['gain', 'background'], ['gain', 'gainWash'],
-  ['loss', 'surface'], ['loss', 'background'], ['loss', 'lossWash'],
-  ['live', 'liveWash'], ['highlight', 'highlightWash'], ['onAccent', 'accent'], ['onInverse', 'inverse'],
+  ['onAccent', 'accent'], ['onAccent', 'accentHover'], ['onAccentMuted', 'accent'], ['onInverse', 'inverse'],
 ];
 
 test('every text colour meets WCAG AA on its backgrounds', () => {
