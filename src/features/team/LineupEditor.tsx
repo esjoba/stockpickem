@@ -367,7 +367,7 @@ export function LineupEditor(props: LineupEditorProps) {
             borderWidth: layout.border,
             borderColor: colors.line,
             opacity: layout.dragGhostOpacity,
-            ...elevation.menu,
+            ...elevation.float,
           }}
         >
           <StockRow

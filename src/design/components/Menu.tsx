@@ -108,7 +108,7 @@ export function Menu({ trigger, items, value, onSelect, footer, onFooter, access
               borderRadius: radius.lg,
               padding: space.xs,
               gap: space.xxs,
-              ...elevation.menu,
+              ...elevation.float,
             }}
           >
             {items.map((item) => row(item, item.key === value, choose(() => onSelect(item.key))))}

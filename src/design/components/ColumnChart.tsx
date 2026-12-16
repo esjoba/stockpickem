@@ -142,7 +142,7 @@ export function ColumnChart({ bars, tone = 'accent', height = layout.chartHeight
                 borderColor: colors.line,
                 padding: space.sm,
                 gap: space.xxs,
-                ...elevation.menu,
+                ...elevation.float,
               }}
             >
               <Text variant="label" numberOfLines={1}>

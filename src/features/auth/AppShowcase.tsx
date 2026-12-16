@@ -132,7 +132,7 @@ function AppWindow({ title, children }: { title: string; children: ReactNode }) 
         borderRadius: radius.lg,
         backgroundColor: colors.background,
         overflow: 'hidden',
-        ...elevation.menu,
+        ...elevation.float,
       }}
     >
       <Row gap="sm" justify="between" paddingX="md" paddingY="sm" background="surface">

@@ -4,13 +4,13 @@ import { Button, Card, ConfirmDialog, KeyValue, Row, Screen, Segmented, Stack, T
 import { usePriceStatus } from '@/data/market/source';
 import { DEMO_NOW, useGameClock } from '@/game/clock';
 import { DEMO_LEAGUE } from '@/game/league';
-import { actions, useAppState, type ClockMode } from '@/state/store';
+import { actions, useAppState, type Appearance, type ClockMode } from '@/state/store';
 import { auth } from '@/auth';
 import { router } from 'expo-router';
 
 export default function SettingsScreen() {
   const { mode, market } = useGameClock();
-  const { profile } = useAppState();
+  const { profile, appearance } = useAppState();
   const prices = usePriceStatus();
   const s = DEMO_LEAGUE.settings;
   const [asking, setAsking] = useState<'signOut' | 'reset' | null>(null);
@@ -34,6 +34,21 @@ export default function SettingsScreen() {
             </Row>
           </Card>
         ) : null}
+
+        <Card>
+          <Text variant="heading">Appearance</Text>
+          <Segmented<Appearance>
+            block
+            options={[
+              { value: 'system', label: 'Match device' },
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+            ]}
+            value={appearance}
+            onChange={actions.setAppearance}
+            accessibilityLabel="Appearance"
+          />
+        </Card>
 
         <Card>
           <Text variant="heading">Testing clock</Text>

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 
-import { Button, Card, Points, Row, Stack, Text, TextField, TickerBadge, ordinal } from '@/design';
+import { Button, Card, Points, Row, Stack, Text, TextField, TickerBadge, ordinal, weekday } from '@/design';
 import { seasonWeeks } from '@/domain/calendar';
 import { fromWeekKey, weekKey } from '@/domain/roster';
 import type { GameClock } from '@/game/clock';
@@ -13,6 +13,9 @@ import {
   leaderboardSeason,
   publicHero,
   publicEditWeek,
+  publicMatch,
+  publicMatchWeek,
+  matchDaily,
   publicRoster,
   publicStarters,
   suggestedRoster,
@@ -21,6 +24,7 @@ import {
 import { actions, useAppState, type PublicTeamSave } from '@/state/store';
 import { LineupEditor } from './LineupEditor';
 import { TeamHeader } from './TeamHeader';
+import { Scoreboard } from '@/features/match/Scoreboard';
 
 /** The user's public team, or the card that makes one. */
 export function PublicTeamView({ clock, defaultName }: { clock: GameClock; defaultName: string }) {
@@ -86,6 +90,11 @@ function PublicTeam({ clock, team }: { clock: GameClock; team: PublicTeamSave })
 
   const scoreKey = scoreWeek ? weekKey(phase.kind === 'live' ? phase.season : boardSeason, scoreWeek.week) : undefined;
 
+  // This week's heads-up while it's live; between weeks, the one that just finished.
+  const matchKey = phase.kind === 'upcoming' && phase.week.week > 1 ? weekKey(phase.season, phase.week.week - 1) : publicMatchWeek(phase);
+  const match = matchKey >= team.startWeek ? publicMatch(market, team, matchKey, now) : undefined;
+  const daily = match && match.status !== 'upcoming' ? matchDaily(market, match) : undefined;
+
   const standing =
     mine.weeksPlayed > 0
       ? `${ordinal(mine.rank)} of ${rows.length} on the ${boardSeason} leaderboard.`
@@ -93,25 +102,47 @@ function PublicTeam({ clock, team }: { clock: GameClock; team: PublicTeamSave })
 
   return (
     <Stack gap="lg">
-      <TeamHeader
-        name={team.name}
-        initials={initialsOf(team.name)}
-        color="sky"
-        subtitle={standing}
-        onRename={actions.renamePublicTeam}
-        onPress={() => router.push('/leaderboard')}
-        accessibilityLabel="Open the public leaderboard"
-        right={
-          mine.weeksPlayed > 0 ? (
-            <Stack align="end" gap="xxs">
-              <Points value={mine.total} variant="heading" />
-              <Text variant="caption" color="textFaint">
-                {`${boardSeason} points`}
-              </Text>
-            </Stack>
-          ) : undefined
-        }
-      />
+      {match && match.status !== 'upcoming' ? (
+        <Scoreboard
+          where={mine.weeksPlayed > 0 ? `${ordinal(mine.rank)} of ${rows.length} on the public leaderboard` : 'Public leaderboard'}
+          onWhere={() => router.push('/leaderboard')}
+          week={match.week.week}
+          status={match.status}
+          me={{ name: team.name, initials: initialsOf(team.name), color: 'sky', score: match.me.score.total, daily: daily?.me ?? [] }}
+          them={{
+            name: match.opponent.name,
+            initials: initialsOf(match.opponent.name),
+            color: 'coral',
+            score: match.opponent.score.total,
+            daily: daily?.opponent ?? [],
+            detail: match.opponent.manager,
+          }}
+          days={match.week.days.map((d) => weekday(d))}
+          note={match.status === 'live' ? `${daily?.days.length ?? 0} of ${match.week.days.length} trading days counted.` : 'Final at the Friday close.'}
+          onRename={actions.renamePublicTeam}
+          onOpen={() => router.navigate('/match')}
+        />
+      ) : (
+        <TeamHeader
+          name={team.name}
+          initials={initialsOf(team.name)}
+          color="sky"
+          subtitle={standing}
+          onRename={actions.renamePublicTeam}
+          onPress={() => router.push('/leaderboard')}
+          accessibilityLabel="Open the public leaderboard"
+          right={
+            mine.weeksPlayed > 0 ? (
+              <Stack align="end" gap="xxs">
+                <Points value={mine.total} variant="heading" />
+                <Text variant="caption" color="textFaint">
+                  {`${boardSeason} points`}
+                </Text>
+              </Stack>
+            ) : undefined
+          }
+        />
+      )}
       <LineupEditor
         roster={roster}
         starters={starters}

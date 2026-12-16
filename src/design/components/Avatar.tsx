@@ -27,7 +27,7 @@ export function Avatar({ initials, color, size = 'md', ring }: AvatarProps) {
         borderColor: colors.accent,
       }}
     >
-      <Text variant={size === 'lg' ? 'title' : size === 'md' ? 'label' : 'micro'} color="onInverse">
+      <Text variant={size === 'lg' ? 'title' : size === 'md' ? 'label' : 'micro'} color="onAccent">
         {initials}
       </Text>
     </View>

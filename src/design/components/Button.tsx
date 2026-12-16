@@ -56,8 +56,8 @@ export function Button({ label, onPress, variant = 'primary', size = 'md', icon,
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
       style={(state) => {
         const { pressed, hovered, focused } = state as WebPressState;
-        const base = filled ? (tone === 'accent' ? colors.accent : colors[tone]) : variant === 'secondary' ? colors.surface : 'transparent';
-        const hover = filled ? (tone === 'accent' ? colors.accentHover : colors.text) : variant === 'secondary' ? colors.sunken : colors.accentWash;
+        const base = filled ? (tone === 'accent' ? colors.accent : colors[tone === 'gain' ? 'gainFill' : 'lossFill']) : variant === 'secondary' ? colors.surface : 'transparent';
+        const hover = filled ? (tone === 'accent' ? colors.accentHover : colors[tone === 'gain' ? 'gainFill' : 'lossFill']) : variant === 'secondary' ? colors.sunken : colors.accentWash;
         return {
           alignSelf: block ? 'stretch' : 'flex-start',
           minHeight: size === 'md' ? layout.hitTarget + space.xs : layout.hitTarget - space.md,
