@@ -12,6 +12,7 @@ const DETAILS = [
   'league/[id]/index',
   'league/[id]/draft',
   'league/[id]/scoring',
+  'league/[id]/settings',
   'swap',
   'send-invite',
   'create-league',

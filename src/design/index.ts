@@ -37,6 +37,7 @@ export { Menu, type MenuItem, type MenuProps } from './components/Menu';
 export { WeekCalendar, type CalendarWeek, type WeekCalendarProps } from './components/WeekCalendar';
 export { Stepper, type StepperProps } from './components/Stepper';
 export { RaceChart, axisTicks, valueAt, type RaceChartProps, type RaceSeries } from './components/RaceChart';
+export { ColumnChart, type ColumnChartProps, type ColumnBar } from './components/ColumnChart';
 export { Quote, type QuoteProps } from './components/Quote';
 export { Logo, LOGO_PATHS, type LogoProps } from './components/Logo';
 export { SidePanel, useSidePanel, type SidePanelProps } from './components/SidePanel';

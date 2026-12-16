@@ -23,7 +23,39 @@ export interface LeagueSettings {
   playoffTeams: number;
   /** Seconds a manager has to make a draft pick before autopick steps in. */
   pickSeconds: number;
+  /** When the draft starts (epoch ms). Absent: the room opens whenever someone starts it. */
+  draftAt?: number;
+  /** Whether the admin approves new members, or a valid invite is enough. Approve by default. */
+  joinPolicy?: JoinPolicy;
+  /** Who may invite: admins only, or every member. Admins by default. */
+  invitePolicy?: InvitePolicy;
   scoring: ScoringSettings;
+}
+
+export type JoinPolicy = 'approve' | 'open';
+export type InvitePolicy = 'admins' | 'members';
+
+/** Draft pick clocks an admin can pick, in seconds. */
+export const PICK_SECONDS = [30, 60, 120, 300] as const;
+
+/** The longest a draft can run: every pick taking its full clock. */
+export function draftLengthMs(settings: Pick<LeagueSettings, 'teamCount' | 'rosterSize' | 'pickSeconds'>): number {
+  return settings.teamCount * settings.rosterSize * settings.pickSeconds * 1000;
+}
+
+/**
+ * Why a draft can't start at `at`, if it can't: it has to be in the future
+ * and finish, every pick on the clock, before Week 1 locks.
+ */
+export function draftTimeProblem(
+  at: number,
+  now: number,
+  firstLock: number,
+  settings: Pick<LeagueSettings, 'teamCount' | 'rosterSize' | 'pickSeconds'>,
+): string | undefined {
+  if (at <= now) return 'Pick a time that has not passed.';
+  if (at + draftLengthMs(settings) > firstLock) return 'The draft has to finish before Week 1 locks. Pick an earlier time or a shorter pick clock.';
+  return undefined;
 }
 
 /**

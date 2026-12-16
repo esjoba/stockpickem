@@ -11,10 +11,14 @@ export interface StepperProps {
   max?: number;
   step?: number;
   accessibilityLabel: string;
+  /** How the value reads, such as a time of day. The number itself by default. */
+  format?: (value: number) => string;
+  /** Room for wider values such as "19:30". */
+  wide?: boolean;
 }
 
 /** A number changed one step at a time with minus and plus. */
-export function Stepper({ value, onChange, min = 0, max = 99, step = 1, accessibilityLabel }: StepperProps) {
+export function Stepper({ value, onChange, min = 0, max = 99, step = 1, accessibilityLabel, format = String, wide }: StepperProps) {
   const round = (n: number) => Math.round(n * 100) / 100;
   const button = (label: string, next: number, disabled: boolean, name: string) => (
     <Pressable
@@ -36,11 +40,11 @@ export function Stepper({ value, onChange, min = 0, max = 99, step = 1, accessib
     </Pressable>
   );
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }} accessibilityLabel={accessibilityLabel} accessibilityValue={{ now: value }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }} accessibilityLabel={accessibilityLabel} accessibilityValue={{ now: value, text: format(value) }}>
       {button('−', value - step, value - step < min, 'Lower')}
-      <View style={{ width: layout.stepperValue, alignItems: 'center' }}>
+      <View style={{ width: wide ? layout.stepperValueWide : layout.stepperValue, alignItems: 'center' }}>
         <Text variant="heading" tabular>
-          {String(value)}
+          {format(value)}
         </Text>
       </View>
       {button('+', value + step, value + step > max, 'Raise')}
