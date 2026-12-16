@@ -60,11 +60,17 @@ export function supabaseAuth(url: string, anonKey: string): AuthClient {
     return { code: row.code, from: row.from_team, leagueId: row.league_id ?? undefined, leagueName: row.league_name ?? undefined };
   };
 
+  const ownerSignupOpen = async (): Promise<boolean> => {
+    const { data, error } = await db.rpc('owner_signup_open');
+    return !error && data === true;
+  };
+
   return {
     kind: 'supabase',
 
     async signUp({ email, password, teamName, invite }) {
-      if (!(await lookupInvite(invite))) return { ok: false, error: "That invite code doesn't work. Check the link in your invite email." };
+      const owner = !invite.trim() && (await ownerSignupOpen());
+      if (!owner && !(await lookupInvite(invite))) return { ok: false, error: "That invite code doesn't work. Check the link in your invite email." };
       const { data, error } = await db.auth.signUp({
         email,
         password,
@@ -123,6 +129,7 @@ export function supabaseAuth(url: string, anonKey: string): AuthClient {
     },
 
     lookupInvite,
+    ownerSignupOpen,
 
     async createInvite({ email, leagueId }) {
       const { data, error } = await db.functions.invoke('send-invite', { body: { email, league_id: leagueId } });
