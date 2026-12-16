@@ -10,6 +10,7 @@ import type { MarketData } from '@/data/market/types';
 import { seeded } from '@/data/market/random';
 import { seasonWeeks, type SeasonPhase, type SeasonWeek } from '@/domain/calendar';
 import { bestAvailable } from '@/domain/draft';
+import { defaultStarters, starterCaps } from '@/domain/lineup';
 import { DEFAULT_SCORING, dailyTotals, lineupPoints, outcome, type LineupPoints, type Outcome } from '@/domain/points';
 import { fromWeekKey, rosterAt, weekKey } from '@/domain/roster';
 import { DEFAULT_SETTINGS } from '@/domain/rules';
@@ -68,7 +69,7 @@ export function publicStarters(team: PublicTeamSave, key: number): string[] {
       bestKey = w;
     }
   }
-  return best ?? roster.slice(0, n);
+  return best ?? defaultStarters(roster, n, starterCaps(PUBLIC_RULES));
 }
 
 interface FieldPlayer {

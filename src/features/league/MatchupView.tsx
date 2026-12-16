@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable } from 'react-native';
 
 import {
@@ -13,69 +13,112 @@ import {
   Stack,
   Text,
   TickerBadge,
+  WeekPicker,
   countdown,
-  layout,
   localMoment,
-  motion,
   ordinal,
-  Points,
   pts,
   record,
-  space,
+  type WeekRef,
 } from '@/design';
+import { seasonWeeks } from '@/domain/calendar';
 import { teamById, userTeam } from '@/game/league';
-import { champion, matchupFor, rosterFor, standings, weekStatus, type Matchup, type TeamWeek } from '@/game/season';
+import { champion, firstPlayableSeason, matchupFor, rosterFor, seasonContext, standings, weekStatus, type Matchup, type SeasonContext } from '@/game/season';
+import { getSeason, useAppState } from '@/state/store';
 import type { LeagueView } from '@/game/useLeague';
+
+import { HeadToHead } from '@/features/match/HeadToHead';
 
 import { TeamChip } from './TeamChip';
 
-const KIND_LABEL = { regular: '', semifinal: 'Semifinal', final: 'Final', third: 'Third place' } as const;
+const KIND_LABEL = { regular: '', quarterfinal: 'Quarterfinal', semifinal: 'Semifinal', final: 'Final', third: 'Third place' } as const;
 
 function defaultWeek(view: LeagueView): number {
   const { phase, ctx } = view;
-  if (phase.kind === 'offseason') return ctx.season === phase.nextSeason ? 1 : ctx.weeks.length;
-  return phase.week.week;
+  if (phase.kind === 'offseason') return ctx.season === phase.nextSeason ? ctx.firstWeek : ctx.weeks.length;
+  return Math.max(phase.week.week, ctx.firstWeek);
+}
+
+/** The last week of the season being played that has a matchup to show: up to next week while one is live. */
+function lastViewable(view: LeagueView): number {
+  const { phase, ctx } = view;
+  if (phase.kind === 'offseason') return ctx.season === phase.nextSeason ? ctx.firstWeek : ctx.weeks.length;
+  return Math.min(ctx.weeks.length, Math.max(ctx.firstWeek, phase.week.week + (phase.kind === 'live' ? 1 : 0)));
 }
 
 export function MatchupView({ view }: { view: LeagueView }) {
-  const { ctx, results, phase, now, openDraft, league } = view;
-  const [week, setWeek] = useState(() => defaultWeek(view));
+  const { ctx, results, phase, now, openDraft, league, market } = view;
+  const app = useAppState();
+  const [pick, setPick] = useState<WeekRef>(() => ({ season: ctx.season, week: defaultWeek(view) }));
   const me = userTeam(league);
 
-  // Offseason before the redraft is done: recap last season and point to the draft.
-  if (openDraft && openDraft.status !== 'complete' && ctx === results) {
-    return <SeasonRecap view={view} />;
-  }
+  // Seasons from the first one with a full year of prices before it, so its draft has data.
+  const options = useMemo(() => {
+    const list: Array<{ season: number; weeks: number[] }> = [];
+    for (let season = Math.min(firstPlayableSeason(market), ctx.season); season <= ctx.season; season++) {
+      const count = season === ctx.season ? lastViewable(view) : seasonWeeks(season).length;
+      list.push({ season, weeks: Array.from({ length: count }, (_, i) => i + 1) });
+    }
+    return list;
+  }, [market, ctx.season, view]);
 
-  const lastViewable = phase.kind === 'offseason' ? (ctx.season === phase.nextSeason ? 1 : ctx.weeks.length) : Math.min(ctx.weeks.length, phase.week.week + (phase.kind === 'live' ? 1 : 0));
-  const w = ctx.weeks[week - 1];
-  const m = matchupFor(ctx, me.id, week, now);
+  const shown = useMemo(
+    () =>
+      pick.season === ctx.season
+        ? ctx
+        : pick.season === results.season
+          ? results
+          : seasonContext(league, pick.season, phase, getSeason(app, league.id, pick.season), market),
+    [pick.season, ctx, results, league, phase, app, market],
+  );
+
+  // Offseason before the redraft is done: recap last season and point to the draft.
+  const recap = openDraft && openDraft.status !== 'complete' && ctx === results;
+  const week = Math.min(pick.week, shown.weeks.length);
+  const w = shown.weeks[week - 1];
+  const m = matchupFor(shown, me.id, week, now);
+
+  // A created league before its first season: only the draft, or when it opens.
+  if (view.isNew) {
+    if (recap) return <SeasonRecap view={view} />;
+    if (!openDraft) {
+      return (
+        <Card tone="sunken">
+          <Text variant="heading">{`${league.name} starts in ${ctx.season}`}</Text>
+          <Text variant="small" color="textMuted">
+            The draft for its first season opens in December. Invite your friends before then.
+          </Text>
+        </Card>
+      );
+    }
+  }
   const status = weekStatus(w, now);
+  const current = phase.kind === 'offseason' ? undefined : { season: phase.season, week: phase.week.week };
 
   return (
     <Stack gap="lg">
-      <Row justify="between">
-        <StepButton icon="chevronLeft" label="Previous week" disabled={week <= 1} onPress={() => setWeek(week - 1)} />
-        <Stack align="center" gap="xxs">
-          <Text variant="heading">{`Week ${week}`}</Text>
-          <Text variant="caption" color="textMuted">
-            {`${ctx.season} season`}
-          </Text>
-        </Stack>
-        <StepButton icon="chevronRight" label="Next week" disabled={week >= lastViewable} onPress={() => setWeek(week + 1)} />
-      </Row>
+      {recap ? <SeasonRecap view={view} /> : null}
+      <WeekPicker
+        options={options}
+        value={{ season: shown.season, week }}
+        onChange={setPick}
+        current={current}
+        describe={(v) => (v.week > shown.regularWeeks && v.season === shown.season ? 'Playoffs' : undefined)}
+      />
 
       {m ? (
-        <MatchupCard view={view} matchup={m} />
+        <MatchupCard view={view} ctx={shown} matchup={m} />
       ) : (
         <Card tone="sunken">
-          <Text variant="heading">{week > ctx.regularWeeks ? 'Playoffs' : 'No matchup'}</Text>
+          <Text variant="heading">{week > shown.regularWeeks ? 'Playoffs' : 'No matchup'}</Text>
           <Text variant="small" color="textMuted">
-            {week > ctx.regularWeeks
-              ? status === 'final' || weekStatus(ctx.weeks[ctx.regularWeeks - 1], now) === 'final'
+            {week > shown.regularWeeks
+              ? status === 'final' || weekStatus(shown.weeks[shown.regularWeeks - 1], now) === 'final'
                 ? `${me.name} did not reach the playoffs this season.`
                 : 'The bracket is set when the regular season ends.'
-              : 'There is no game for this week.'}
+              : week < shown.firstWeek
+                ? `${league.name} starts in Week ${shown.firstWeek}.`
+                : 'There is no game for this week.'}
           </Text>
         </Card>
       )}
@@ -83,41 +126,22 @@ export function MatchupView({ view }: { view: LeagueView }) {
   );
 }
 
-function StepButton({ icon, label, disabled, onPress }: { icon: 'chevronLeft' | 'chevronRight'; label: string; disabled: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={disabled ? undefined : onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      hitSlop={space.sm}
-      style={({ pressed }) => ({ opacity: disabled ? layout.disabledOpacity : pressed ? motion.pressedOpacity : 1, padding: space.sm })}
-    >
-      <Icon name={icon} />
-    </Pressable>
-  );
-}
-
-function statusLine(view: LeagueView, m: Matchup, mine: TeamWeek, theirs: TeamWeek): string {
-  const w = view.ctx.weeks[m.week - 1];
+/** Facts the scores don't show: when lineups lock, or how much of a live week has counted. */
+function statusLine(view: LeagueView, ctx: SeasonContext, m: Matchup): string | null {
+  const w = ctx.weeks[m.week - 1];
   if (m.status === 'upcoming') {
     return `Lineups lock ${localMoment(w.lockAt)}, in ${countdown(w.lockAt.getTime() - view.now.getTime())}.`;
   }
-  const a = mine.score.total ?? 0;
-  const b = theirs.score.total ?? 0;
-  const gap = `${Math.abs(a - b).toFixed(1)} points`;
   if (m.status === 'live') {
     const counted = w.days.filter((d) => d <= view.market.asOf).length;
-    const left = w.days.length - counted;
-    const lead = a === b ? 'Level' : a > b ? `You lead by ${gap}` : `You trail by ${gap}`;
-    return counted === 0 ? 'Live. Scores start at the New York open.' : `${lead} after ${counted} of ${w.days.length} trading days. ${left === 0 ? 'Final close pending.' : `${left} to go.`}`;
+    return counted === 0 ? 'Scores start at the New York open.' : `${counted} of ${w.days.length} trading days counted.`;
   }
-  if (m.winner === null) return 'Final. A tie.';
-  return m.winner === mine.teamId ? `Final. You won by ${gap}.` : `Final. You lost by ${gap}.`;
+  return null;
 }
 
-function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup }) {
-  const { league, ctx, now } = view;
+function MatchupCard({ view, ctx, matchup: m }: { view: LeagueView; ctx: SeasonContext; matchup: Matchup }) {
+  const { league, now } = view;
+  const line = statusLine(view, ctx, m);
   const me = userTeam(league);
   const mine = m.home.teamId === me.id ? m.home : m.away;
   const theirs = m.home.teamId === me.id ? m.away : m.home;
@@ -128,15 +152,12 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
     const r = table.find((x) => x.teamId === id)!;
     return record(r.wins, r.losses, r.ties);
   };
-  const sortParts = (t: TeamWeek) => [...t.score.parts].sort((a, b) => (b.points?.total ?? -Infinity) - (a.points?.total ?? -Infinity));
-  const left = sortParts(mine);
-  const right = sortParts(theirs);
-  const roster = rosterFor(view.ctx, me.id, m.week);
+  const roster = rosterFor(ctx, me.id, m.week);
   const bench = roster.filter((s) => !mine.starters.includes(s));
 
   return (
     <Stack gap="lg">
-      <Card padding="xl" tone={m.status === 'live' ? 'live' : 'plain'}>
+      <Stack gap="sm">
         <Row justify="between">
           {m.kind !== 'regular' ? <Badge label={KIND_LABEL[m.kind].toUpperCase()} tone="highlight" /> : <Stack />}
           <Badge
@@ -144,56 +165,18 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
             tone={m.status === 'live' ? 'live' : m.status === 'final' ? 'neutral' : 'accent'}
           />
         </Row>
-        <Row justify="between" align="start">
-          <Stack align="start" gap="sm" flex shrink>
-            <Avatar initials={me.initials} color={me.color} size="lg" ring />
-            <Stack gap="xxs">
-              <Text variant="label" numberOfLines={1}>
-                {me.name}
-              </Text>
-              <Text variant="caption" color="textMuted">
-                {rec(me.id)}
-              </Text>
-            </Stack>
-            <Points value={mine.score.total} variant="display" />
-          </Stack>
-          <Stack align="end" gap="sm" flex shrink>
-            <Avatar initials={opp.initials} color={opp.color} size="lg" />
-            <Stack gap="xxs" align="end">
-              <Text variant="label" numberOfLines={1} align="right">
-                {opp.name}
-              </Text>
-              <Text variant="caption" color="textMuted" align="right">
-                {`${opp.manager}, ${rec(opp.id)}`}
-              </Text>
-            </Stack>
-            <Points value={theirs.score.total} variant="display" align="right" />
-          </Stack>
-        </Row>
-        <Text variant="small" color="textMuted">
-          {statusLine(view, m, mine, theirs)}
-        </Text>
-      </Card>
+        {line ? (
+          <Text variant="small" color="textMuted">
+            {line}
+          </Text>
+        ) : null}
+      </Stack>
 
-      <Card padding="md" gap="none">
-        <Row paddingX="xs" paddingY="xs" justify="between">
-          <Text variant="caption" color="textFaint">
-            Your starters
-          </Text>
-          <Text variant="caption" color="textFaint">
-            {`${opp.manager}'s starters`}
-          </Text>
-        </Row>
-        {left.map((p, i) => (
-          <Stack key={p.symbol}>
-            {i > 0 ? <Divider /> : null}
-            <Row paddingY="sm" gap="sm">
-              <PartCell symbol={p.symbol} value={p.points?.total ?? null} />
-              <PartCell symbol={right[i]?.symbol} value={right[i]?.points?.total ?? null} mirrored />
-            </Row>
-          </Stack>
-        ))}
-      </Card>
+      <HeadToHead
+        left={{ name: me.name, detail: rec(me.id), initials: me.initials, color: me.color, mine: true, score: mine.score }}
+        right={{ name: opp.name, detail: `${opp.manager}, ${rec(opp.id)}`, initials: opp.initials, color: opp.color, score: theirs.score }}
+        onStockPress={(s) => router.push(`/stock/${s}?league=${league.id}`)}
+      />
 
       {bench.length > 0 ? (
         <Card padding="md" gap="sm" tone="sunken">
@@ -213,24 +196,6 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
   );
 }
 
-function PartCell({ symbol, value: points, mirrored }: { symbol?: string; value: number | null; mirrored?: boolean }) {
-  if (!symbol) return <Stack flex />;
-  const badge = <TickerBadge symbol={symbol} />;
-  const value = <Points value={points} align={mirrored ? 'left' : 'right'} />;
-  return (
-    <Pressable
-      onPress={() => router.push(`/stock/${symbol}`)}
-      accessibilityLabel={`${symbol} ${pts(points)} points`}
-      style={({ pressed }) => ({ flex: 1, opacity: pressed ? motion.pressedOpacity : 1 })}
-    >
-      <Row gap="sm" justify="between">
-        {mirrored ? value : badge}
-        {mirrored ? badge : value}
-      </Row>
-    </Pressable>
-  );
-}
-
 function SeasonRecap({ view }: { view: LeagueView }) {
   const { results, league, now, openDraft } = view;
   const me = userTeam(league);
@@ -239,6 +204,18 @@ function SeasonRecap({ view }: { view: LeagueView }) {
   const mine = table[myIndex];
   const champId = champion(results, now);
   const champ = champId ? teamById(league, champId) : undefined;
+  const draftCard = (
+    <Card>
+      <Text variant="heading">{view.isNew ? `The ${openDraft?.season} draft is open` : `The ${openDraft?.season} redraft is open`}</Text>
+      <Text variant="small" color="textMuted">
+        {view.isNew
+          ? 'Invite your friends, then draft fourteen stocks before Week 1 locks, or autopick fills your roster for you.'
+          : 'Every team starts fresh. Draft fourteen stocks before Week 1 locks, or autopick finishes your roster for you.'}
+      </Text>
+      <Button label="Go to the draft" icon="grid" onPress={() => router.push(`/league/${league.id}/draft`)} />
+    </Card>
+  );
+  if (view.isNew) return draftCard;
   return (
     <Stack gap="lg">
       <Card padding="xl" tone="highlight">
@@ -256,13 +233,7 @@ function SeasonRecap({ view }: { view: LeagueView }) {
           {`${me.name} finished the regular season ${ordinal(myIndex + 1)} at ${record(mine.wins, mine.losses, mine.ties)}, with ${pts(mine.pointsFor)} points.`}
         </Text>
       </Card>
-      <Card>
-        <Text variant="heading">{`The ${openDraft?.season} redraft is open`}</Text>
-        <Text variant="small" color="textMuted">
-          Every team starts fresh. Draft fourteen stocks before Week 1 locks, or autopick finishes your roster for you.
-        </Text>
-        <Button label="Go to the draft" icon="grid" onPress={() => router.push(`/league/${league.id}/draft`)} />
-      </Card>
+      {draftCard}
     </Stack>
   );
 }

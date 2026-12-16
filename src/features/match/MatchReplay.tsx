@@ -13,15 +13,13 @@ export interface ReplaySide {
 export interface MatchReplayProps {
   me: ReplaySide;
   them: ReplaySide;
-  /** A label for each day, such as "Mon". */
+  /** The week's trading days, such as "Mon", including any not played yet. */
   days: readonly string[];
   /** Start playing as soon as it shows. */
   autoplay?: boolean;
   /** Play again from the start once it ends, for a showcase. */
   loop?: boolean;
   dayMs?: number;
-  /** Hide the result card at the end, when the screen shows its own. */
-  hideResult?: boolean;
   onFinish?: () => void;
 }
 
@@ -38,11 +36,13 @@ export function leadChanges(a: readonly number[], b: readonly number[]): number 
 }
 
 /** A heads-up week played back day by day, Monday's open to Friday's close. */
-export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = motion.replayDayMs, hideResult, onFinish }: MatchReplayProps) {
-  const labels = ['Open', ...days];
+export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = motion.replayDayMs, onFinish }: MatchReplayProps) {
+  // The line starts at zero at Monday's open; each day is marked at its close.
+  const labels = ['', ...days];
   const a = [0, ...me.daily];
   const b = [0, ...them.daily];
-  const end = labels.length - 1;
+  const end = Math.min(a.length, b.length) - 1;
+  const [focus, setFocus] = useState<number | null>(null);
   const [progress, setProgress] = useState(autoplay ? 0 : end);
   const [run, setRun] = useState(autoplay ? 1 : 0);
   const finished = useRef(false);
@@ -78,13 +78,14 @@ export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = mot
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run, reduced]);
 
-  const mine = valueAt(a, progress);
-  const theirs = valueAt(b, progress);
+  const at = focus ?? progress;
+  const mine = valueAt(a, at);
+  const theirs = valueAt(b, at);
   const lead = Math.round((mine - theirs) * 100);
   const done = progress >= end;
-  const day = Math.min(end, Math.floor(progress));
-  const status = done ? 'Final' : day === 0 ? 'Monday open' : `${labels[day]} close`;
-  const won = done && lead > 0;
+  const final = end === days.length;
+  const day = Math.min(end, Math.floor(at));
+  const status = focus === null && done && final ? 'Final' : day === 0 ? 'Monday open' : `${days[day - 1]} close`;
 
   const side = (s: ReplaySide, value: number, leading: boolean, align: 'start' | 'end') => (
     <Stack flex gap="xs" align={align}>
@@ -94,7 +95,7 @@ export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = mot
           <Text variant="label" numberOfLines={1}>
             {s.name}
           </Text>
-          {leading ? <Badge label={done ? 'WINNER' : 'LEADS'} tone={done ? 'highlight' : 'accent'} /> : null}
+          {leading ? <Badge label={done && final && focus === null ? 'WINNER' : 'LEADS'} tone={done && final && focus === null ? 'highlight' : 'accent'} /> : null}
         </Stack>
         {align === 'end' ? <Avatar initials={s.initials} color={s.color} size="md" ring={leading} /> : null}
       </Row>
@@ -103,8 +104,7 @@ export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = mot
   );
 
   return (
-    <Stack gap="lg">
-      <Card gap="lg">
+    <Card gap="lg">
         <Row justify="between" align="start" gap="md">
           {side(me, mine, lead > 0, 'start')}
           {side(them, theirs, lead < 0, 'end')}
@@ -116,6 +116,8 @@ export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = mot
           ]}
           labels={labels}
           progress={progress}
+          focus={done ? focus : null}
+          onFocus={done ? setFocus : undefined}
         />
         <Row justify="between">
           <Text variant="caption" color="textMuted">
@@ -123,9 +125,7 @@ export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = mot
           </Text>
           {done && !loop ? <Button size="sm" variant="quiet" icon="play" label="Replay" onPress={() => setRun((r) => r + 1)} /> : null}
         </Row>
-      </Card>
-      {done && !hideResult ? <ReplayResult won={won} tie={lead === 0} margin={Math.abs(mine - theirs)} them={them.name} changes={leadChanges(me.daily, them.daily)} /> : null}
-    </Stack>
+    </Card>
   );
 }
 

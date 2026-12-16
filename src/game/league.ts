@@ -1,10 +1,13 @@
 /**
- * The leagues in the app. For now one demo league with nine computer managers,
- * each with a drafting and lineup style, so a draft and a season can be played.
+ * The leagues in the app: a demo league with nine computer managers, and the
+ * leagues the user creates. Computer managers, each with a drafting and lineup
+ * style, play every spot a person has not taken, so a draft and a season can
+ * always be played.
  */
 import type { AvatarColor } from '@/design/tokens';
-import type { ScoringSettings } from '@/domain/points';
-import { DEFAULT_SETTINGS, type LeagueSettings } from '@/domain/rules';
+import { DEFAULT_SCORING, type ScoringSettings } from '@/domain/points';
+import { DEFAULT_SETTINGS, type LeagueFormat, type LeagueSettings } from '@/domain/rules';
+import { getState } from '@/state/store';
 
 /**
  * How a computer manager drafts and sets a lineup.
@@ -31,6 +34,8 @@ export interface League {
   /** The team whose manager runs the league and can change its scoring. */
   adminTeamId: string;
   settings: LeagueSettings;
+  /** The first season a created league plays. Absent for leagues with seasons before. */
+  firstSeason?: number;
   teams: Team[];
 }
 
@@ -60,10 +65,81 @@ export const DEMO_LEAGUE: League = {
   ],
 };
 
+/** Leagues every player can join with an invite. */
 export const LEAGUES: League[] = [DEMO_LEAGUE];
 
+/** Every league on this device: the built-in ones and the ones the user created. */
+export function allLeagues(): League[] {
+  return [...LEAGUES, ...getState().createdLeagues];
+}
+
 export function getLeague(id: string): League | undefined {
-  return LEAGUES.find((l) => l.id === id);
+  return allLeagues().find((l) => l.id === id);
+}
+
+export const LEAGUE_NAME_MIN = 2;
+export const LEAGUE_NAME_MAX = 32;
+
+export function leagueNameProblem(value: string): string | undefined {
+  const name = value.trim();
+  if (name.length < LEAGUE_NAME_MIN) return 'Give your league a name.';
+  if (name.length > LEAGUE_NAME_MAX) return `Keep it to ${LEAGUE_NAME_MAX} characters.`;
+  return undefined;
+}
+
+export interface NewLeague {
+  name: string;
+  teamCount: number;
+  format: LeagueFormat;
+  playoffTeams: number;
+  scoring?: ScoringSettings;
+}
+
+/** The user's team in a new league, then computer managers for the open spots. */
+export function makeLeague(input: NewLeague, id: string, userTeamName: string, firstSeason?: number): League {
+  const computers = DEMO_LEAGUE.teams.filter((t) => !t.isUser).slice(0, input.teamCount - 1);
+  const you = DEMO_LEAGUE.teams.find((t) => t.isUser)!;
+  const name = userTeamName.trim() || you.name;
+  return {
+    id,
+    name: input.name.trim(),
+    adminTeamId: you.id,
+    firstSeason,
+    settings: {
+      ...DEFAULT_SETTINGS,
+      teamCount: input.teamCount,
+      format: input.format,
+      playoffTeams: Math.min(input.playoffTeams, input.teamCount),
+      scoring: input.scoring ?? DEFAULT_SCORING,
+    },
+    teams: [{ ...you, name, initials: initialsOf(name) }, ...computers],
+  };
+}
+
+/** When a league's season runs, in a sentence. */
+export function formatLine(format: LeagueFormat): string {
+  return format === 'tenMonths'
+    ? 'The season runs from the first week of February to the end of November.'
+    : 'The season runs from the first week of January to the end of November.';
+}
+
+/** Who reaches the playoffs and how they play, in a sentence. */
+export function playoffLine(playoffTeams: number): string {
+  if (playoffTeams <= 2) return `The top ${playoffTeams} meet in a final in the last week.`;
+  if (playoffTeams <= 4) return `The top ${playoffTeams} play semifinals and a final over the last two weeks.`;
+  return `The top ${playoffTeams} play quarterfinals, semifinals and a final over the last three weeks.`;
+}
+
+/** The first season a league made now can play: the one being drafted, else next year's. */
+export function nextDraftSeason(phase: { kind: string; nextSeason?: number; season?: number }): number {
+  return phase.kind === 'offseason' ? phase.nextSeason! : phase.season! + 1;
+}
+
+/** Two letters for a team or league badge. */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? '?').slice(0, 2);
+  return letters.toUpperCase();
 }
 
 /** A league with the scoring its admin set, if any. */

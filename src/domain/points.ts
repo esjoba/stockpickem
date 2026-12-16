@@ -10,7 +10,7 @@
  * League admins can change every number here.
  */
 import type { MarketData } from '@/data/market/types';
-import { STOCKS, getStock, type Sector } from '@/data/universe';
+import { SECTORS, STOCKS, getStock, type Sector } from '@/data/universe';
 
 import { periodReturn } from './scoring';
 import type { DateStr } from './time';
@@ -22,13 +22,34 @@ export interface ScoringSettings {
   sectorBonus: number[];
   /** Bonus for first, second, third... across the whole S&P 500. */
   overallBonus: number[];
+  /**
+   * Multiplies the points from return, gains and losses alike: 2 is geared,
+   * extra risky. Bonuses are not geared. Absent means 1.
+   */
+  gearing?: number;
+  /**
+   * How much of the league score comes from head-to-head wins; the rest is
+   * average weekly points. 0.5 weighs them equally. Absent means 0.5.
+   */
+  winWeight?: number;
 }
 
 export const DEFAULT_SCORING: ScoringSettings = {
   pointsPerPercent: 1,
   sectorBonus: [3, 2, 1],
   overallBonus: [6, 4, 2],
+  gearing: 1,
+  winWeight: 0.5,
 };
+
+/**
+ * A team's league score: wins (a tie is half) weighed against average weekly
+ * points. At the default 50/50, 30 wins and 10 points a week make 20.
+ */
+export function leagueScore(wins: number, ties: number, averagePoints: number, scoring: ScoringSettings): number {
+  const w = scoring.winWeight ?? DEFAULT_SCORING.winWeight!;
+  return w * (wins + ties / 2) + (1 - w) * averagePoints;
+}
 
 /** Every stock's return in a week and where it ranked. */
 export interface WeekBoard {
@@ -85,7 +106,7 @@ export function stockPoints(board: WeekBoard, symbol: string, scoring: ScoringSe
   if (ret === undefined) return null;
   const overallRank = board.overallRank.get(symbol)!;
   const sectorRank = board.sectorRank.get(symbol)!;
-  const fromReturn = ret * 100 * scoring.pointsPerPercent;
+  const fromReturn = ret * 100 * scoring.pointsPerPercent * (scoring.gearing ?? 1);
   const sectorBonus = scoring.sectorBonus[sectorRank - 1] ?? 0;
   const overallBonus = scoring.overallBonus[overallRank - 1] ?? 0;
   return {
@@ -139,4 +160,29 @@ export function dailyTotals(
   scoring: ScoringSettings,
 ): Array<number | null> {
   return days.map((_, i) => lineupPoints(market, starters, days.slice(0, i + 1), scoring).total);
+}
+
+/** One row of a head-to-head: a sector, and each side's stock in it if it has one. */
+export interface MatchRow {
+  sector: Sector;
+  left?: LineupPoints['parts'][number];
+  right?: LineupPoints['parts'][number];
+}
+
+/**
+ * Starters face off sector by sector, the way a fantasy matchup lines up
+ * position by position. Sectors go in index order; within one the best scorer
+ * meets the best scorer, and a side with fewer stocks there leaves a gap.
+ */
+export function pairBySector(left: LineupPoints['parts'], right: LineupPoints['parts']): MatchRow[] {
+  const value = (p: LineupPoints['parts'][number]) => p.points?.total ?? -Infinity;
+  const inSector = (parts: LineupPoints['parts'], s: Sector) =>
+    parts.filter((p) => getStock(p.symbol).sector === s).sort((a, b) => value(b) - value(a));
+  const rows: MatchRow[] = [];
+  for (const sector of SECTORS) {
+    const l = inSector(left, sector);
+    const r = inSector(right, sector);
+    for (let i = 0; i < Math.max(l.length, r.length); i++) rows.push({ sector, left: l[i], right: r[i] });
+  }
+  return rows;
 }

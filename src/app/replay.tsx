@@ -59,7 +59,7 @@ export default function ReplayScreen() {
         <MatchReplay
           me={{ name: publicTeam.name, initials: initialsOf(publicTeam.name), color: 'sky', daily: daily.me }}
           them={{ name: match.opponent.name, initials: initialsOf(match.opponent.name), color: 'coral', daily: daily.opponent }}
-          days={daily.days.map((d) => weekday(d))}
+          days={match.week.days.map((d) => weekday(d))}
           onFinish={() => setDone(true)}
         />
       </Stack>

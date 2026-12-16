@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { Pick } from '@/domain/draft';
 import type { Profile } from '@/auth/types';
+import type { League } from '@/game/league';
 import type { ScoringSettings } from '@/domain/points';
 import { recordTransaction, type Transaction } from '@/domain/roster';
 
@@ -54,13 +55,15 @@ export interface AppState {
   profile?: Profile;
   /** Leagues the player belongs to. */
   leagues: string[];
+  /** Leagues the player created on this device. */
+  createdLeagues: League[];
   /** Whether the first-run tour is done. */
   onboarded: boolean;
 }
 
 const STORAGE_KEY = 'stockpickem:v1';
 
-let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagues: [], onboarded: false };
+let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagues: [], createdLeagues: [], onboarded: false };
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -91,6 +94,7 @@ export async function hydrate() {
       leagueScoring: saved.leagueScoring ?? {},
       profile: saved.profile,
       leagues: saved.leagues ?? [],
+      createdLeagues: saved.createdLeagues ?? [],
       onboarded: saved.onboarded ?? false,
     };
   } catch {
@@ -189,6 +193,10 @@ export const actions = {
   /** Signing out leaves this device's game data for the next sign-in. */
   signedOut() {
     update((s) => ({ ...s, profile: undefined }));
+  },
+  /** Saves a league the player made and puts them in it. */
+  createLeague(league: League) {
+    update((s) => ({ ...s, createdLeagues: [...s.createdLeagues, league], leagues: [...s.leagues, league.id] }));
   },
   joinLeague(leagueId: string) {
     update((s) => (s.leagues.includes(leagueId) ? s : { ...s, leagues: [...s.leagues, leagueId] }));

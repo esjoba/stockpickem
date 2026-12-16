@@ -1,10 +1,8 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable } from 'react-native';
 
-import { Avatar, Button, Card, Divider, Points, Row, Screen, Stack, Text, TextField, layout } from '@/design';
+import { Avatar, Button, Card, Divider, Points, Row, Screen, Stack, Text, layout } from '@/design';
 import { useGameClock } from '@/game/clock';
-import { LEAGUES } from '@/game/league';
+import { LEAGUES, allLeagues } from '@/game/league';
 import { initialsOf } from '@/game/myTeams';
 import { leaderboard, leaderboardSeason } from '@/game/publicGame';
 import { useLeague } from '@/game/useLeague';
@@ -15,7 +13,7 @@ import { SeasonClockCard } from '@/features/SeasonClockCard';
 export default function LeaguesScreen() {
   const { leagues } = useAppState();
   const view = useLeague(LEAGUES[0].id);
-  const inDemo = leagues.includes(LEAGUES[0].id);
+  const mine = allLeagues().filter((l) => leagues.includes(l.id));
   return (
     <Screen>
       <Stack gap="xl">
@@ -25,13 +23,22 @@ export default function LeaguesScreen() {
         </Stack>
         <Stack gap="md">
           <Text variant="heading">Your leagues</Text>
-          {view && inDemo ? <LeagueCard view={view} /> : null}
-          {!inDemo ? (
-            <Text variant="small" color="textMuted">
-              You're not in a league yet. A league is a group of friends who draft in December and play each other every week.
+          {mine.map((l) => (
+            <LeagueCardFor key={l.id} id={l.id} />
+          ))}
+          {mine.length === 0 ? (
+            <Text color="textMuted">
+              You're not in a league yet. A league is a group of friends who draft in December and play each other every week during the year.
             </Text>
           ) : null}
-          <JoinLeague />
+          <Row gap="sm">
+            <Stack flex>
+              <Button block variant={mine.length === 0 ? 'primary' : 'secondary'} label="Create a league" onPress={() => router.push('/create-league')} />
+            </Stack>
+            <Stack flex>
+              <Button block variant="secondary" label="Join a league" onPress={() => router.push('/join-league')} />
+            </Stack>
+          </Row>
         </Stack>
         <LeaderboardCard />
         {view ? <SeasonClockCard view={view} /> : null}
@@ -40,28 +47,9 @@ export default function LeaguesScreen() {
   );
 }
 
-function JoinLeague() {
-  const [code, setCode] = useState('');
-  const clean = code.trim();
-  return (
-    <Card tone="sunken" gap="sm">
-      <Text variant="heading">Join a league</Text>
-      <Text variant="small" color="textMuted">
-        Leagues are invite only. Open the link in your invite email, or paste its code here.
-      </Text>
-      <Pressable onPress={() => router.push('/send-invite')} accessibilityRole="link">
-        <Text variant="label" color="accentText">
-          Invite a friend
-        </Text>
-      </Pressable>
-      <Row gap="sm">
-        <Stack flex>
-          <TextField kind="code" value={code} onChangeText={setCode} placeholder="Invite code" accessibilityLabel="Invite code" />
-        </Stack>
-        <Button variant="secondary" label="Join" disabled={!clean} onPress={() => router.push(`/invite/${encodeURIComponent(clean)}`)} />
-      </Row>
-    </Card>
-  );
+function LeagueCardFor({ id }: { id: string }) {
+  const view = useLeague(id);
+  return view ? <LeagueCard view={view} /> : null;
 }
 
 function LeaderboardCard() {

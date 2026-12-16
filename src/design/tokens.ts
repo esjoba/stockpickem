@@ -167,11 +167,19 @@ export const layout = {
   quietOpacity: 0.75,
   /** Sizes of team avatars. */
   avatar: { sm: 28, md: 40, lg: 56 },
+  /** A sector's icon and short name, at the start of a sector meter. */
+  sectorLabel: 120,
   /** Width of the ticker badge in a stock row. */
   tickerBadge: 56,
+  /** A company's logo at the start of a stock row. */
+  companyLogo: 40,
   /** Fixed numeric columns in tables. */
   numberColumn: 72,
   wideNumberColumn: 88,
+  /** The Move, Start and Bench button at the end of a lineup row. */
+  moveButton: 84,
+  /** A week's points at the end of a lineup row. */
+  pointsColumn: 52,
   rankColumn: 32,
   recordColumn: 68,
   /** Width of the star and Draft button at the end of a draft row. */
@@ -186,8 +194,6 @@ export const layout = {
   /** Thin bars such as sector use. */
   meterHeight: 6,
   gradeBadge: 34,
-  /** Width of one sector's use meter on a team card. */
-  sectorMeter: 64,
   tabBarHeight: 60,
   /** The dropdown the team picker opens. */
   menuWidth: 320,
@@ -195,11 +201,21 @@ export const layout = {
   stepperValue: 56,
   /** The chart a matchup replay draws. */
   raceHeight: 180,
+  /** Chart axes: the y labels' column, and the size of one axis label. */
+  axisWidth: 40,
+  axisLabelHeight: 16,
+  axisLabelWidth: 32,
   searchHeight: 42,
   /** Toasts sit this far above the bottom edge, clear of the tab bar. */
   toastOffset: 84,
   /** The confirm dialog. */
   dialogWidth: 380,
+  /** A week chip in the week picker. */
+  weekChip: 52,
+  /** The middle column of a head-to-head: the VS disc and each row's sector. */
+  matchMiddle: 44,
+  /** A head-to-head row, so empty and full cells line up. */
+  matchRow: 76,
   /** The app window in the sign-in showcase. */
   showcaseWindow: { width: 380, height: 456 },
 } as const;

@@ -57,6 +57,8 @@ export default function RootLayout() {
             <Stack.Screen name="swap" />
             <Stack.Screen name="leaderboard" />
             <Stack.Screen name="send-invite" />
+            <Stack.Screen name="create-league" />
+            <Stack.Screen name="join-league" />
             <Stack.Screen name="league/[id]/index" />
             <Stack.Screen name="league/[id]/draft" />
             <Stack.Screen name="league/[id]/scoring" />

@@ -50,18 +50,3 @@ export function getStock(symbol: string): Stock {
 export function findStock(symbol: string): Stock | undefined {
   return bySymbol.get(symbol);
 }
-
-/** Short labels, like positions in fantasy football. */
-export const SECTOR_SHORT: Record<Sector, string> = {
-  'Information Technology': 'TECH',
-  'Health Care': 'HLTH',
-  Financials: 'FIN',
-  'Consumer Discretionary': 'DISC',
-  'Communication Services': 'COMM',
-  Industrials: 'INDU',
-  'Consumer Staples': 'STPL',
-  Energy: 'ENGY',
-  Utilities: 'UTIL',
-  'Real Estate': 'REAL',
-  Materials: 'MATL',
-};

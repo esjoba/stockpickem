@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable } from 'react-native';
 
 import { Card, Divider, Icon, Points, Row, Stack, Text, icon, layout, motion, pts, record } from '@/design';
-import { isAdmin, teamById } from '@/game/league';
+import { formatLine, isAdmin, playoffLine, teamById } from '@/game/league';
 import { standings, weekMatchups } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
 
@@ -31,14 +31,14 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
                 Team
               </Text>
             </Stack>
-            <Stack width={layout.recordColumn} align="end">
+            <Stack width={layout.numberColumn} align="end">
               <Text variant="caption" color="textFaint">
-                Record
+                Avg
               </Text>
             </Stack>
             <Stack width={layout.numberColumn} align="end">
               <Text variant="caption" color="textFaint">
-                Points
+                Score
               </Text>
             </Stack>
             <Stack width={icon.small} />
@@ -75,15 +75,15 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
                     </Text>
                   </Stack>
                   <Stack flex shrink>
-                    <TeamChip team={team} size="sm" detail={team.isUser ? 'You' : team.manager} />
-                  </Stack>
-                  <Stack width={layout.recordColumn} align="end">
-                    <Text variant="label" tabular>
-                      {record(r.wins, r.losses, r.ties)}
-                    </Text>
+                    <TeamChip team={team} size="sm" detail={`${team.isUser ? 'You' : team.manager}, ${record(r.wins, r.losses, r.ties)}`} />
                   </Stack>
                   <Stack width={layout.numberColumn} align="end">
-                    <Points value={r.pointsFor} />
+                    <Points value={r.averagePoints} />
+                  </Stack>
+                  <Stack width={layout.numberColumn} align="end">
+                    <Text variant="label" tabular>
+                      {r.score.toFixed(1)}
+                    </Text>
                   </Stack>
                   <Icon name="chevronRight" color="textFaint" size="sm" />
                 </Row>
@@ -93,7 +93,7 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
           })}
         </Card>
         <Text variant="caption" color="textMuted">
-          Points adds up every week's lineup score. It breaks ties in the standings. Tap a team to see how it scored.
+          {`Avg is points per week. Score weighs wins ${Math.round((s.scoring.winWeight ?? 0.5) * 100)}% and average points ${100 - Math.round((s.scoring.winWeight ?? 0.5) * 100)}%, and sets the order. Total points break a tie. Tap a team to see how it scored.`}
         </Text>
       </Stack>
 
@@ -133,7 +133,7 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
       <Card tone="sunken" gap="xs">
         <Text variant="heading">League rules</Text>
         <Text variant="small" color="textMuted">
-          {`${s.teamCount} teams, each with ${s.rosterSize} stocks and ${s.starters} starters. Sector spots are sized by each sector's share of the index. The top ${s.playoffTeams} reach the playoffs in November.`}
+          {`${s.teamCount} teams, each with ${s.rosterSize} stocks and ${s.starters} starters. Sector spots are sized by each sector's share of the index. ${formatLine(s.format ?? 'fullYear')} ${playoffLine(s.playoffTeams)}`}
         </Text>
         <Pressable onPress={() => router.push(`/league/${league.id}/scoring`)} accessibilityRole="link">
           <Text variant="label" color="accentText">

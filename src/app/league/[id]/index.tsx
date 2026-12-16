@@ -6,6 +6,7 @@ import { LeagueStocksView } from '@/features/league/LeagueStocksView';
 import { LeagueTableView } from '@/features/league/LeagueTableView';
 import { MatchupView } from '@/features/league/MatchupView';
 import { TeamView } from '@/features/league/TeamView';
+import { initialsOf } from '@/game/league';
 import { useLeague } from '@/game/useLeague';
 
 type Tab = 'matchup' | 'team' | 'stocks' | 'league';
@@ -28,7 +29,7 @@ export default function LeagueScreen() {
       <TopBar
         title={view.league.name}
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-        leading={<Avatar initials="FC" color="indigo" size="sm" />}
+        leading={<Avatar initials={initialsOf(view.league.name)} color="indigo" size="sm" />}
         right={view.mode === 'demo' ? <Badge label="DEMO CLOCK" tone="neutral" /> : undefined}
       />
       <Tabs<Tab>

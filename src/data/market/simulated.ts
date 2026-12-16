@@ -137,6 +137,10 @@ export class SimulatedMarket implements MarketData {
     }
   }
 
+  shares(): undefined {
+    return undefined;
+  }
+
   benchmark(): PriceSeries {
     if (!this.bench) {
       this.bench = makeSeries(BENCHMARK_SYMBOL, toBars(this.days, 3700, this.market, 'benchmark', this.asOf));

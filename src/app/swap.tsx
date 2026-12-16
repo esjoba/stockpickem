@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { Button, Delta, Icon, PageColumn, Points, Screen, Stack, Text, TopBar, layout, toast } from '@/design';
 import { getStock } from '@/data/universe';
+import { canSwapStarter, starterCaps } from '@/domain/lineup';
 import { checkTransaction, swapInLineup } from '@/domain/roster';
 import { useGameClock } from '@/game/clock';
 import { userTeam } from '@/game/league';
@@ -67,9 +68,15 @@ export default function SwapScreen() {
     () => new Map(setup ? draftBoard(market, setup.season, setup.scoring).map((r) => [r.symbol, r]) : []),
     [market, setup],
   );
+  // A starter's replacement takes its place in the lineup, so it also needs a starting spot.
+  const caps = useMemo(() => (setup ? starterCaps(setup.rules) : undefined), [setup]);
   const include = useCallback(
-    (s: string) => !!setup && checkTransaction(drop, s, setup.roster, setup.taken, setup.rules).ok,
-    [setup, drop],
+    (s: string) =>
+      !!setup &&
+      !!caps &&
+      checkTransaction(drop, s, setup.roster, setup.taken, setup.rules).ok &&
+      (!setup.starters.includes(drop) || canSwapStarter(drop, s, setup.starters, caps)),
+    [setup, caps, drop],
   );
   const columns = useMemo<Array<StockColumn<Key>>>(
     () => [
@@ -144,7 +151,7 @@ export default function SwapScreen() {
           header={
             <Stack gap="xs">
               <Text variant="small" color="textMuted">
-                {`${setup.where}, that keeps your sector spots within their limits. ${dropStock.name} leaves your team and the new stock takes its place in the lineup.`}
+                {`${setup.where}, that keeps your team and starting sector spots within their limits. ${dropStock.name} leaves your team and the new stock takes its place in the lineup.`}
               </Text>
             </Stack>
           }

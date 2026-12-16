@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 
 import { Avatar, Card, Divider, Points, Row, Stack, Text, countdown, localMoment, ordinal, record } from '@/design';
-import { teamById, userTeam } from '@/game/league';
+import { initialsOf, teamById, userTeam } from '@/game/league';
 import { matchupFor, standings } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
 
@@ -20,12 +20,20 @@ export function LeagueCard({ view }: { view: LeagueView }) {
     status =
       openDraft.status === 'live'
         ? `The ${openDraft.season} draft is under way.`
-        : `The ${openDraft.season} redraft is open. Draft before Week 1 locks in ${countdown(phase.kind === 'offseason' ? phase.firstLock.getTime() - now.getTime() : 0)}.`;
+        : `The ${openDraft.season} ${view.isNew ? 'draft' : 'redraft'} is open. Draft before Week 1 locks in ${countdown(phase.kind === 'offseason' ? phase.firstLock.getTime() - now.getTime() : 0)}.`;
+  } else if (view.isNew && (phase.kind !== 'offseason' || phase.nextSeason < ctx.season)) {
+    status = `The ${ctx.season} draft opens in December.`;
   } else if (phase.kind === 'offseason') {
     status = `Drafted for ${ctx.season}. Week 1 locks ${localMoment(phase.firstLock)}.`;
   } else {
     const m = matchupFor(ctx, me.id, phase.week.week, now);
-    status = phase.kind === 'live' ? `Week ${phase.week.week} is live.` : `Week ${phase.week.week} locks ${localMoment(phase.week.lockAt)}.`;
+    const first = ctx.weeks[ctx.firstWeek - 1];
+    status =
+      phase.week.week < ctx.firstWeek
+        ? `The season starts in Week ${ctx.firstWeek}, which locks ${localMoment(first.lockAt)}.`
+        : phase.kind === 'live'
+          ? `Week ${phase.week.week} is live.`
+          : `Week ${phase.week.week} locks ${localMoment(phase.week.lockAt)}.`;
     if (m) {
       const mine = m.home.teamId === me.id ? m.home : m.away;
       const theirs = m.home.teamId === me.id ? m.away : m.home;
@@ -51,11 +59,13 @@ export function LeagueCard({ view }: { view: LeagueView }) {
   return (
     <Card onPress={() => router.push(`/league/${league.id}`)} accessibilityLabel={`Open ${league.name}`}>
       <Row gap="md">
-        <Avatar initials="FC" color="indigo" size="lg" />
+        <Avatar initials={initialsOf(league.name)} color="indigo" size="lg" />
         <Stack flex shrink gap="xxs">
           <Text variant="title">{league.name}</Text>
           <Text variant="small" color="textMuted">
-            {`${league.teams.length} teams. ${me.name} is ${ordinal(rank)} at ${record(myRow.wins, myRow.losses, myRow.ties)} in ${results.season}.`}
+            {view.isNew && myRow.wins + myRow.losses + myRow.ties === 0
+              ? `${league.teams.length} teams. First season ${ctx.season}.`
+              : `${league.teams.length} teams. ${me.name} is ${ordinal(rank)} at ${record(myRow.wins, myRow.losses, myRow.ties)} in ${results.season}.`}
           </Text>
         </Stack>
       </Row>

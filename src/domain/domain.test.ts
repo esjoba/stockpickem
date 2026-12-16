@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { SimulatedMarket } from '@/data/market/simulated';
 import { getStock } from '@/data/universe';
-import { DEMO_LEAGUE } from '@/game/league';
+import { DEMO_LEAGUE, makeLeague } from '@/game/league';
 import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
 import { completeDraft, draftOrder, seasonContext, standings, weekMatchups } from '@/game/season';
 import { EMPTY_SEASON } from '@/state/store';
@@ -12,12 +12,14 @@ import { EMPTY_SEASON } from '@/state/store';
 import { isTradingDay, lastClosedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
 import { checkPick, checkSwap, sectorCounts, snakeOrder } from './draft';
 import { DEFAULT_SETTINGS } from './rules';
-import { roundRobin } from './schedule';
+import { bracketSeeds, roundRobin } from './schedule';
 import { checkTransaction, fromWeekKey, recordTransaction, rosterAt, swapInLineup, weekKey } from './roster';
 import { periodReturn } from './scoring';
-import { DEFAULT_SCORING, outcome, stockPoints, weekBoard } from './points';
-import { capsFillRoster, sectorCapsFor } from './rules';
+import { DEFAULT_SCORING, leagueScore, outcome, pairBySector, stockPoints, weekBoard } from './points';
+import { capsFillRoster, firstLeagueWeek, playoffWeeks, sectorCapsFor } from './rules';
+import { canSwapStarter, defaultStarters, starterCaps } from './lineup';
 import { makeSeries } from '@/data/market/types';
+import { gradeUniverse, type StockMetrics } from './grades';
 
 test('NYSE holidays for 2026', () => {
   const h = nyseHolidays(2026);
@@ -239,4 +241,116 @@ test('a public heads-up: the opponent shares no starters and the replay ends on 
   assert.equal(daily.me.length, m.week.days.length);
   assert.ok(Math.abs(daily.me[daily.me.length - 1] - m.me.score.total!) < 1e-9);
   assert.ok(m.outcome);
+});
+
+test('starting spots by sector limit which stocks can start', () => {
+  const caps = starterCaps(DEFAULT_SETTINGS);
+  assert.equal(caps['Information Technology'], 2);
+  assert.equal(caps.Energy, 1);
+  for (const s of Object.keys(caps) as Array<keyof typeof caps>) assert.ok(caps[s] <= DEFAULT_SETTINGS.sectorCaps[s]);
+  // Two Tech starters fill Tech: a third Tech stock can only come in for a Tech starter.
+  const starters = ['AAPL', 'MSFT', 'JPM', 'XOM'];
+  assert.equal(canSwapStarter('JPM', 'NVDA', starters, caps), false);
+  assert.equal(canSwapStarter('AAPL', 'NVDA', starters, caps), true);
+  // Health Care has a free spot, so any starter can make way for a Health Care stock.
+  assert.equal(canSwapStarter('XOM', 'LLY', starters, caps), true);
+  // Energy is full with XOM: CVX only for XOM.
+  assert.equal(canSwapStarter('JPM', 'CVX', starters, caps), false);
+  assert.equal(canSwapStarter('XOM', 'CVX', starters, caps), true);
+});
+
+test('default lineups keep to the starting spots, and always fill', () => {
+  const caps = starterCaps(DEFAULT_SETTINGS);
+  const roster = ['AAPL', 'MSFT', 'NVDA', 'JPM', 'XOM'];
+  assert.deepEqual(defaultStarters(roster, 4, caps), ['AAPL', 'MSFT', 'JPM', 'XOM']);
+  assert.deepEqual(defaultStarters(['AAPL', 'MSFT', 'NVDA'], 3, caps), ['AAPL', 'MSFT', 'NVDA']);
+});
+
+test('a head-to-head pairs starters sector by sector, best against best', () => {
+  const part = (symbol: string, total: number | null) => ({
+    symbol,
+    points: total === null ? null : { symbol, ret: 0, fromReturn: total, sectorBonus: 0, overallBonus: 0, total, overallRank: 1, sectorRank: 1 },
+  });
+  const tech = ['AAPL', 'MSFT', 'NVDA'].filter((s) => getStock(s).sector === 'Information Technology');
+  assert.equal(tech.length, 3);
+  const energy = 'XOM';
+  assert.equal(getStock(energy).sector, 'Energy');
+  const rows = pairBySector([part(tech[0], 1), part(tech[1], 5), part(energy, 2)], [part(tech[2], 3)]);
+  assert.deepEqual(
+    rows.map((r) => [r.sector, r.left?.symbol, r.right?.symbol]),
+    [
+      ['Information Technology', tech[1], tech[2]],
+      ['Information Technology', tech[0], undefined],
+      ['Energy', energy, undefined],
+    ],
+  );
+});
+
+test('grades: risk measures grade calm high, sector edge ranks within the sector', () => {
+  const m = (symbol: string, sector: string, edge: number, volatility: number, drawdown: number): StockMetrics => ({ symbol, sector, edge, volatility, drawdown });
+  const g = gradeUniverse([
+    m('A', 'Tech', 0.01, 0.05, -0.12),
+    m('B', 'Tech', 0.005, 0.02, -0.03),
+    m('C', 'Energy', -0.002, 0.03, -0.06),
+    m('D', 'Energy', -0.004, 0.04, -0.08),
+  ]);
+  assert.equal(g.get('A')!.edge, 'A+');
+  assert.equal(g.get('D')!.edge, 'F');
+  // Least volatile and smallest worst week get the top grade.
+  assert.equal(g.get('B')!.volatility, 'A+');
+  assert.equal(g.get('A')!.volatility, 'F');
+  assert.equal(g.get('B')!.drawdown, 'A+');
+  assert.equal(g.get('A')!.drawdown, 'F');
+  // C trails the index but leads its sector.
+  assert.equal(g.get('C')!.sectorEdge, 'A+');
+  assert.equal(g.get('D')!.sectorEdge, 'F');
+  assert.equal(g.get('B')!.sectorEdge, 'F');
+});
+
+test('playoff brackets keep the top two seeds apart until the final', () => {
+  assert.deepEqual(bracketSeeds(2), [0, 1]);
+  assert.deepEqual(bracketSeeds(4), [0, 3, 1, 2]);
+  assert.deepEqual(bracketSeeds(8), [0, 7, 3, 4, 1, 6, 2, 5]);
+  assert.equal(playoffWeeks({ playoffTeams: 8 }), 3);
+});
+
+test('a ten-month league starts in the first week of February', () => {
+  const mondays = seasonWeeks(2027).map((w) => w.monday);
+  assert.equal(firstLeagueWeek('fullYear', mondays), 1);
+  const first = firstLeagueWeek('tenMonths', mondays);
+  assert.equal(mondays[first - 1], '2027-02-01');
+});
+
+test('league score weighs wins and average points', () => {
+  assert.equal(leagueScore(30, 0, 10, DEFAULT_SCORING), 20);
+  assert.equal(leagueScore(30, 0, 10, { ...DEFAULT_SCORING, winWeight: 1 }), 30);
+});
+
+test('gearing doubles the points from return, not the bonuses', () => {
+  const market = new SimulatedMarket('2026-06-12');
+  const board = weekBoard(market, seasonWeeks(2026)[22].days);
+  const symbol = [...board.returns.keys()][0];
+  const plain = stockPoints(board, symbol, DEFAULT_SCORING)!;
+  const geared = stockPoints(board, symbol, { ...DEFAULT_SCORING, gearing: 2 })!;
+  assert.ok(Math.abs(geared.fromReturn - 2 * plain.fromReturn) < 1e-9);
+  assert.equal(geared.sectorBonus, plain.sectorBonus);
+});
+
+test('a created eight-team, ten-month league plays quarterfinals, semifinals and a final', () => {
+  const league = makeLeague({ name: 'Test League', teamCount: 8, format: 'tenMonths', playoffTeams: 8 }, 'test-league', 'My Team');
+  assert.equal(league.teams.length, 8);
+  assert.equal(league.teams[0].name, 'My Team');
+  const now = new Date('2026-12-15T12:00:00Z');
+  const market = new SimulatedMarket(lastClosedTradingDay(now));
+  const ctx = seasonContext(league, 2026, phaseAt(now), EMPTY_SEASON, market);
+  assert.ok(ctx.firstWeek > 1);
+  assert.equal(weekMatchups(ctx, ctx.firstWeek - 1, now).length, 0);
+  const table = standings(ctx, now);
+  const games = table.reduce((n, r) => n + r.wins + r.losses + r.ties, 0);
+  assert.equal(games, (ctx.regularWeeks - ctx.firstWeek + 1) * 8);
+  const quarters = weekMatchups(ctx, ctx.regularWeeks + 1, now);
+  assert.deepEqual(quarters.map((m) => m.kind), ['quarterfinal', 'quarterfinal', 'quarterfinal', 'quarterfinal']);
+  assert.equal(weekMatchups(ctx, ctx.regularWeeks + 2, now).length, 2);
+  const last = weekMatchups(ctx, ctx.weeks.length, now);
+  assert.deepEqual(last.map((m) => m.kind), ['final', 'third']);
 });
