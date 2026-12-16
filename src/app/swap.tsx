@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 
-import { Button, Delta, Icon, PageColumn, Points, Screen, Stack, Text, TopBar, layout, toast } from '@/design';
+import { Button, Delta, Icon, Points, Screen, Stack, Text, TopBar, layout, toast } from '@/design';
 import { getStock } from '@/data/universe';
 import { canSwapStarter, starterCaps } from '@/domain/lineup';
 import { checkTransaction, swapInLineup } from '@/domain/roster';
@@ -136,7 +136,7 @@ export default function SwapScreen() {
         />
       }
     >
-      <PageColumn fill flush>
+      <>
         <StockList
           columns={columns}
           sorts={[
@@ -156,7 +156,7 @@ export default function SwapScreen() {
             </Stack>
           }
         />
-      </PageColumn>
+      </>
     </Screen>
   );
 }

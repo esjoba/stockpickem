@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { FlatList, View, useWindowDimensions } from 'react-native';
 
-import { Divider, PageColumn, Segmented, Stack, Text, layout, space } from '@/design';
+import { Divider, Segmented, Stack, Text, layout, space } from '@/design';
 import { STOCKS, getStock } from '@/data/universe';
 
 import { ColumnHeads, type SortDir } from './ColumnHeads';
@@ -77,14 +77,23 @@ export function StockList<K extends string>({
   }, [filter, include, sortColumn, sort.dir]);
 
   return (
-    <PageColumn fill flush>
+    // The list spans the whole width so the wheel scrolls it anywhere on a wide
+    // screen; its content keeps to the centred column.
+    <View style={{ flex: 1 }}>
       <FlatList
         data={data}
         keyExtractor={(s) => s}
         initialNumToRender={20}
         windowSize={7}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: layout.gutter, paddingBottom: space.xxxl }}
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          width: '100%',
+          maxWidth: layout.maxContentWidth,
+          alignSelf: 'center',
+          paddingHorizontal: layout.gutter,
+          paddingBottom: space.xxxl,
+        }}
         ItemSeparatorComponent={Divider}
         ListHeaderComponent={
           <Stack gap="md" paddingY="lg">
@@ -146,6 +155,6 @@ export function StockList<K extends string>({
           />
         )}
       />
-    </PageColumn>
+    </View>
   );
 }

@@ -1,4 +1,4 @@
-import type { ErrorBoundaryProps } from 'expo-router';
+import { router, type ErrorBoundaryProps } from 'expo-router';
 import Head from 'expo-router/head';
 
 import { Button, Icon, Screen, Stack, Text } from '@/design';
@@ -21,12 +21,12 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
         <Text variant="body" color="textMuted" align="center">
           This screen hit an error. Your team and picks are safe. Try again, and if it keeps happening, let the league admin know.
         </Text>
-        {__DEV__ ? (
-          <Text variant="caption" color="textFaint" align="center">
-            {error.message}
-          </Text>
-        ) : null}
+        {/* Shown in every build, so a screenshot of this screen says what broke. */}
+        <Text variant="caption" color="textFaint" align="center">
+          {`Details: ${error.message}`}
+        </Text>
         <Button label="Try again" onPress={retry} />
+        <Button variant="quiet" label="Go to your team" onPress={() => router.replace('/')} />
       </Stack>
     </Screen>
   );

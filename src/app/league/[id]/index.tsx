@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { Avatar, Badge, PageColumn, Screen, Stack, Tabs, Text, TopBar } from '@/design';
+import { Avatar, Badge, Screen, Stack, Tabs, Text, TopBar } from '@/design';
 import { LeagueStocksView } from '@/features/league/LeagueStocksView';
 import { LeagueTableView } from '@/features/league/LeagueTableView';
 import { MatchupView } from '@/features/league/MatchupView';
@@ -48,9 +48,9 @@ export default function LeagueScreen() {
   if (tab === 'stocks') {
     return (
       <Screen header={header} scroll={false}>
-        <PageColumn fill flush>
+        <>
           <LeagueStocksView view={view} />
-        </PageColumn>
+        </>
       </Screen>
     );
   }

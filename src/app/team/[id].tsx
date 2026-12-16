@@ -79,8 +79,8 @@ function TeamScores({ team, onBack }: { team: ScoredTeam; onBack: () => void }) 
               <Segmented<Range>
                 block
                 options={[
-                  { value: 'week', label: 'Latest week' },
-                  { value: 'last4', label: 'Last 4 weeks' },
+                  { value: 'week', label: 'Week' },
+                  { value: 'last4', label: '4 weeks' },
                   { value: 'season', label: 'Season' },
                   { value: 'custom', label: 'Custom' },
                 ]}
