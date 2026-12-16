@@ -1,5 +1,5 @@
 import { Card, Divider, Row, Segmented, Stack, Stepper, Text } from '@/design';
-import type { ScoringSettings } from '@/domain/points';
+import { heroMultiplier, type ScoringSettings } from '@/domain/points';
 
 const PLACES = ['Best', 'Second', 'Third'];
 
@@ -52,6 +52,23 @@ export function ScoringEditor({ value, onChange }: { value: ScoringSettings; onC
         />
         <Text variant="small" color="textMuted">
           Gearing doubles the points from every gain and every loss. Extra risky.
+        </Text>
+      </Card>
+      <Card gap="sm">
+        <Text variant="heading">Hero stock</Text>
+        <Row justify="between">
+          <Text variant="label">Hero points multiplier</Text>
+          <Stepper
+            value={heroMultiplier(value)}
+            onChange={(n) => onChange({ ...value, heroMultiplier: n })}
+            min={1}
+            max={5}
+            step={0.5}
+            accessibilityLabel="Hero points multiplier"
+          />
+        </Row>
+        <Text variant="small" color="textMuted">
+          Each week a manager picks one starter as hero. Its points, gains and losses alike, are multiplied by this.
         </Text>
       </Card>
       <Card gap="none">

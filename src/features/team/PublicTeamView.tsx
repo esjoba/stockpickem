@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 
 import { Avatar, Button, Card, Points, Row, Stack, Text, TextField, TickerBadge, ordinal } from '@/design';
 import { seasonWeeks } from '@/domain/calendar';
-import { fromWeekKey } from '@/domain/roster';
+import { fromWeekKey, weekKey } from '@/domain/roster';
 import type { GameClock } from '@/game/clock';
 import { PUBLIC_TEAM, initialsOf } from '@/game/myTeams';
 import {
@@ -11,6 +11,7 @@ import {
   PUBLIC_SCORING,
   leaderboard,
   leaderboardSeason,
+  publicHero,
   publicEditWeek,
   publicRoster,
   publicStarters,
@@ -82,6 +83,8 @@ function PublicTeam({ clock, team }: { clock: GameClock; team: PublicTeamSave })
     return done[done.length - 1];
   }, [phase, boardSeason, now]);
 
+  const scoreKey = scoreWeek ? weekKey(phase.kind === 'live' ? phase.season : boardSeason, scoreWeek.week) : undefined;
+
   const standing =
     mine.weeksPlayed > 0
       ? `${ordinal(mine.rank)} of ${rows.length} on the ${boardSeason} leaderboard.`
@@ -116,6 +119,9 @@ function PublicTeam({ clock, team }: { clock: GameClock; team: PublicTeamSave })
         market={market}
         now={now}
         scoreWeek={scoreWeek}
+        hero={publicHero(team, editKey, starters)}
+        onHero={(s) => actions.setPublicHero(editKey, s)}
+        scoreHero={scoreKey !== undefined && scoreKey >= team.startWeek ? publicHero(team, scoreKey) : undefined}
         weekLabel={weekLabel(editKey)}
         lockAt={lockAt}
         note={phase.kind === 'live' ? `Week ${phase.week.week} is being played with the lineup you locked. Changes here start in ${weekLabel(editKey)}.` : undefined}

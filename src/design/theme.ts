@@ -34,6 +34,8 @@ export const colors = {
   highlight: palette.ink,
   highlightWash: palette.cloud,
   crown: palette.royal,
+  /** The week's hero stock: its bar and filled star. Never text. */
+  hero: palette.gold,
   scrim: palette.scrim,
   focus: palette.focus,
 } as const;

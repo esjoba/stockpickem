@@ -1,5 +1,5 @@
 import { Card, Text } from '@/design';
-import { leagueScore, type ScoringSettings } from '@/domain/points';
+import { heroMultiplier, leagueScore, type ScoringSettings } from '@/domain/points';
 
 function places(bonus: readonly number[]): string {
   const names = ['best', 'second', 'third', 'fourth', 'fifth'];
@@ -30,7 +30,7 @@ export function ScoringSummary({ scoring, title = 'How scoring works', league }:
         </Text>
       ) : null}
       <Text variant="small" color="textMuted">
-        A team's week is the sum of its ten starters. Ranks count every stock in the index, whether anyone started it or not.
+        {`A team's week is the sum of its ten starters, with its hero's points counted ${heroMultiplier(scoring)}x. Ranks count every stock in the index, whether anyone started it or not.`}
       </Text>
       {league ? (
         <Text variant="small" color="textMuted">

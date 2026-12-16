@@ -11,7 +11,7 @@ import { firstLeagueWeek, playoffWeeks } from '@/domain/rules';
 import { bracketSeeds, regularSeasonPairs } from '@/domain/schedule';
 import { leagueScore, lineupPoints, outcome, type LineupPoints } from '@/domain/points';
 import { rosterAt } from '@/domain/roster';
-import { defaultStarters, starterCaps } from '@/domain/lineup';
+import { defaultStarters, heroFor, starterCaps } from '@/domain/lineup';
 import { addDays, type DateStr } from '@/domain/time';
 import type { SeasonSave } from '@/state/store';
 
@@ -211,6 +211,12 @@ export function startersFor(ctx: SeasonContext, teamId: string, week: number): s
   return roster.slice(0, n);
 }
 
+/** The stock whose points count double for a team in a week. */
+export function heroOf(ctx: SeasonContext, teamId: string, week: number, starters: readonly string[] = startersFor(ctx, teamId, week)): string | undefined {
+  const team = ctx.league.teams.find((t) => t.id === teamId);
+  return heroFor(starters, team?.isUser ? ctx.save.heroes : undefined, week);
+}
+
 export type WeekStatus = 'upcoming' | 'live' | 'final';
 
 export function weekStatus(week: SeasonWeek, now: Date): WeekStatus {
@@ -222,6 +228,7 @@ export function weekStatus(week: SeasonWeek, now: Date): WeekStatus {
 export interface TeamWeek {
   teamId: string;
   starters: string[];
+  hero?: string;
   score: LineupPoints;
 }
 
@@ -239,11 +246,12 @@ export interface Matchup {
 
 function teamWeek(ctx: SeasonContext, teamId: string, week: SeasonWeek, status: WeekStatus): TeamWeek {
   const starters = startersFor(ctx, teamId, week.week);
+  const hero = heroOf(ctx, teamId, week.week, starters);
   const score =
     status === 'upcoming'
-      ? { total: null, parts: starters.map((symbol) => ({ symbol, points: null })) }
-      : lineupPoints(ctx.market, starters, week.days, ctx.league.settings.scoring);
-  return { teamId, starters, score };
+      ? { total: null, parts: starters.map((symbol) => ({ symbol, points: null, hero: symbol === hero })) }
+      : lineupPoints(ctx.market, starters, week.days, ctx.league.settings.scoring, hero);
+  return { teamId, starters, hero, score };
 }
 
 function play(ctx: SeasonContext, a: string, b: string, week: SeasonWeek, kind: MatchupKind, now: Date): Matchup {
@@ -275,7 +283,7 @@ export interface StandingRow {
 const standingsCache = new Map<string, StandingRow[]>();
 
 function lineupKey(ctx: SeasonContext): string {
-  return JSON.stringify([ctx.save.lineups, ctx.save.transactions ?? []]);
+  return JSON.stringify([ctx.save.lineups, ctx.save.heroes ?? {}, ctx.save.transactions ?? []]);
 }
 
 /** Regular-season standings from every final week up to `now`. */

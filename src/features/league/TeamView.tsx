@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 
 import { Avatar, Button, Card, Row, Stack, Text, ordinal, record } from '@/design';
 import { userTeam } from '@/game/league';
-import { editableWeek, rosterFor, rosterWeek, standings, startersFor } from '@/game/season';
+import { editableWeek, heroOf, rosterFor, rosterWeek, standings, startersFor } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
 import { actions } from '@/state/store';
 import { LineupEditor } from '@/features/team/LineupEditor';
@@ -68,6 +68,9 @@ export function TeamView({ view, showHeader = true }: { view: LeagueView; showHe
         market={market}
         now={now}
         scoreWeek={scoreWeek}
+        hero={heroOf(ctx, me.id, shownWeek, starters)}
+        onHero={(s) => editWeek && actions.setHero(league.id, ctx.season, editWeek, s)}
+        scoreHero={scoreWeek ? heroOf(ctx, me.id, scoreWeek.week) : undefined}
         weekLabel={`Week ${shownWeek}`}
         lockAt={lockAt}
         note={

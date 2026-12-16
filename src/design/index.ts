@@ -11,6 +11,7 @@ export { Stack, Row, type StackProps } from './components/Stack';
 export { Screen, PageColumn, type ScreenProps } from './components/Screen';
 export { Card, type CardProps } from './components/Card';
 export { Button, type ButtonProps } from './components/Button';
+export { IconButton, type IconButtonProps } from './components/IconButton';
 export { Segmented, type SegmentedProps } from './components/Segmented';
 export { Tabs, type TabsProps } from './components/Tabs';
 export { Chip, type ChipProps } from './components/Chip';

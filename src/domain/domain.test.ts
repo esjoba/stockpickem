@@ -15,9 +15,9 @@ import { DEFAULT_SETTINGS } from './rules';
 import { bracketSeeds, roundRobin } from './schedule';
 import { checkTransaction, fromWeekKey, recordTransaction, rosterAt, swapInLineup, weekKey } from './roster';
 import { periodReturn } from './scoring';
-import { DEFAULT_SCORING, leagueScore, outcome, pairBySector, stockPoints, weekBoard } from './points';
+import { DEFAULT_SCORING, leagueScore, lineupPoints, outcome, pairBySector, stockPoints, weekBoard } from './points';
 import { capsFillRoster, firstLeagueWeek, playoffWeeks, sectorCapsFor } from './rules';
-import { canSwapStarter, defaultStarters, starterCaps } from './lineup';
+import { canSwapStarter, defaultStarters, heroFor, lineupProblems, starterCaps } from './lineup';
 import { makeSeries } from '@/data/market/types';
 import { gradeUniverse, type StockMetrics } from './grades';
 
@@ -353,4 +353,38 @@ test('a created eight-team, ten-month league plays quarterfinals, semifinals and
   assert.equal(weekMatchups(ctx, ctx.regularWeeks + 2, now).length, 2);
   const last = weekMatchups(ctx, ctx.weeks.length, now);
   assert.deepEqual(last.map((m) => m.kind), ['final', 'third']);
+});
+
+test('the hero is the latest pick while it starts, else the first starter', () => {
+  const starters = ['AAPL', 'JPM', 'XOM'];
+  assert.equal(heroFor(starters, undefined, 5), 'AAPL');
+  assert.equal(heroFor(starters, { '3': 'JPM' }, 5), 'JPM');
+  assert.equal(heroFor(starters, { '3': 'JPM', '6': 'XOM' }, 5), 'JPM');
+  assert.equal(heroFor(starters, { '3': 'MSFT' }, 5), 'AAPL');
+});
+
+test('the hero counts its multiplier, losses too', () => {
+  const market = new SimulatedMarket('2026-12-01');
+  const week = seasonWeeks(2026)[10];
+  const starters = ['AAPL', 'JPM', 'XOM'];
+  const plain = lineupPoints(market, starters, week.days, DEFAULT_SCORING);
+  const withHero = lineupPoints(market, starters, week.days, DEFAULT_SCORING, 'JPM');
+  const jpm = plain.parts.find((p) => p.symbol === 'JPM')!.points!.total;
+  assert.ok(Math.abs(withHero.total! - plain.total! - jpm) < 1e-9);
+  assert.ok(withHero.parts.find((p) => p.symbol === 'JPM')!.hero);
+  const triple = lineupPoints(market, starters, week.days, { ...DEFAULT_SCORING, heroMultiplier: 3 }, 'JPM');
+  assert.ok(Math.abs(triple.total! - plain.total! - 2 * jpm) < 1e-9);
+});
+
+test('lineups over a sector limit are flagged', () => {
+  const roster = ['AAPL', 'MSFT', 'NVDA', 'ORCL', 'JPM'];
+  const problems = lineupProblems(roster, ['AAPL', 'MSFT', 'NVDA', 'JPM'], DEFAULT_SETTINGS);
+  assert.deepEqual(
+    problems.map((p) => [p.kind, p.sector, p.count, p.cap]),
+    [
+      ['team', 'Information Technology', 4, 3],
+      ['starting', 'Information Technology', 3, 2],
+    ],
+  );
+  assert.deepEqual(lineupProblems(['AAPL', 'JPM'], ['AAPL', 'JPM'], DEFAULT_SETTINGS), []);
 });

@@ -28,7 +28,7 @@ export const palette = {
   /** The muted royal: a light background for ink text, or quiet text on royal. */
   royalMuted: '#EEECFE',
 
-  /** Only in the logo mark. */
+  /** Only in the logo mark and on the week's hero stock. */
   gold: '#FFB800',
 
   /** Muted, so returns read clearly without shouting. */
@@ -173,11 +173,13 @@ export const layout = {
   tickerBadge: 56,
   /** A company's logo at the start of a stock row. */
   companyLogo: 40,
+  /** The gold bar along the edge of the hero stock's row. */
+  heroBar: 4,
   /** Fixed numeric columns in tables. */
   numberColumn: 72,
   wideNumberColumn: 88,
-  /** The Move, Start and Bench button at the end of a lineup row. */
-  moveButton: 84,
+  /** A round icon-only button in a row; its touch area is still the hit target. */
+  iconButton: 36,
   /** A week's points at the end of a lineup row. */
   pointsColumn: 52,
   rankColumn: 32,

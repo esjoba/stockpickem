@@ -153,6 +153,11 @@ function SectorDisc({ sector }: { sector: Sector }) {
   );
 }
 
+/** The gold bar along the outer edge of the hero's cell. */
+function HeroBar({ side }: { side: 'left' | 'right' }) {
+  return <View style={{ position: 'absolute', top: 0, bottom: 0, [side]: 0, width: layout.heroBar, backgroundColor: colors.hero }} />;
+}
+
 function StockCell({ part, mirrored, onPress }: { part?: Part; mirrored?: boolean; onPress?: (symbol: string) => void }) {
   const base = {
     flex: 1,
@@ -174,10 +179,15 @@ function StockCell({ part, mirrored, onPress }: { part?: Part; mirrored?: boolea
   const stock = getStock(part.symbol);
   const align = mirrored ? 'right' : 'left';
   const points = part.points?.total ?? null;
+  const star = part.hero ? <Icon name="star" size="sm" color="hero" filled /> : null;
   const ticker = (
-    <Text variant="label" numberOfLines={1}>
-      {part.symbol}
-    </Text>
+    <Row gap="xxs" shrink>
+      {mirrored ? null : star}
+      <Text variant="label" numberOfLines={1}>
+        {part.symbol}
+      </Text>
+      {mirrored ? star : null}
+    </Row>
   );
   const score = <Points value={points} align={align} />;
   return (
@@ -185,15 +195,17 @@ function StockCell({ part, mirrored, onPress }: { part?: Part; mirrored?: boolea
       onPress={onPress ? () => onPress(part.symbol) : undefined}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${stock.name}, ${pts(points)} points`}
+      accessibilityLabel={`${stock.name}, ${pts(points)} points${part.hero ? ', hero' : ''}`}
       style={({ pressed }) => ({
         ...base,
         backgroundColor: colors.surface,
         borderWidth: layout.border,
         borderColor: colors.line,
+        overflow: 'hidden',
         opacity: pressed ? motion.pressedOpacity : 1,
       })}
     >
+      {part.hero ? <HeroBar side={mirrored ? 'right' : 'left'} /> : null}
       <Row justify="between" gap="xs">
         {mirrored ? score : ticker}
         {mirrored ? ticker : score}

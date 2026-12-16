@@ -32,6 +32,8 @@ export interface ScoringSettings {
    * average weekly points. 0.5 weighs them equally. Absent means 0.5.
    */
   winWeight?: number;
+  /** What the week's hero stock's points are multiplied by. Absent means 2. */
+  heroMultiplier?: number;
 }
 
 export const DEFAULT_SCORING: ScoringSettings = {
@@ -40,7 +42,13 @@ export const DEFAULT_SCORING: ScoringSettings = {
   overallBonus: [6, 4, 2],
   gearing: 1,
   winWeight: 0.5,
+  heroMultiplier: 2,
 };
+
+/** The hero's multiplier: 2 unless the league changed it. */
+export function heroMultiplier(scoring: ScoringSettings): number {
+  return scoring.heroMultiplier ?? DEFAULT_SCORING.heroMultiplier!;
+}
 
 /**
  * A team's league score: wins (a tie is half) weighed against average weekly
@@ -124,17 +132,28 @@ export function stockPoints(board: WeekBoard, symbol: string, scoring: ScoringSe
 export interface LineupPoints {
   /** Sum of the starters' points. Null before the week has a trading day. */
   total: number | null;
-  parts: Array<{ symbol: string; points: StockPoints | null }>;
+  /** Each starter's points; the hero's total is already multiplied. */
+  parts: Array<{ symbol: string; points: StockPoints | null; hero?: boolean }>;
 }
 
+/** A stock's points as the week's hero: the total multiplied, gains and losses alike. */
+export function asHero(points: StockPoints | null, scoring: ScoringSettings): StockPoints | null {
+  return points ? { ...points, total: points.total * heroMultiplier(scoring) } : null;
+}
+
+/** A lineup's week: the sum of its starters, with the hero's points multiplied. */
 export function lineupPoints(
   market: MarketData,
   starters: readonly string[],
   days: readonly DateStr[],
   scoring: ScoringSettings,
+  hero?: string,
 ): LineupPoints {
   const board = weekBoard(market, days);
-  const parts = starters.map((symbol) => ({ symbol, points: stockPoints(board, symbol, scoring) }));
+  const parts = starters.map((symbol) => {
+    const points = stockPoints(board, symbol, scoring);
+    return symbol === hero ? { symbol, points: asHero(points, scoring), hero: true } : { symbol, points };
+  });
   const priced = parts.filter((p) => p.points !== null);
   const total = priced.length === 0 ? null : priced.reduce((s, p) => s + p.points!.total, 0);
   return { total, parts };
@@ -158,8 +177,9 @@ export function dailyTotals(
   starters: readonly string[],
   days: readonly DateStr[],
   scoring: ScoringSettings,
+  hero?: string,
 ): Array<number | null> {
-  return days.map((_, i) => lineupPoints(market, starters, days.slice(0, i + 1), scoring).total);
+  return days.map((_, i) => lineupPoints(market, starters, days.slice(0, i + 1), scoring, hero).total);
 }
 
 /** One row of a head-to-head: a sector, and each side's stock in it if it has one. */

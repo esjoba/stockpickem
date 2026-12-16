@@ -21,6 +21,8 @@ export interface SeasonSave {
   lastPickAt?: number;
   /** The user's lineup from a week on: week number to starters. */
   lineups: Record<string, string[]>;
+  /** The user's hero from a week on: week number to symbol. */
+  heroes?: Record<string, string>;
   /** Stocks the user wants next, in order. */
   queue: string[];
   autopick: boolean;
@@ -39,6 +41,8 @@ export interface PublicTeamSave {
   startWeek: number;
   start: string[];
   lineups: Record<string, string[]>;
+  /** The hero from a week key on. */
+  heroes?: Record<string, string>;
   transactions: Transaction[];
 }
 
@@ -150,6 +154,9 @@ export const actions = {
   setLineup(leagueId: string, season: number, week: number, starters: string[]) {
     updateSeason(leagueId, season, (s) => ({ ...s, lineups: { ...s.lineups, [String(week)]: starters } }));
   },
+  setHero(leagueId: string, season: number, week: number, symbol: string) {
+    updateSeason(leagueId, season, (s) => ({ ...s, heroes: { ...s.heroes, [String(week)]: symbol } }));
+  },
   toggleQueue(leagueId: string, season: number, symbol: string) {
     updateSeason(leagueId, season, (s) => ({
       ...s,
@@ -169,6 +176,9 @@ export const actions = {
   },
   setPublicLineup(week: number, starters: string[]) {
     update((s) => (s.publicTeam ? { ...s, publicTeam: { ...s.publicTeam, lineups: { ...s.publicTeam.lineups, [String(week)]: starters } } } : s));
+  },
+  setPublicHero(week: number, symbol: string) {
+    update((s) => (s.publicTeam ? { ...s, publicTeam: { ...s.publicTeam, heroes: { ...s.publicTeam.heroes, [String(week)]: symbol } } } : s));
   },
   swapPublicStock(tx: Transaction, starters: string[]) {
     update((s) =>

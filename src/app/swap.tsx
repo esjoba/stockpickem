@@ -8,10 +8,10 @@ import { checkTransaction, swapInLineup } from '@/domain/roster';
 import { useGameClock } from '@/game/clock';
 import { userTeam } from '@/game/league';
 import { PUBLIC_TEAM } from '@/game/myTeams';
-import { PUBLIC_RULES, PUBLIC_SCORING, publicEditWeek, publicRoster, publicStarters } from '@/game/publicGame';
+import { PUBLIC_RULES, PUBLIC_SCORING, publicEditWeek, publicHero, publicRoster, publicStarters } from '@/game/publicGame';
 import { draftBoard } from '@/game/rankings';
 import { researchRows } from '@/game/research';
-import { editableWeek, ownersAt, rosterFor, startersFor } from '@/game/season';
+import { editableWeek, heroOf, ownersAt, rosterFor, startersFor } from '@/game/season';
 import { useLeague } from '@/game/useLeague';
 import { actions, useAppState } from '@/state/store';
 import { StockList, type StockColumn } from '@/features/StockList';
@@ -38,6 +38,7 @@ export default function SwapScreen() {
         season: Math.floor(week / 100),
         roster: publicRoster(mine, week),
         starters: publicStarters(mine, week),
+        hero: publicHero(mine, week),
         taken: new Set<string>(),
         rules: PUBLIC_RULES,
         scoring: PUBLIC_SCORING,
@@ -55,6 +56,7 @@ export default function SwapScreen() {
       season: view.ctx.season,
       roster: rosterFor(view.ctx, me.id, week),
       starters: startersFor(view.ctx, me.id, week),
+      hero: heroOf(view.ctx, me.id, week),
       taken,
       rules: view.league.settings,
       scoring: view.league.settings.scoring,
@@ -109,6 +111,11 @@ export default function SwapScreen() {
     const starters = swapInLineup(setup.starters, drop, choice);
     if (team === PUBLIC_TEAM) actions.swapPublicStock(tx, starters);
     else actions.swapStock(team, setup.season, tx, starters);
+    // The new stock takes over as hero when it replaces the hero.
+    if (setup.hero === drop) {
+      if (team === PUBLIC_TEAM) actions.setPublicHero(setup.week, choice);
+      else actions.setHero(team, setup.season, setup.week, choice);
+    }
     toast(`${choice} in for ${drop} from next lock`);
     back();
   };
