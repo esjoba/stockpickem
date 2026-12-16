@@ -13,6 +13,7 @@
 import {
   addDays,
   centralEuropeTime,
+  DAY_MS,
   dateOf,
   lastWeekday,
   newYorkTime,
@@ -101,9 +102,26 @@ export interface SeasonWeek {
   lockAt: Date;
   /** The week ends: New York close on its last trading day. */
   endAt: Date;
+  /** A December week played as a practice of this week's matchups. */
+  practice?: boolean;
 }
 
 const seasonCache = new Map<number, SeasonWeek[]>();
+
+/** A week from its Monday: locks the Sunday before at 23:59 CET, ends at the New York close. */
+function weekFrom(season: number, week: number, monday: DateStr): SeasonWeek {
+  const friday = addDays(monday, 4);
+  const days = tradingDays(monday, friday);
+  return {
+    season,
+    week,
+    monday,
+    friday,
+    days,
+    lockAt: centralEuropeTime(addDays(monday, -1), 23, 59),
+    endAt: newYorkTime(days[days.length - 1], 16),
+  };
+}
 
 export function seasonWeeks(season: number): SeasonWeek[] {
   const cached = seasonCache.get(season);
@@ -111,19 +129,8 @@ export function seasonWeeks(season: number): SeasonWeek[] {
   const jan1 = dateOf(season, 0, 1);
   let monday = addDays(jan1, (8 - weekday(jan1)) % 7);
   const weeks: SeasonWeek[] = [];
-  while (true) {
-    const friday = addDays(monday, 4);
-    if (friday > dateOf(season, 10, 30)) break;
-    const days = tradingDays(monday, friday);
-    weeks.push({
-      season,
-      week: weeks.length + 1,
-      monday,
-      friday,
-      days,
-      lockAt: centralEuropeTime(addDays(monday, -1), 23, 59),
-      endAt: newYorkTime(days[days.length - 1], 16),
-    });
+  while (addDays(monday, 4) <= dateOf(season, 10, 30)) {
+    weeks.push(weekFrom(season, weeks.length + 1, monday));
     monday = addDays(monday, 7);
   }
   seasonCache.set(season, weeks);
@@ -156,10 +163,44 @@ export function phaseAt(now: Date): SeasonPhase {
   return { kind: 'offseason', nextSeason: year + 1, firstLock: seasonWeeks(year + 1)[0].lockAt };
 }
 
+/**
+ * The Monday of the game week `now` falls in: its lock, the Sunday before at
+ * 23:59 CET, has passed and the next Sunday's has not.
+ */
+export function gameWeekMonday(now: Date): DateStr {
+  const today = now.toISOString().slice(0, 10);
+  let monday = addDays(today, -((weekday(today) + 6) % 7));
+  const lockOf = (m: DateStr) => centralEuropeTime(addDays(m, -1), 23, 59).getTime();
+  if (now.getTime() < lockOf(monday)) monday = addDays(monday, -7);
+  else if (now.getTime() >= lockOf(addDays(monday, 7))) monday = addDays(monday, 7);
+  return monday;
+}
+
+/**
+ * A practice week: a season's week `week` played early, on the December week
+ * starting `monday`, so a drafted league can try its first matchups on real
+ * prices. It locks and ends like any week.
+ */
+export function practiceWeek(season: number, week: number, monday: DateStr): SeasonWeek {
+  return { ...weekFrom(season, week, monday), practice: true };
+}
+
+/** When a practice week stops showing: a week after it locked, when the next one would lock. */
+export function practiceUntil(week: SeasonWeek): Date {
+  return new Date(week.lockAt.getTime() + 7 * DAY_MS);
+}
+
 /** The last trading day whose New York close has happened by `now`. */
 export function lastClosedTradingDay(now: Date): DateStr {
   let d = addDays(now.toISOString().slice(0, 10), 1);
   while (!(isTradingDay(d) && newYorkTime(d, 16).getTime() <= now.getTime())) d = addDays(d, -1);
+  return d;
+}
+
+/** The last trading day whose New York open has happened by `now`: today once trading starts. */
+export function lastOpenedTradingDay(now: Date): DateStr {
+  let d = addDays(now.toISOString().slice(0, 10), 1);
+  while (!(isTradingDay(d) && newYorkTime(d, 9, 30).getTime() <= now.getTime())) d = addDays(d, -1);
   return d;
 }
 

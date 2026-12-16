@@ -7,10 +7,10 @@ import { getStock } from '@/data/universe';
 import { DEMO_LEAGUE, DRAFT_ROOM_OPENS_MS, OPEN_SPOT, applyEdits, draftRoomOpensAt, isAdmin, leagueInviteCode, makeLeague, removeProblem, toggleAdmin } from '@/game/league';
 import { benchPointsIn, playedWeeks, rangeWeeks, seasonAwards, stockRanking, teamInsights } from '@/game/insights';
 import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
-import { completeDraft, draftOrder, ownersAt, rosterFor, seasonContext, standings, weekMatchups } from '@/game/season';
+import { completeDraft, draftOrder, editableWeek, matchupFor, ownersAt, practiceFor, practiceMondayNow, rosterFor, seasonContext, standings, weekMatchups } from '@/game/season';
 import { EMPTY_SEASON } from '@/state/store';
 
-import { isTradingDay, lastClosedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
+import { gameWeekMonday, isTradingDay, lastClosedTradingDay, lastOpenedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
 import { checkPick, checkSwap, sectorCounts, snakeOrder } from './draft';
 import { DEFAULT_SETTINGS } from './rules';
 import { bracketSeeds, roundRobin } from './schedule';
@@ -185,6 +185,20 @@ test('real price files read into a market and clip to a day', async () => {
   assert.equal(earlier.series('AAPL').bars.length, 2);
   assert.equal(earlier.asOf, '2025-12-31');
   assert.equal(m.series('MSFT').bars.length, 0);
+
+  // Today's prices so far join as the last day, until the year file has it.
+  const today = { version: 1, day: '2026-01-06', updatedAt: '2026-01-06T17:00:00Z', bars: { AAPL: [104, 110] as [number, number] } };
+  const live = new RemoteMarket(files, '2026-01-06', 'v2', {}, today);
+  assert.deepEqual(live.series('AAPL').bars.at(-1), { d: '2026-01-06', o: 104, c: 110 });
+  assert.equal(live.clip('2026-01-05', 'v2').series('AAPL').bars.length, 3);
+  assert.equal(new RemoteMarket(files, '2026-01-05', 'v2', {}, { ...today, day: '2026-01-05' }).series('AAPL').bars.length, 3);
+});
+
+test('the market day turns at the New York open', () => {
+  assert.equal(lastOpenedTradingDay(new Date('2026-12-17T14:00:00Z')), '2026-12-16');
+  assert.equal(lastOpenedTradingDay(new Date('2026-12-17T14:30:00Z')), '2026-12-17');
+  assert.equal(lastClosedTradingDay(new Date('2026-12-17T14:30:00Z')), '2026-12-16');
+  assert.equal(lastOpenedTradingDay(new Date('2026-12-19T12:00:00Z')), '2026-12-18');
 });
 
 test('transactions apply from their week on', () => {
@@ -429,6 +443,65 @@ test('a trade swaps one stock each way from its week, within both teams’ secto
   assert.equal(ownersAt(ctx, 5).get(get), 'you');
   assert.equal(ownersAt(ctx, 5).get(give), 'maya');
   assert.deepEqual(tradesFor([trade], 'jonas'), []);
+});
+
+test('the game week turns over at the Sunday lock, 23:59 CET', () => {
+  assert.equal(gameWeekMonday(new Date('2026-12-16T19:00:00Z')), '2026-12-14');
+  // Sunday 13 Dec, 23:58 CET is still the week before; 23:59 starts the next.
+  assert.equal(gameWeekMonday(new Date('2026-12-13T22:58:00Z')), '2026-12-07');
+  assert.equal(gameWeekMonday(new Date('2026-12-13T22:59:00Z')), '2026-12-14');
+  assert.equal(gameWeekMonday(new Date('2026-12-20T23:30:00Z')), '2026-12-21');
+  // A practice can run up to the 2027 Week 1 lock, but never in the season.
+  const mondayAt = (iso: string) => practiceMondayNow(phaseAt(new Date(iso)), new Date(iso));
+  assert.equal(mondayAt('2026-12-16T19:00:00Z'), '2026-12-14');
+  assert.equal(mondayAt('2027-01-02T12:00:00Z'), '2026-12-28');
+  assert.equal(mondayAt('2027-01-05T12:00:00Z'), undefined);
+  assert.equal(mondayAt('2026-06-10T12:00:00Z'), undefined);
+});
+
+test('a practice week plays a drafted league\'s first matchups on December prices', () => {
+  const league = makeLeague({ name: 'Ballers', teamCount: 10, format: 'fullYear', playoffTeams: 4 }, 'ballers', 'My Team', 2027);
+  const draftMarket = new SimulatedMarket('2026-12-11');
+  const save = { ...EMPTY_SEASON, picks: completeDraft(league, 2027, draftMarket, []) };
+  const at = (iso: string) => {
+    const now = new Date(iso);
+    const market = new SimulatedMarket(lastClosedTradingDay(now));
+    const phase = phaseAt(now);
+    const practice = practiceFor(league, 2027, phase, now);
+    const ctx = practice ? seasonContext(league, 2027, practice.phase, save, market, practice.week) : seasonContext(league, 2027, phase, save, market);
+    return { now, practice, ctx, m: matchupFor(ctx, 'you', 1, now) };
+  };
+
+  // The week before is a December week too.
+  assert.equal(at('2026-12-13T12:00:00Z').practice?.week.monday, '2026-12-07');
+
+  const live = at('2026-12-16T19:00:00Z');
+  assert.ok(live.practice);
+  assert.equal(live.practice.phase.kind, 'live');
+  assert.deepEqual(live.practice.week.days, ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']);
+  assert.equal(live.ctx.weeks[0].monday, '2026-12-14');
+  assert.equal(live.ctx.weeks[1].monday, seasonWeeks(2027)[1].monday);
+  assert.equal(live.m?.status, 'live');
+  assert.notEqual(live.m?.home.score.total, null);
+  assert.equal(editableWeek(live.ctx, live.practice.phase), undefined);
+
+  // Over the weekend the result is final and in the table.
+  const done = at('2026-12-19T12:00:00Z');
+  assert.equal(done.practice?.phase.kind, 'offseason');
+  assert.equal(done.m?.status, 'final');
+  const played = standings(done.ctx, done.now).reduce((n, r) => n + r.wins + r.losses + r.ties, 0);
+  assert.equal(played, league.teams.length);
+
+  // Lineups open again for the next December week once New York closes on Friday.
+  assert.equal(editableWeek(done.ctx, done.practice!.phase), 1);
+  const next = at('2026-12-21T12:00:00Z');
+  assert.equal(next.practice?.week.monday, '2026-12-21');
+  assert.deepEqual(next.practice?.week.days, ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24']);
+
+  // From the season's first lock, Week 1 is played on its real dates.
+  const season = at('2027-01-04T12:00:00Z');
+  assert.equal(season.practice, undefined);
+  assert.equal(season.ctx.weeks[0].monday, '2027-01-04');
 });
 
 test('a draft time must be ahead and finish before Week 1 locks', () => {

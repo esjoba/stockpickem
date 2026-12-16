@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable } from 'react-native';
 
-import { Card, Divider, Icon, Points, Row, Stack, Text, icon, layout, motion, pts, record } from '@/design';
+import { Card, Divider, Icon, Points, Row, Stack, Text, icon, layout, motion, pts, record, } from '@/design';
 import { formatLine, isAdmin, playoffLine, teamById } from '@/game/league';
 import { standings, weekMatchups } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
@@ -144,3 +144,4 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
     </Stack>
   );
 }
+

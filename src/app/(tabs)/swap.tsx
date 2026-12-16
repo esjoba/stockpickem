@@ -46,7 +46,7 @@ function SwapScreen() {
       };
     }
     if (!view) return undefined;
-    const week = editableWeek(view.ctx, phase);
+    const week = editableWeek(view.ctx, view.phase);
     if (week === undefined) return undefined;
     const me = userTeam(view.league);
     const owners = ownersAt(view.ctx, week);

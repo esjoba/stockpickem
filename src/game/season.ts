@@ -5,7 +5,7 @@
  */
 import type { MarketData } from '@/data/market/types';
 import { seeded, shuffle } from '@/data/market/random';
-import { seasonWeeks, type SeasonPhase, type SeasonWeek } from '@/domain/calendar';
+import { gameWeekMonday, practiceUntil, practiceWeek, seasonWeeks, type SeasonPhase, type SeasonWeek } from '@/domain/calendar';
 import { bestAvailable, pickPosition, rosters, snakeOrder, type Pick } from '@/domain/draft';
 import { firstLeagueWeek, playoffWeeks } from '@/domain/rules';
 import { bracketSeeds, regularSeasonPairs } from '@/domain/schedule';
@@ -131,9 +131,26 @@ export interface SeasonContext {
   scheduleOrder: string[];
 }
 
-export function seasonContext(league: League, season: number, phase: SeasonPhase, save: SeasonSave, market: MarketData): SeasonContext {
+/** The first week with games in a league's season. */
+export function leagueFirstWeek(league: League, season: number): number {
+  return firstLeagueWeek(league.settings.format ?? 'fullYear', seasonWeeks(season).map((w) => w.monday));
+}
+
+/**
+ * The season's context. With `practice`, its first week with games is played
+ * on that December week instead (see practiceFor).
+ */
+export function seasonContext(
+  league: League,
+  season: number,
+  phase: SeasonPhase,
+  save: SeasonSave,
+  market: MarketData,
+  practice?: SeasonWeek,
+): SeasonContext {
   const draft = getDraft(league, season, phase, save, market);
-  const weeks = seasonWeeks(season);
+  const firstWeek = leagueFirstWeek(league, season);
+  const weeks = practice ? seasonWeeks(season).map((w) => (w.week === practice.week ? practice : w)) : seasonWeeks(season);
   return {
     league,
     season,
@@ -142,7 +159,7 @@ export function seasonContext(league: League, season: number, phase: SeasonPhase
     draft,
     draftRosters: rosters(draft.picks),
     weeks,
-    firstWeek: firstLeagueWeek(league.settings.format ?? 'fullYear', weeks.map((w) => w.monday)),
+    firstWeek,
     regularWeeks: weeks.length - playoffWeeks(league.settings),
     scheduleOrder: shuffle(
       league.teams.map((t) => t.id),
@@ -401,8 +418,47 @@ export function rosterWeek(ctx: SeasonContext, phase: SeasonPhase): number {
 /** The week whose lineup the manager can still change, if any. */
 export function editableWeek(ctx: SeasonContext, phase: SeasonPhase): number | undefined {
   if (ctx.draft.status !== 'complete') return undefined;
+  // A December week holds the lineup it is played with until New York closes on Friday.
+  if (phase.kind === 'live' && phase.week.practice) return undefined;
   if (phase.kind === 'offseason') return phase.nextSeason === ctx.season ? 1 : undefined;
   if (phase.season !== ctx.season) return undefined;
   const next = phase.kind === 'upcoming' ? phase.week.week : phase.week.week + 1;
   return next <= ctx.weeks.length ? next : undefined;
+}
+
+/**
+ * The December week being played now: the game week under way, if the
+ * offseason has room for all of it before the season's first lock.
+ */
+export function practiceMondayNow(phase: SeasonPhase, now: Date): DateStr | undefined {
+  if (phase.kind !== 'offseason') return undefined;
+  const monday = gameWeekMonday(now);
+  const until = practiceUntil(practiceWeek(phase.nextSeason, 1, monday));
+  return until.getTime() <= phase.firstLock.getTime() ? monday : undefined;
+}
+
+export interface Practice {
+  /** The league's first week with games, on the December dates. */
+  week: SeasonWeek;
+  /** The phase the league plays in: live until the practice week ends. */
+  phase: SeasonPhase;
+}
+
+/**
+ * Once a league has drafted, every December week is played: from its lock
+ * until the next Sunday's lock the week under way replaces the first week
+ * with games of the season drafted for, scored on that week's real prices.
+ * The weekend shows its result and opens lineups for the next one. From the
+ * season's first lock, Week 1 is played on its real dates and December
+ * counts for nothing.
+ */
+export function practiceFor(league: League, season: number, phase: SeasonPhase, now: Date): Practice | undefined {
+  if (phase.kind !== 'offseason' || phase.nextSeason !== season) return undefined;
+  const monday = practiceMondayNow(phase, now);
+  if (!monday) return undefined;
+  const week = practiceWeek(season, leagueFirstWeek(league, season), monday);
+  const t = now.getTime();
+  const until = practiceUntil(week).getTime();
+  if (t < week.lockAt.getTime() || t >= until || until > phase.firstLock.getTime()) return undefined;
+  return { week, phase: t < week.endAt.getTime() ? { kind: 'live', season, week } : phase };
 }

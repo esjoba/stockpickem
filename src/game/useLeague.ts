@@ -1,11 +1,12 @@
 /** Everything a league screen needs, derived from the clock and saved state. */
 import { useMemo } from 'react';
 
+import type { SeasonWeek } from '@/domain/calendar';
 import { getSeason, useAppState } from '@/state/store';
 
 import { useGameClock, type GameClock } from './clock';
 import { getLeague, withScoring, type League } from './league';
-import { getDraft, seasonContext, type DraftState, type SeasonContext } from './season';
+import { getDraft, practiceFor, seasonContext, type DraftState, type SeasonContext } from './season';
 
 export interface LeagueView extends GameClock {
   league: League;
@@ -17,6 +18,11 @@ export interface LeagueView extends GameClock {
   openDraft: DraftState | null;
   /** A created league that has not played a season yet: ctx and results are its first season. */
   isNew: boolean;
+  /**
+   * The December week this league is playing, or has just played, with its
+   * Week 1 matchups. `phase` is live while it is played.
+   */
+  practice?: SeasonWeek;
 }
 
 export function useLeague(leagueId: string, tickMs?: number): LeagueView | undefined {
@@ -34,7 +40,16 @@ export function useLeague(leagueId: string, tickMs?: number): LeagueView | undef
     const first = league.firstSeason;
     if (phase.kind === 'offseason') {
       const next = phase.nextSeason;
-      const openDraft = getDraft(league, next, phase, getSeason(app, league.id, next), market);
+      const save = getSeason(app, league.id, next);
+      const openDraft = getDraft(league, next, phase, save, market);
+      const drafted = openDraft.status === 'complete' && (first === undefined || first === next);
+      const practice = drafted ? practiceFor(league, next, phase, clock.now) : undefined;
+      if (practice) {
+        const ctx = seasonContext(league, next, practice.phase, save, market, practice.week);
+        const isNew = first === next;
+        const results = isNew || practice.phase.kind === 'live' ? ctx : make(next - 1);
+        return { ...clock, phase: practice.phase, league, ctx, results, openDraft, isNew, practice: practice.week };
+      }
       if (first !== undefined && next <= first) {
         const ctx = make(first);
         return { ...clock, league, ctx, results: ctx, openDraft: next === first ? openDraft : null, isNew: true };

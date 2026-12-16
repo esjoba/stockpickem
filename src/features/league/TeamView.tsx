@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 
-import { Button, Card, Stack, Text, ordinal, record } from '@/design';
+import { Button, Card, Stack, Text, localMoment, ordinal, record, shortDate } from '@/design';
+import { practiceUntil } from '@/domain/calendar';
 import { userTeam } from '@/game/league';
 import { editableWeek, heroOf, rosterFor, rosterWeek, standings, startersFor } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
@@ -56,9 +57,13 @@ export function TeamView({ view, showHeader = true }: { view: LeagueView; showHe
         weekLabel={`Week ${shownWeek}`}
         lockAt={lockAt}
         note={
-          phase.kind === 'live' && editWeek
-            ? `Week ${phase.week.week} is being played with the lineup you locked. Changes here start in Week ${editWeek}.`
-            : undefined
+          view.practice
+            ? phase.kind === 'live'
+              ? `The December week of ${shortDate(view.practice.monday)} is being played with this lineup. You can change it again when New York closes, ${localMoment(view.practice.endAt)}.`
+              : `Changes play from the next December week, locking ${localMoment(practiceUntil(view.practice))}.`
+            : phase.kind === 'live' && editWeek
+              ? `Week ${phase.week.week} is being played with the lineup you locked. Changes here start in Week ${editWeek}.`
+              : undefined
         }
         onLineup={(next) => editWeek && actions.setLineup(league.id, ctx.season, editWeek, next)}
         onReplace={(s) => router.push(`/swap?team=${league.id}&drop=${s}`)}
