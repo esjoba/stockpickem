@@ -59,6 +59,8 @@ export interface AppState {
   leagueScoring: Record<string, ScoringSettings>;
   /** Everything else a league admin has changed, by league id. */
   leagueEdits: Record<string, LeagueEdits>;
+  /** The user's own team name in a league, where they renamed it, by league id. */
+  teamNames: Record<string, string>;
   /** The signed-in player, if any. */
   profile?: Profile;
   /** Leagues the player belongs to. */
@@ -71,7 +73,7 @@ export interface AppState {
 
 const STORAGE_KEY = 'stockpickem:v1';
 
-let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagueEdits: {}, leagues: [], createdLeagues: [], onboarded: false };
+let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagueEdits: {}, teamNames: {}, leagues: [], createdLeagues: [], onboarded: false };
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -101,6 +103,7 @@ export async function hydrate() {
       activeTeam: saved.activeTeam,
       leagueScoring: saved.leagueScoring ?? {},
       leagueEdits: saved.leagueEdits ?? {},
+      teamNames: saved.teamNames ?? {},
       profile: saved.profile,
       leagues: saved.leagues ?? [],
       createdLeagues: saved.createdLeagues ?? [],
@@ -243,6 +246,13 @@ export const actions = {
   /** Merges an admin's change into the league's edits. */
   editLeague(leagueId: string, patch: LeagueEdits) {
     update((s) => ({ ...s, leagueEdits: { ...s.leagueEdits, [leagueId]: { ...s.leagueEdits[leagueId], ...patch } } }));
+  },
+  /** Renames the user's team in a league. */
+  renameLeagueTeam(leagueId: string, name: string) {
+    update((s) => ({ ...s, teamNames: { ...s.teamNames, [leagueId]: name.trim() } }));
+  },
+  renamePublicTeam(name: string) {
+    update((s) => (s.publicTeam ? { ...s, publicTeam: { ...s.publicTeam, name: name.trim() } } : s));
   },
   resetPublicTeam() {
     update((s) => ({ ...s, publicTeam: undefined }));

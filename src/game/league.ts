@@ -70,15 +70,45 @@ export const LEAGUES: League[] = [DEMO_LEAGUE];
 
 /** Every league on this device: the built-in ones and the ones the user created. */
 export function allLeagues(): League[] {
-  const { createdLeagues, leagueEdits } = getState();
-  return [...LEAGUES, ...createdLeagues.map(fromSave)].map((l) => applyEdits(l, leagueEdits[l.id]));
+  const { createdLeagues, leagueEdits, teamNames } = getState();
+  return [...LEAGUES, ...createdLeagues.map(fromSave)].map((l) => withTeamName(withEdits(l, leagueEdits[l.id]), teamNames[l.id]));
 }
 
-/** Leagues saved before admins became a list kept one `adminTeamId`. */
+const migrated = new WeakMap<League, League>();
+
+/** Leagues saved before admins became a list kept one `adminTeamId`. The same object each time, so memos hold. */
 function fromSave(league: League & { adminTeamId?: string }): League {
   if (league.adminTeamIds) return league;
+  const hit = migrated.get(league);
+  if (hit) return hit;
   const { adminTeamId, ...rest } = league;
-  return { ...rest, adminTeamIds: adminTeamId ? [adminTeamId] : [] };
+  const next = { ...rest, adminTeamIds: adminTeamId ? [adminTeamId] : [] };
+  migrated.set(league, next);
+  return next;
+}
+
+const edited = new WeakMap<League, { edits: LeagueEdits; league: League }>();
+
+/** `applyEdits`, giving the same object for the same edits, so memos hold. */
+function withEdits(league: League, edits: LeagueEdits | undefined): League {
+  if (!edits) return league;
+  const hit = edited.get(league);
+  if (hit && hit.edits === edits) return hit.league;
+  const next = applyEdits(league, edits);
+  edited.set(league, { edits, league: next });
+  return next;
+}
+
+const renamed = new WeakMap<League, { name: string; league: League }>();
+
+/** A league with the user's team under the name they gave it. The same object for the same name, so memos hold. */
+function withTeamName(league: League, name: string | undefined): League {
+  if (!name) return league;
+  const hit = renamed.get(league);
+  if (hit && hit.name === name) return hit.league;
+  const next = { ...league, teams: league.teams.map((t) => (t.isUser ? { ...t, name, initials: initialsOf(name) } : t)) };
+  renamed.set(league, { name, league: next });
+  return next;
 }
 
 export function getLeague(id: string): League | undefined {
