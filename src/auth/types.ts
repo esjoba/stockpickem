@@ -46,6 +46,8 @@ export interface AuthClient {
   completePasswordReset(params: Record<string, string | undefined>, password: string): Promise<AuthResult<{ profile: Profile }>>;
   signOut(): Promise<void>;
   lookupInvite(code: string): Promise<Invite | null>;
+  /** True while no account exists: the first player signs up without an invite and becomes the owner who invites everyone else. */
+  ownerSignupOpen(): Promise<boolean>;
   /** Invites someone by email, to the game or to a league. */
   createInvite(input: { from: Profile; email: string; leagueId?: string; leagueName?: string }): Promise<AuthResult<{ code: string; link: string }>>;
 }

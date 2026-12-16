@@ -80,15 +80,16 @@ export const localAuth: AuthClient = {
   kind: 'local',
 
   async signUp({ email, password, teamName, invite }) {
-    const found = await findInvite(invite);
-    if (!found) return { ok: false, error: "That invite code doesn't work. Check the link in your invite email." };
+    const found = invite.trim() ? await findInvite(invite) : null;
+    const owner = !invite.trim() && (await load()).accounts.length === 0;
+    if (!found && !owner) return { ok: false, error: "That invite code doesn't work. Check the link in your invite email." };
     const db = await load();
     const e = normal(email);
     if (db.accounts.some((a) => a.email === e)) {
       return { ok: false, error: 'There is already an account for that email. Sign in instead.' };
     }
     const t = token();
-    db.pending = [...db.pending.filter((p) => p.email !== e), { token: t, email: e, kind: 'signup', teamName: teamName.trim(), invite: found.code, passwordHash: hash(e, password) }];
+    db.pending = [...db.pending.filter((p) => p.email !== e), { token: t, email: e, kind: 'signup', teamName: teamName.trim(), invite: found?.code, passwordHash: hash(e, password) }];
     await save(db);
     return { ok: true, value: { devLink: `/auth/callback?token=${t}` } };
   },
@@ -101,6 +102,9 @@ export const localAuth: AuthClient = {
     if (!profile || !stored || stored !== hash(e, password)) {
       if (db.pending.some((p) => p.email === e && p.kind === 'signup')) {
         return { ok: false, error: 'Confirm your email first: open the link we sent when you signed up.' };
+      }
+      if (!profile) {
+        return { ok: false, error: 'No account uses that email on this device. Until Supabase is connected, accounts stay on the device and browser they were made on.' };
       }
       return { ok: false, error: "That email and password don't match. Try again or reset your password." };
     }
@@ -161,6 +165,10 @@ export const localAuth: AuthClient = {
   async signOut() {},
 
   lookupInvite: findInvite,
+
+  async ownerSignupOpen() {
+    return (await load()).accounts.length === 0;
+  },
 
   async createInvite({ from, email, leagueId, leagueName }) {
     const db = await load();

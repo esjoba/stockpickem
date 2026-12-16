@@ -20,6 +20,13 @@ export default function SignUpScreen() {
   const [invite, setInvite] = useState<Invite | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Before anyone has an account, the first player signs up without an invite.
+  const [ownerOpen, setOwnerOpen] = useState(false);
+  const owner = ownerOpen && !code.trim();
+
+  useEffect(() => {
+    auth.ownerSignupOpen().then(setOwnerOpen);
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -36,7 +43,7 @@ export default function SignUpScreen() {
       teamNameProblem(teamName) ??
       (!isEmail(email) ? 'Enter the email your invite went to.' : undefined) ??
       passwordProblem(password) ??
-      (!invite ? "Stock Pick'em is invite only. Add the code from your invite." : undefined);
+      (!invite && !owner ? "Stock Pick'em is invite only. Add the code from your invite." : undefined);
     if (problem) return setError(problem);
     setBusy(true);
     setError(null);
@@ -58,6 +65,14 @@ export default function SignUpScreen() {
         <Text variant="hero">Stock Pick'em</Text>
         <Text color="textMuted">Fantasy stocks with your friends. Pick ten S&P 500 stocks a week, play them head to head, and find out who really reads the market best.</Text>
       </Stack>
+      {owner ? (
+        <Card tone="accent" padding="md" gap="xxs">
+          <Text variant="label">You're the first player</Text>
+          <Text variant="small" color="textMuted">
+            No invite needed. Your account is the owner's, and you invite everyone else.
+          </Text>
+        </Card>
+      ) : null}
       {invite ? (
         <Card tone="accent" padding="md" gap="xxs">
           <Text variant="label">{`${invite.from} invited you${invite.leagueName ? ` to ${invite.leagueName}` : ''}`}</Text>
@@ -69,8 +84,8 @@ export default function SignUpScreen() {
       <Stack gap="md">
         <TextField kind="name" label="Team name" value={teamName} onChangeText={setTeamName} placeholder="Bull Run" returnKeyType="next" />
         <TextField kind="email" label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" hint="The one your invite went to." returnKeyType="next" />
-        <TextField kind="newPassword" label="Password" value={password} onChangeText={setPassword} hint="At least 8 characters." onSubmit={params.invite ? submit : undefined} />
-        {!params.invite ? (
+        <TextField kind="newPassword" label="Password" value={password} onChangeText={setPassword} hint="At least 8 characters." onSubmit={params.invite || ownerOpen ? submit : undefined} />
+        {!params.invite && !ownerOpen ? (
           <TextField kind="code" label="Invite code" value={code} onChangeText={setCode} placeholder="From your invite email" onSubmit={submit} />
         ) : null}
       </Stack>

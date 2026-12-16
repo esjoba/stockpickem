@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import { Button, Card, Divider, Logo, Row, Screen, Stack, Text, TextField, layout } from '@/design';
@@ -17,6 +17,11 @@ export default function SignInScreen() {
   const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
   const [busy, setBusy] = useState<'password' | 'link' | null>(null);
   const [newHere, setNewHere] = useState(false);
+  // Before anyone has an account, Sign up goes straight to the form: the first player needs no invite.
+  const [ownerOpen, setOwnerOpen] = useState(false);
+  useEffect(() => {
+    auth.ownerSignupOpen().then(setOwnerOpen);
+  }, []);
 
   const submit = async () => {
     const next = {
@@ -85,7 +90,7 @@ export default function SignInScreen() {
           <Text variant="label" color="textMuted">
             New to Stock Pick'em?
           </Text>
-          <TextLink label="Sign up" onPress={() => setNewHere(true)} />
+          <TextLink label="Sign up" onPress={() => (ownerOpen ? router.push('/signup') : setNewHere(true))} />
         </Row>
         {newHere ? (
           <Card tone="accent" padding="md" gap="sm">
