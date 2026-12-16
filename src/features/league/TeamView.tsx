@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 
-import { Avatar, Button, Card, Row, Stack, Text, localMoment, ordinal, record, shortDate } from '@/design';
+import { Button, Card, Stack, Text, localMoment, ordinal, record, shortDate } from '@/design';
 import { practiceUntil } from '@/domain/calendar';
 import { userTeam } from '@/game/league';
 import { editableWeek, heroOf, rosterFor, rosterWeek, standings, startersFor } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
 import { actions } from '@/state/store';
 import { LineupEditor } from '@/features/team/LineupEditor';
+import { TeamHeader } from '@/features/team/TeamHeader';
 
 /** The manager's team in a league: lineup, swaps with free agents, and where it stands. */
 export function TeamView({ view, showHeader = true }: { view: LeagueView; showHeader?: boolean }) {
@@ -37,30 +38,11 @@ export function TeamView({ view, showHeader = true }: { view: LeagueView; showHe
     );
   }
 
-  const table = standings(results, now);
-  const rowIndex = table.findIndex((r) => r.teamId === me.id);
-  const row = table[rowIndex];
   const lockAt = editWeek ? ctx.weeks[editWeek - 1].lockAt : undefined;
 
   return (
     <Stack gap="lg">
-      {showHeader ? (
-        <Card>
-          <Row gap="md">
-            <Avatar initials={me.initials} color={me.color} size="lg" ring />
-            <Stack flex shrink gap="xxs">
-              <Text variant="title">{me.name}</Text>
-              <Text variant="small" color="textMuted">
-                {view.isNew && row.wins + row.losses + row.ties === 0
-                  ? `First season ${ctx.season}`
-                  : ctx.season === results.season
-                  ? `${ordinal(rowIndex + 1)} in ${results.season} at ${record(row.wins, row.losses, row.ties)}`
-                  : `Drafted for ${ctx.season}. Finished ${ordinal(rowIndex + 1)} in ${results.season}.`}
-              </Text>
-            </Stack>
-          </Row>
-        </Card>
-      ) : null}
+      {showHeader ? <LeagueTeamHeader view={view} /> : null}
       <LineupEditor
         roster={roster}
         starters={starters}
@@ -87,5 +69,30 @@ export function TeamView({ view, showHeader = true }: { view: LeagueView; showHe
         stockQuery={`league=${league.id}`}
       />
     </Stack>
+  );
+}
+
+/** The manager's team name, renamable, and where it stands in the league. */
+export function LeagueTeamHeader({ view }: { view: LeagueView }) {
+  const { league, ctx, results, now } = view;
+  const me = userTeam(league);
+  const table = standings(results, now);
+  const rowIndex = table.findIndex((r) => r.teamId === me.id);
+  const row = table[rowIndex];
+  const subtitle = !row
+    ? league.name
+    : view.isNew && row.wins + row.losses + row.ties === 0
+      ? `First season ${ctx.season}`
+      : ctx.season === results.season
+        ? `${ordinal(rowIndex + 1)} in ${results.season} at ${record(row.wins, row.losses, row.ties)}`
+        : `Drafted for ${ctx.season}. Finished ${ordinal(rowIndex + 1)} in ${results.season}.`;
+  return (
+    <TeamHeader
+      name={me.name}
+      initials={me.initials}
+      color={me.color}
+      subtitle={subtitle}
+      onRename={(name) => actions.renameLeagueTeam(league.id, name)}
+    />
   );
 }

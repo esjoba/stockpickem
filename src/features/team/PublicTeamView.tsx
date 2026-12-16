@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 
-import { Avatar, Button, Card, Points, Row, Stack, Text, TextField, TickerBadge, ordinal } from '@/design';
+import { Button, Card, Points, Row, Stack, Text, TextField, TickerBadge, ordinal } from '@/design';
 import { seasonWeeks } from '@/domain/calendar';
 import { fromWeekKey, weekKey } from '@/domain/roster';
 import type { GameClock } from '@/game/clock';
@@ -20,6 +20,7 @@ import {
 } from '@/game/publicGame';
 import { actions, useAppState, type PublicTeamSave } from '@/state/store';
 import { LineupEditor } from './LineupEditor';
+import { TeamHeader } from './TeamHeader';
 
 /** The user's public team, or the card that makes one. */
 export function PublicTeamView({ clock, defaultName }: { clock: GameClock; defaultName: string }) {
@@ -92,25 +93,25 @@ function PublicTeam({ clock, team }: { clock: GameClock; team: PublicTeamSave })
 
   return (
     <Stack gap="lg">
-      <Card onPress={() => router.push('/leaderboard')} accessibilityLabel="Open the public leaderboard">
-        <Row gap="md">
-          <Avatar initials={initialsOf(team.name)} color="sky" size="lg" ring />
-          <Stack flex shrink gap="xxs">
-            <Text variant="title">{team.name}</Text>
-            <Text variant="small" color="textMuted">
-              {standing}
-            </Text>
-          </Stack>
-          {mine.weeksPlayed > 0 ? (
+      <TeamHeader
+        name={team.name}
+        initials={initialsOf(team.name)}
+        color="sky"
+        subtitle={standing}
+        onRename={actions.renamePublicTeam}
+        onPress={() => router.push('/leaderboard')}
+        accessibilityLabel="Open the public leaderboard"
+        right={
+          mine.weeksPlayed > 0 ? (
             <Stack align="end" gap="xxs">
               <Points value={mine.total} variant="heading" />
               <Text variant="caption" color="textFaint">
                 {`${boardSeason} points`}
               </Text>
             </Stack>
-          ) : null}
-        </Row>
-      </Card>
+          ) : undefined
+        }
+      />
       <LineupEditor
         roster={roster}
         starters={starters}

@@ -57,6 +57,8 @@ export interface AppState {
   activeTeam?: string;
   /** Scoring a league admin has changed, by league id. */
   leagueScoring: Record<string, ScoringSettings>;
+  /** The user's own team name in a league, where they renamed it, by league id. */
+  teamNames: Record<string, string>;
   /** The signed-in player, if any. */
   profile?: Profile;
   /** Leagues the player belongs to. */
@@ -75,7 +77,7 @@ export interface AppState {
 
 const STORAGE_KEY = 'stockpickem:v1';
 
-let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagues: [], createdLeagues: [], practiceWeeks: {}, onboarded: false };
+let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, teamNames: {}, leagues: [], createdLeagues: [], practiceWeeks: {}, onboarded: false };
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -104,6 +106,7 @@ export async function hydrate() {
     state = { hydrated: true, clock: saved.clock ?? 'live', seasons: saved.seasons ?? {}, publicTeam: saved.publicTeam,
       activeTeam: saved.activeTeam,
       leagueScoring: saved.leagueScoring ?? {},
+      teamNames: saved.teamNames ?? {},
       profile: saved.profile,
       leagues: saved.leagues ?? [],
       createdLeagues: saved.createdLeagues ?? [],
@@ -252,6 +255,13 @@ export const actions = {
       else delete next[leagueId];
       return { ...s, practiceWeeks: next };
     });
+  },
+  /** Renames the user's team in a league. */
+  renameLeagueTeam(leagueId: string, name: string) {
+    update((s) => ({ ...s, teamNames: { ...s.teamNames, [leagueId]: name.trim() } }));
+  },
+  renamePublicTeam(name: string) {
+    update((s) => (s.publicTeam ? { ...s, publicTeam: { ...s.publicTeam, name: name.trim() } } : s));
   },
   resetPublicTeam() {
     update((s) => ({ ...s, publicTeam: undefined }));
