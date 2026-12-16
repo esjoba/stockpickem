@@ -36,6 +36,8 @@ export const palette = {
   loss: '#B23E4C',
 
   scrim: 'rgba(16, 19, 28, 0.4)',
+  /** Behind a side panel, light enough to read the page under it. */
+  scrimLight: 'rgba(16, 19, 28, 0.12)',
   /** The focus ring for keyboard users. */
   focus: '#4B3CF0',
 } as const;
@@ -210,6 +212,9 @@ export const layout = {
   searchHeight: 42,
   /** Toasts sit this far above the bottom edge, clear of the tab bar. */
   toastOffset: 84,
+  /** A side panel's share of the window, and its widest. Below splitBreakpoint it fills the screen. */
+  sidePanelShare: 0.6,
+  sidePanelMaxWidth: 760,
   /** The confirm dialog. */
   dialogWidth: 380,
   /** A week chip in the week picker. */

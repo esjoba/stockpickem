@@ -6,14 +6,14 @@ import { SimulatedMarket } from '@/data/market/simulated';
 import { getStock } from '@/data/universe';
 import { DEMO_LEAGUE, makeLeague } from '@/game/league';
 import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
-import { completeDraft, draftOrder, seasonContext, standings, weekMatchups } from '@/game/season';
+import { completeDraft, draftOrder, ownersAt, rosterFor, seasonContext, standings, weekMatchups } from '@/game/season';
 import { EMPTY_SEASON } from '@/state/store';
 
 import { isTradingDay, lastClosedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
 import { checkPick, checkSwap, sectorCounts, snakeOrder } from './draft';
 import { DEFAULT_SETTINGS } from './rules';
 import { bracketSeeds, roundRobin } from './schedule';
-import { checkTransaction, fromWeekKey, recordTransaction, rosterAt, swapInLineup, weekKey } from './roster';
+import { checkTrade, checkTransaction, fromWeekKey, recordTransaction, rosterAt, swapInLineup, tradesFor, weekKey } from './roster';
 import { periodReturn } from './scoring';
 import { DEFAULT_SCORING, leagueScore, lineupPoints, outcome, pairBySector, stockPoints, weekBoard } from './points';
 import { capsFillRoster, firstLeagueWeek, playoffWeeks, sectorCapsFor } from './rules';
@@ -387,4 +387,28 @@ test('lineups over a sector limit are flagged', () => {
     ],
   );
   assert.deepEqual(lineupProblems(['AAPL', 'JPM'], ['AAPL', 'JPM'], DEFAULT_SETTINGS), []);
+});
+
+test('a trade swaps one stock each way from its week, within both teams’ sector caps', () => {
+  const now = new Date('2026-12-15T12:00:00Z');
+  const market = new SimulatedMarket(lastClosedTradingDay(now));
+  const base = seasonContext(DEMO_LEAGUE, 2026, phaseAt(now), EMPTY_SEASON, market);
+  const mine = base.draftRosters.get('you')!;
+  const theirs = base.draftRosters.get('maya')!;
+  // A same-sector pair always fits both rosters.
+  const give = mine.find((s) => theirs.some((t) => getStock(t).sector === getStock(s).sector))!;
+  const get = theirs.find((t) => getStock(t).sector === getStock(give).sector)!;
+  assert.deepEqual(checkTrade(give, get, mine, theirs, DEFAULT_SETTINGS), { ok: true });
+  assert.equal(checkTrade(get, give, mine, theirs, DEFAULT_SETTINGS).ok, false);
+
+  const trade = { week: 5, team: 'maya', give, get, at: 0 };
+  const save = { ...EMPTY_SEASON, trades: [trade], transactions: [{ week: 5, drop: give, add: get, at: 0 }] };
+  const ctx = seasonContext(DEMO_LEAGUE, 2026, phaseAt(now), save, market);
+  assert.ok(rosterFor(ctx, 'you', 4).includes(give));
+  assert.ok(rosterFor(ctx, 'you', 5).includes(get));
+  assert.ok(rosterFor(ctx, 'maya', 4).includes(get));
+  assert.ok(rosterFor(ctx, 'maya', 5).includes(give));
+  assert.equal(ownersAt(ctx, 5).get(get), 'you');
+  assert.equal(ownersAt(ctx, 5).get(give), 'maya');
+  assert.deepEqual(tradesFor([trade], 'jonas'), []);
 });

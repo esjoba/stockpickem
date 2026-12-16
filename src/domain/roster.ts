@@ -73,3 +73,35 @@ export function recordTransaction(log: readonly Transaction[], tx: Transaction):
   const rest = log.filter((t) => t !== earlier);
   return earlier.drop === tx.add ? rest : [...rest, { ...tx, drop: earlier.drop }];
 }
+
+/**
+ * A stock for a stock between the user's team and another team in a league,
+ * from `week` on. The user gives `give` and gets `get`.
+ */
+export interface Trade {
+  week: number;
+  /** The other team. */
+  team: string;
+  give: string;
+  get: string;
+  at: number;
+}
+
+/**
+ * Whether a trade keeps both rosters within their sector caps. `mine` and
+ * `theirs` are the two rosters for the trade's week.
+ */
+export function checkTrade(give: string, get: string, mine: readonly string[], theirs: readonly string[], rules: RosterRules): PickCheck {
+  if (!mine.includes(give)) return { ok: false, reason: `${give} is not on your team` };
+  if (!theirs.includes(get)) return { ok: false, reason: `${get} is not on their team` };
+  const none = new Set<string>();
+  const me = checkSwap(give, get, mine, none, rules);
+  if (!me.ok) return me;
+  const them = checkSwap(get, give, theirs, none, rules);
+  return them.ok ? them : { ok: false, reason: `Their team has no room: ${them.reason.replace(/^You have/, 'they have')}` };
+}
+
+/** The other team's side of its trades, as the adds and drops `rosterAt` applies. */
+export function tradesFor(trades: readonly Trade[], team: string): Transaction[] {
+  return trades.filter((t) => t.team === team).map((t) => ({ week: t.week, drop: t.get, add: t.give, at: t.at }));
+}

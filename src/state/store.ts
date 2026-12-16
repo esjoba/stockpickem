@@ -10,7 +10,7 @@ import type { Pick } from '@/domain/draft';
 import type { Profile } from '@/auth/types';
 import type { League } from '@/game/league';
 import type { ScoringSettings } from '@/domain/points';
-import { recordTransaction, type Transaction } from '@/domain/roster';
+import { recordTransaction, type Trade, type Transaction } from '@/domain/roster';
 
 export type ClockMode = 'live' | 'demo';
 
@@ -28,6 +28,8 @@ export interface SeasonSave {
   autopick: boolean;
   /** Adds and drops after the draft, by week number. */
   transactions?: Transaction[];
+  /** Trades the user made with other teams. The user's side is also in `transactions`. */
+  trades?: Trade[];
 }
 
 /**
@@ -169,6 +171,15 @@ export const actions = {
       ...s,
       transactions: recordTransaction(s.transactions ?? [], tx),
       lineups: { ...s.lineups, [String(tx.week)]: starters },
+    }));
+  },
+  /** A trade both sides agreed: the user's side swaps like any add and drop. */
+  trade(leagueId: string, season: number, trade: Trade, starters: string[]) {
+    updateSeason(leagueId, season, (s) => ({
+      ...s,
+      trades: [...(s.trades ?? []), trade],
+      transactions: recordTransaction(s.transactions ?? [], { week: trade.week, drop: trade.give, add: trade.get, at: trade.at }),
+      lineups: { ...s.lineups, [String(trade.week)]: starters },
     }));
   },
   createPublicTeam(team: PublicTeamSave) {

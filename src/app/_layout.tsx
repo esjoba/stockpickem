@@ -62,7 +62,8 @@ export default function RootLayout() {
             <Stack.Screen name="league/[id]/index" />
             <Stack.Screen name="league/[id]/draft" />
             <Stack.Screen name="league/[id]/scoring" />
-            <Stack.Screen name="stock/[symbol]" />
+            {/* Transparent, so a wide window keeps the page it came from beside the panel. */}
+            <Stack.Screen name="stock/[symbol]" options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: colors.clear } }} />
             <Stack.Screen name="team/[id]" />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>

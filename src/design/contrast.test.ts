@@ -31,7 +31,7 @@ const TEXT = ['text', 'textMuted', 'textFaint', 'accentText', 'gain', 'loss', 'l
 const BACKGROUNDS = ['background', 'surface', 'sunken', 'accentWash', 'highlightWash', 'liveWash', 'gainWash', 'lossWash'];
 const PAIRS: Array<[string, string]> = [
   ...TEXT.flatMap((fg) => BACKGROUNDS.map((bg): [string, string] => [fg, bg])),
-  ['onAccent', 'accent'], ['onAccent', 'accentHover'], ['onAccentMuted', 'accent'], ['onInverse', 'inverse'],
+  ['onAccent', 'accent'], ['onAccent', 'accentHover'], ['onAccent', 'gain'], ['onAccent', 'loss'], ['onAccentMuted', 'accent'], ['onInverse', 'inverse'],
 ];
 
 test('every text colour meets WCAG AA on its backgrounds', () => {

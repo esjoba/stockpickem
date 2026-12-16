@@ -37,6 +37,7 @@ export { Stepper, type StepperProps } from './components/Stepper';
 export { RaceChart, axisTicks, valueAt, type RaceChartProps, type RaceSeries } from './components/RaceChart';
 export { Quote, type QuoteProps } from './components/Quote';
 export { Logo, LOGO_PATHS, type LogoProps } from './components/Logo';
+export { SidePanel, useSidePanel, type SidePanelProps } from './components/SidePanel';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/ConfirmDialog';
 export { Toaster, toast, type ToastTone } from './components/Toast';
 export { useReducedMotion } from './reducedMotion';

@@ -10,7 +10,7 @@ import { bestAvailable, pickPosition, rosters, snakeOrder, type Pick } from '@/d
 import { firstLeagueWeek, playoffWeeks } from '@/domain/rules';
 import { bracketSeeds, regularSeasonPairs } from '@/domain/schedule';
 import { leagueScore, lineupPoints, outcome, type LineupPoints } from '@/domain/points';
-import { rosterAt } from '@/domain/roster';
+import { rosterAt, tradesFor } from '@/domain/roster';
 import { defaultStarters, heroFor, starterCaps } from '@/domain/lineup';
 import { addDays, type DateStr } from '@/domain/time';
 import type { SeasonSave } from '@/state/store';
@@ -172,7 +172,9 @@ function trailingReturn(market: MarketData, symbol: string, before: DateStr, day
 export function rosterFor(ctx: SeasonContext, teamId: string, week: number): string[] {
   const drafted = ctx.draftRosters.get(teamId) ?? [];
   const team = ctx.league.teams.find((t) => t.id === teamId);
-  return team?.isUser ? rosterAt(drafted, ctx.save.transactions ?? [], week) : drafted;
+  if (team?.isUser) return rosterAt(drafted, ctx.save.transactions ?? [], week);
+  // Other teams change only by trading with the user.
+  return ctx.save.trades?.length ? rosterAt(drafted, tradesFor(ctx.save.trades, teamId), week) : drafted;
 }
 
 /** Who owns each stock in a week. */

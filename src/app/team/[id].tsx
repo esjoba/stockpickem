@@ -33,10 +33,10 @@ export default function TeamScoresScreen() {
       </Screen>
     );
   }
-  return <TeamScores team={team} onBack={back} />;
+  return <TeamScores team={team} league={league} onBack={back} />;
 }
 
-function TeamScores({ team, onBack }: { team: ScoredTeam; onBack: () => void }) {
+function TeamScores({ team, league, onBack }: { team: ScoredTeam; league?: string; onBack: () => void }) {
   const { market } = useGameClock();
   const first = team.played[0]?.week ?? 1;
   const last = team.played[team.played.length - 1]?.week ?? 1;
@@ -138,7 +138,7 @@ function TeamScores({ team, onBack }: { team: ScoredTeam; onBack: () => void }) 
                       <StockRow
                         symbol={s.symbol}
                         detail={s.starts > 1 ? `Started ${s.starts} weeks` : undefined}
-                        onPress={() => router.push(`/stock/${s.symbol}`)}
+                        onPress={() => router.push(`/stock/${s.symbol}${league ? `?league=${league}` : ''}`)}
                         right={<Points value={s.points} />}
                       />
                     </Stack>

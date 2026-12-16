@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView } from 'react-native';
 
 import {
@@ -15,11 +15,13 @@ import {
   Row,
   Screen,
   Segmented,
+  SidePanel,
   Stack,
   Text,
   TickerBadge,
   TopBar,
   layout,
+  useSidePanel,
   marketValue,
   price,
   shortDate,
@@ -36,6 +38,8 @@ import { getLeague, teamById } from '@/game/league';
 import { universeGrades } from '@/game/research';
 import { ownersAt, rosterWeek } from '@/game/season';
 import { useLeague } from '@/game/useLeague';
+import { useAppState } from '@/state/store';
+import { StockActions } from '@/features/stock/StockActions';
 
 type Range = '1M' | '6M' | 'YTD' | '1Y' | '5Y';
 
@@ -57,19 +61,25 @@ function rangeStart(range: Range, asOf: string): string {
 export default function StockScreen() {
   const { symbol, league: leagueId } = useLocalSearchParams<{ symbol: string; league?: string }>();
   const stock = findStock(String(symbol).toUpperCase());
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/stocks'));
-  if (!stock) {
-    return (
-      <Screen header={<TopBar title="Stock" onBack={back} />}>
-        <Text>{`No S&P 500 stock has the ticker ${symbol}.`}</Text>
-      </Screen>
-    );
-  }
-  return <StockDetail symbol={stock.symbol} leagueId={leagueId} onBack={back} />;
+  const back = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/stocks')), []);
+  // Opens beside the page it came from on a wide window, over it on a phone.
+  return (
+    <SidePanel onClose={back} accessibilityLabel={stock ? `${stock.name} details` : 'Stock'}>
+      {stock ? (
+        <StockDetail symbol={stock.symbol} leagueId={leagueId} onBack={back} />
+      ) : (
+        <Screen header={<TopBar title="Stock" onBack={back} />}>
+          <Text>{`No S&P 500 stock has the ticker ${symbol}.`}</Text>
+        </Screen>
+      )}
+    </SidePanel>
+  );
 }
 
 function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: string; onBack: () => void }) {
   const { market } = useGameClock();
+  const app = useAppState();
+  const side = useSidePanel();
   const stock = findStock(symbol)!;
   const [range, setRange] = useState<Range>('1Y');
   const [scrub, setScrub] = useState<number | null>(null);
@@ -107,7 +117,7 @@ function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: 
 
   if (!last) {
     return (
-      <Screen header={<TopBar title={stock.name} onBack={onBack} />}>
+      <Screen header={<TopBar title={stock.name} onBack={onBack} close={side} />}>
         <Card>
           <Text variant="heading">{`No prices for ${symbol} yet`}</Text>
           <Text variant="small" color="textMuted">
@@ -119,7 +129,7 @@ function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: 
   }
 
   return (
-    <Screen header={<TopBar title={stock.name} onBack={onBack} right={market.source === 'simulated' ? <Badge label="SIMULATED" tone="neutral" /> : undefined} />}>
+    <Screen header={<TopBar title={stock.name} onBack={onBack} close={side} right={market.source === 'simulated' ? <Badge label="SIMULATED" tone="neutral" /> : undefined} />}>
       <Stack gap="xl">
         <Stack gap="md">
           <Row gap="md">
@@ -183,7 +193,7 @@ function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: 
           </Row>
         </Stack>
 
-        {leagueId ? <Ownership leagueId={leagueId} symbol={symbol} /> : null}
+        {leagueId && !app.leagues.includes(leagueId) ? <Ownership leagueId={leagueId} symbol={symbol} /> : <StockActions symbol={symbol} leagueId={leagueId} />}
 
         {grades ? (
           <Stack gap="xs">
