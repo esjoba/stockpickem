@@ -2,7 +2,9 @@
 const TITLES: Array<[RegExp, string]> = [
   [/^\/$/, 'Team'],
   [/^\/match/, 'Match'],
-  [/^\/leagues/, 'Leagues'],
+  [/^\/leagues/, 'League'],
+  [/^\/leaderboard/, 'Ranking'],
+  [/^\/new-team/, 'Create a new team'],
   [/^\/stocks/, 'Stocks'],
   [/^\/settings/, 'Settings'],
   [/^\/signin/, 'Sign in'],
@@ -15,7 +17,6 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/onboarding/, 'Make your team'],
   [/^\/replay/, 'Last week, replayed'],
   [/^\/swap/, 'Swap a stock'],
-  [/^\/leaderboard/, 'Leaderboard'],
   [/^\/team\//, 'Team scores'],
   [/^\/send-invite/, 'Invite a friend'],
   [/^\/league\/[^/]+\/draft/, 'Draft'],

@@ -1,10 +1,10 @@
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '../theme';
 import { elevation, layout, motion, radius, space } from '../tokens';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
 export interface MenuItem {
@@ -24,12 +24,15 @@ export interface MenuProps {
   footer?: MenuItem;
   onFooter?: () => void;
   accessibilityLabel: string;
+  /** The icon after the trigger. A chevron by default. */
+  indicator?: IconName;
 }
 
-/** A dropdown that opens from the top left, for switching between a few things. */
-export function Menu({ trigger, items, value, onSelect, footer, onFooter, accessibilityLabel }: MenuProps) {
+/** A dropdown for switching between a few things. It opens upward from a trigger low on the screen. */
+export function Menu({ trigger, items, value, onSelect, footer, onFooter, accessibilityLabel, indicator = 'chevronDown' }: MenuProps) {
   const [open, setOpen] = useState(false);
-  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [anchor, setAnchor] = useState<{ x: number; top: number; bottom: number } | null>(null);
+  const window = useWindowDimensions();
   const triggerRef = useRef<ComponentRef<typeof View>>(null);
   const insets = useSafeAreaInsets();
   // Open under the trigger, wherever the page column puts it.
@@ -37,7 +40,7 @@ export function Menu({ trigger, items, value, onSelect, footer, onFooter, access
     const node = triggerRef.current;
     if (!node) return setOpen(true);
     node.measureInWindow((x, y, _w, h) => {
-      setAnchor({ x, y: y + h });
+      setAnchor({ x, top: y, bottom: y + h });
       setOpen(true);
     });
   };
@@ -87,7 +90,7 @@ export function Menu({ trigger, items, value, onSelect, footer, onFooter, access
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.xs, opacity: pressed ? motion.pressedOpacity : 1 })}
       >
         {trigger}
-        <Icon name="chevronDown" size="sm" color="textMuted" />
+        <Icon name={indicator} size="sm" color="textMuted" />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: colors.scrim }} onPress={() => setOpen(false)} accessibilityLabel="Close menu">
@@ -95,7 +98,9 @@ export function Menu({ trigger, items, value, onSelect, footer, onFooter, access
             onStartShouldSetResponder={() => true}
             style={{
               position: 'absolute',
-              top: anchor ? anchor.y + space.xs : insets.top + space.sm,
+              ...(anchor && anchor.top > window.height / 2
+                ? { bottom: window.height - anchor.top + space.xs }
+                : { top: anchor ? anchor.bottom + space.xs : insets.top + space.sm }),
               left: anchor ? Math.max(space.sm, anchor.x - space.sm) : space.lg,
               width: layout.menuWidth,
               maxWidth: '90%',
