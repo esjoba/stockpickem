@@ -62,9 +62,10 @@ export default function SwapScreen() {
   }, [team, app.publicTeam, view, phase]);
 
   const rows = useMemo(() => new Map(researchRows(market).map((r) => [r.symbol, r])), [market]);
+  // Only once there is a season: draftBoard needs a real one.
   const board = useMemo(
-    () => new Map(draftBoard(market, setup?.season ?? 0, setup?.scoring).map((r) => [r.symbol, r])),
-    [market, setup?.season, setup?.scoring],
+    () => new Map(setup ? draftBoard(market, setup.season, setup.scoring).map((r) => [r.symbol, r]) : []),
+    [market, setup],
   );
   const include = useCallback(
     (s: string) => !!setup && checkTransaction(drop, s, setup.roster, setup.taken, setup.rules).ok,
@@ -79,8 +80,8 @@ export default function SwapScreen() {
         value: (s) => board.get(s)?.avgPoints ?? 0,
         render: (s) => <Points value={board.get(s)?.avgPoints} />,
       },
-      { key: 'week', label: 'Last week', value: (s) => rows.get(s)!.lastWeek, render: (s) => <Delta value={rows.get(s)!.lastWeek} /> },
-      { key: 'ytd', label: 'This year', value: (s) => rows.get(s)!.ytd, render: (s) => <Delta value={rows.get(s)!.ytd} digits={1} /> },
+      { key: 'week', label: 'Last week', value: (s) => rows.get(s)?.lastWeek ?? 0, render: (s) => <Delta value={rows.get(s)?.lastWeek} /> },
+      { key: 'ytd', label: 'This year', value: (s) => rows.get(s)?.ytd ?? 0, render: (s) => <Delta value={rows.get(s)?.ytd} digits={1} /> },
     ],
     [rows, board],
   );
@@ -88,10 +89,17 @@ export default function SwapScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const header = <TopBar title={`Replace ${drop}`} onBack={back} />;
 
-  if (!setup || !setup.roster.includes(drop)) {
+  if (!setup || !drop || !setup.roster.includes(drop)) {
     return (
       <Screen header={header}>
-        <Text color="textMuted">{`${drop} can't be replaced right now. Lineups may be locked, or it's no longer on your team.`}</Text>
+        <Stack gap="lg">
+          <Text color="textMuted">
+            {!setup && team === PUBLIC_TEAM
+              ? "You don't have a public team yet. Make one on the Team tab, then swap its stocks from there."
+              : `${drop || 'That stock'} can't be replaced right now. Lineups may be locked, or it's no longer on your team.`}
+          </Text>
+          <Button variant="secondary" label="Back to your team" onPress={() => router.replace('/')} />
+        </Stack>
       </Screen>
     );
   }
