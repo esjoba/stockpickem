@@ -15,7 +15,7 @@ import { DEFAULT_SETTINGS } from './rules';
 import { roundRobin } from './schedule';
 import { checkTransaction, fromWeekKey, recordTransaction, rosterAt, swapInLineup, weekKey } from './roster';
 import { periodReturn } from './scoring';
-import { DEFAULT_SCORING, outcome, stockPoints, weekBoard } from './points';
+import { DEFAULT_SCORING, outcome, pairBySector, stockPoints, weekBoard } from './points';
 import { capsFillRoster, sectorCapsFor } from './rules';
 import { makeSeries } from '@/data/market/types';
 
@@ -239,4 +239,24 @@ test('a public heads-up: the opponent shares no starters and the replay ends on 
   assert.equal(daily.me.length, m.week.days.length);
   assert.ok(Math.abs(daily.me[daily.me.length - 1] - m.me.score.total!) < 1e-9);
   assert.ok(m.outcome);
+});
+
+test('a head-to-head pairs starters sector by sector, best against best', () => {
+  const part = (symbol: string, total: number | null) => ({
+    symbol,
+    points: total === null ? null : { symbol, ret: 0, fromReturn: total, sectorBonus: 0, overallBonus: 0, total, overallRank: 1, sectorRank: 1 },
+  });
+  const tech = ['AAPL', 'MSFT', 'NVDA'].filter((s) => getStock(s).sector === 'Information Technology');
+  assert.equal(tech.length, 3);
+  const energy = 'XOM';
+  assert.equal(getStock(energy).sector, 'Energy');
+  const rows = pairBySector([part(tech[0], 1), part(tech[1], 5), part(energy, 2)], [part(tech[2], 3)]);
+  assert.deepEqual(
+    rows.map((r) => [r.sector, r.left?.symbol, r.right?.symbol]),
+    [
+      ['Information Technology', tech[1], tech[2]],
+      ['Information Technology', tech[0], undefined],
+      ['Energy', energy, undefined],
+    ],
+  );
 });
