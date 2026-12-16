@@ -88,6 +88,16 @@ export function completeDraft(league: League, season: number, market: MarketData
   return picks;
 }
 
+/**
+ * The first season that can be played back: a draft ranks stocks on the
+ * season before, so that year needs prices too.
+ */
+export function firstPlayableSeason(market: MarketData): number {
+  const first = market.benchmark().bars[0]?.d;
+  const year = first ? Number(first.slice(0, 4)) : Number(market.asOf.slice(0, 4));
+  return year + 1;
+}
+
 export function getDraft(league: League, season: number, phase: SeasonPhase, save: SeasonSave, market: MarketData): DraftState {
   const order = draftOrder(league, season);
   const sequence = snakeOrder(order, league.settings.rosterSize);

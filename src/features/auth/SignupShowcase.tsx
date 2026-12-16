@@ -71,7 +71,6 @@ export function SignupShowcase({ teamName }: { teamName: string }) {
             them={{ name: RIVAL, initials: 'SS', color: 'coral', daily: THEIRS }}
             days={DAYS}
             dayMs={DAY_MS}
-            hideResult
           />
         ) : null}
         {scene === 'crown' ? (

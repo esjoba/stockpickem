@@ -195,11 +195,17 @@ export const layout = {
   stepperValue: 56,
   /** The chart a matchup replay draws. */
   raceHeight: 180,
+  /** Chart axes: the y labels' column, and the size of one axis label. */
+  axisWidth: 40,
+  axisLabelHeight: 16,
+  axisLabelWidth: 32,
   searchHeight: 42,
   /** Toasts sit this far above the bottom edge, clear of the tab bar. */
   toastOffset: 84,
   /** The confirm dialog. */
   dialogWidth: 380,
+  /** A week chip in the week picker. */
+  weekChip: 52,
   /** The middle column of a head-to-head: the VS disc and each row's sector. */
   matchMiddle: 44,
   /** A head-to-head row, so empty and full cells line up. */
