@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import {
   Avatar,
   Delta,
+  Icon,
   Points,
   Row,
   Stack,
@@ -15,8 +16,9 @@ import {
   space,
   type AvatarColor,
 } from '@/design';
-import { getStock, SECTOR_SHORT, type Sector } from '@/data/universe';
+import { getStock, type Sector } from '@/data/universe';
 import { pairBySector, type LineupPoints } from '@/domain/points';
+import { SECTOR_ICON } from '@/features/SectorIcon';
 
 /** One team in a head-to-head. */
 export interface HeadToHeadSide {
@@ -145,9 +147,7 @@ function SectorDisc({ sector }: { sector: Sector }) {
           alignItems: 'center',
         }}
       >
-        <Text variant="micro" color="textMuted" numberOfLines={1} adjustsFontSizeToFit>
-          {SECTOR_SHORT[sector]}
-        </Text>
+        <Icon name={SECTOR_ICON[sector]} size="sm" color="textMuted" />
       </View>
     </View>
   );

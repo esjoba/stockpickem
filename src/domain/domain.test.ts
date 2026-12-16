@@ -17,6 +17,7 @@ import { checkTransaction, fromWeekKey, recordTransaction, rosterAt, swapInLineu
 import { periodReturn } from './scoring';
 import { DEFAULT_SCORING, outcome, pairBySector, stockPoints, weekBoard } from './points';
 import { capsFillRoster, sectorCapsFor } from './rules';
+import { canSwapStarter, defaultStarters, starterCaps } from './lineup';
 import { makeSeries } from '@/data/market/types';
 
 test('NYSE holidays for 2026', () => {
@@ -239,6 +240,29 @@ test('a public heads-up: the opponent shares no starters and the replay ends on 
   assert.equal(daily.me.length, m.week.days.length);
   assert.ok(Math.abs(daily.me[daily.me.length - 1] - m.me.score.total!) < 1e-9);
   assert.ok(m.outcome);
+});
+
+test('starting spots by sector limit which stocks can start', () => {
+  const caps = starterCaps(DEFAULT_SETTINGS);
+  assert.equal(caps['Information Technology'], 2);
+  assert.equal(caps.Energy, 1);
+  for (const s of Object.keys(caps) as Array<keyof typeof caps>) assert.ok(caps[s] <= DEFAULT_SETTINGS.sectorCaps[s]);
+  // Two Tech starters fill Tech: a third Tech stock can only come in for a Tech starter.
+  const starters = ['AAPL', 'MSFT', 'JPM', 'XOM'];
+  assert.equal(canSwapStarter('JPM', 'NVDA', starters, caps), false);
+  assert.equal(canSwapStarter('AAPL', 'NVDA', starters, caps), true);
+  // Health Care has a free spot, so any starter can make way for a Health Care stock.
+  assert.equal(canSwapStarter('XOM', 'LLY', starters, caps), true);
+  // Energy is full with XOM: CVX only for XOM.
+  assert.equal(canSwapStarter('JPM', 'CVX', starters, caps), false);
+  assert.equal(canSwapStarter('XOM', 'CVX', starters, caps), true);
+});
+
+test('default lineups keep to the starting spots, and always fill', () => {
+  const caps = starterCaps(DEFAULT_SETTINGS);
+  const roster = ['AAPL', 'MSFT', 'NVDA', 'JPM', 'XOM'];
+  assert.deepEqual(defaultStarters(roster, 4, caps), ['AAPL', 'MSFT', 'JPM', 'XOM']);
+  assert.deepEqual(defaultStarters(['AAPL', 'MSFT', 'NVDA'], 3, caps), ['AAPL', 'MSFT', 'NVDA']);
 });
 
 test('a head-to-head pairs starters sector by sector, best against best', () => {
