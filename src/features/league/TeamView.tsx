@@ -58,7 +58,9 @@ export function TeamView({ view, showHeader = true }: { view: LeagueView; showHe
         lockAt={lockAt}
         note={
           view.practice
-            ? `Week ${view.practice.week} is being tried as a practice week from ${shortDate(view.practice.monday)} to ${shortDate(view.practice.friday)}, with the lineup you set. You can change it again from ${localMoment(practiceUntil(view.practice))}.`
+            ? phase.kind === 'live'
+              ? `The December week of ${shortDate(view.practice.monday)} is being played with this lineup. You can change it again when New York closes, ${localMoment(view.practice.endAt)}.`
+              : `Changes play from the next December week, locking ${localMoment(practiceUntil(view.practice))}.`
             : phase.kind === 'live' && editWeek
               ? `Week ${phase.week.week} is being played with the lineup you locked. Changes here start in Week ${editWeek}.`
               : undefined

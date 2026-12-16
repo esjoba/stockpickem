@@ -1,12 +1,10 @@
 import { router } from 'expo-router';
 import { Pressable } from 'react-native';
 
-import { Card, Divider, Icon, Points, Row, Segmented, Stack, Text, icon, layout, localMoment, motion, pts, record, shortDate } from '@/design';
-import { phaseAt, practiceUntil, practiceWeek } from '@/domain/calendar';
+import { Card, Divider, Icon, Points, Row, Stack, Text, icon, layout, motion, pts, record, } from '@/design';
 import { formatLine, isAdmin, playoffLine, teamById } from '@/game/league';
-import { practiceMondayNow, standings, weekMatchups } from '@/game/season';
+import { standings, weekMatchups } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
-import { actions } from '@/state/store';
 
 import { TeamChip } from './TeamChip';
 
@@ -132,8 +130,6 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
         </Stack>
       ) : null}
 
-      <PracticeWeekCard view={view} />
-
       <Card tone="sunken" gap="xs">
         <Text variant="heading">League rules</Text>
         <Text variant="small" color="textMuted">
@@ -149,33 +145,3 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
   );
 }
 
-/**
- * For the admin in December, once the draft is done: play the week under way
- * as a practice of the league's first matchups, on real prices.
- */
-function PracticeWeekCard({ view }: { view: LeagueView }) {
-  const { league, ctx, now, openDraft, practice } = view;
-  const monday = practiceMondayNow(phaseAt(now), now);
-  if (!isAdmin(league) || openDraft?.status !== 'complete' || (!practice && !monday)) return null;
-  const week = practice ?? practiceWeek(ctx.season, ctx.firstWeek, monday!);
-  const dates = `${shortDate(week.monday)} to ${shortDate(week.friday)}`;
-  return (
-    <Card tone="sunken" gap="sm">
-      <Text variant="heading">Practice week</Text>
-      <Text variant="small" color="textMuted">
-        {practice
-          ? `Week ${week.week} is being played from ${dates} as a practice, with the lineups locked on ${localMoment(week.lockAt)} and scored on real prices. It shows until ${localMoment(practiceUntil(week))}, then the league waits for the season again and the result counts for nothing.`
-          : `Try your first matchups before the season starts: play Week ${week.week} on this week's real prices, from ${dates}, as if lineups had locked on ${localMoment(week.lockAt)}. It counts for nothing once the season starts.`}
-      </Text>
-      <Segmented<'off' | 'on'>
-        options={[
-          { value: 'off', label: 'Off' },
-          { value: 'on', label: 'Play this week' },
-        ]}
-        value={practice ? 'on' : 'off'}
-        onChange={(v) => actions.setPracticeWeek(league.id, v === 'on' ? week.monday : undefined)}
-        accessibilityLabel="Practice week"
-      />
-    </Card>
-  );
-}

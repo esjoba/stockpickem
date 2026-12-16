@@ -67,19 +67,13 @@ export interface AppState {
   leagues: string[];
   /** Leagues the player created on this device. */
   createdLeagues: League[];
-  /**
-   * The Monday of a December week a league plays as a practice of its first
-   * matchups, by league id. Set by the admin, so the game can be tried before
-   * the season starts.
-   */
-  practiceWeeks: Record<string, string>;
   /** Whether the first-run tour is done. */
   onboarded: boolean;
 }
 
 const STORAGE_KEY = 'stockpickem:v1';
 
-let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagueEdits: {}, teamNames: {}, leagues: [], createdLeagues: [], practiceWeeks: {}, onboarded: false };
+let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagueEdits: {}, teamNames: {}, leagues: [], createdLeagues: [], onboarded: false };
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -113,7 +107,6 @@ export async function hydrate() {
       profile: saved.profile,
       leagues: saved.leagues ?? [],
       createdLeagues: saved.createdLeagues ?? [],
-      practiceWeeks: saved.practiceWeeks ?? {},
       onboarded: saved.onboarded ?? false,
     };
   } catch {
@@ -248,15 +241,6 @@ export const actions = {
       if (scoring) next[leagueId] = scoring;
       else delete next[leagueId];
       return { ...s, leagueScoring: next };
-    });
-  },
-  /** Plays the week starting `monday` as a practice week, or stops it with undefined. */
-  setPracticeWeek(leagueId: string, monday: string | undefined) {
-    update((s) => {
-      const next = { ...s.practiceWeeks };
-      if (monday) next[leagueId] = monday;
-      else delete next[leagueId];
-      return { ...s, practiceWeeks: next };
     });
   },
   /** Merges an admin's change into the league's edits. */

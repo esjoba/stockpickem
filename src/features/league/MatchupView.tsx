@@ -132,7 +132,7 @@ export function MatchupView({ view }: { view: LeagueView }) {
 /** Facts the scores don't show: when lineups lock, or how much of a live week has counted. */
 function statusLine(view: LeagueView, ctx: SeasonContext, m: Matchup): string | null {
   const w = ctx.weeks[m.week - 1];
-  const practice = w.practice ? `A practice of Week ${w.week}, scored on real prices from ${shortDate(w.monday)} to ${shortDate(w.friday)}. It counts for nothing once the season starts. ` : '';
+  const practice = w.practice ? `December week, ${shortDate(w.monday)} to ${shortDate(w.friday)}, on real prices. Week 1's matchups are played every December week until the season starts and don't count in it. ` : '';
   return (practice + (baseStatusLine(view, w, m) ?? '')).trim() || null;
 }
 
@@ -172,7 +172,7 @@ function MatchupCard({ view, ctx, matchup: m }: { view: LeagueView; ctx: SeasonC
           {m.kind !== 'regular' ? (
             <Badge label={KIND_LABEL[m.kind].toUpperCase()} tone="highlight" />
           ) : ctx.weeks[m.week - 1].practice ? (
-            <Badge label="PRACTICE WEEK" tone="highlight" />
+            <Badge label="DECEMBER" tone="highlight" />
           ) : (
             <Stack />
           )}

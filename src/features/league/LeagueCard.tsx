@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 
-import { Avatar, Card, Divider, Points, Row, Stack, Text, countdown, localMoment, ordinal, record } from '@/design';
+import { Avatar, Card, Divider, Points, Row, Stack, Text, countdown, localMoment, ordinal, record, shortDate } from '@/design';
+import { practiceUntil } from '@/domain/calendar';
 import { initialsOf, teamById, userTeam } from '@/game/league';
 import { matchupFor, standings } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
@@ -26,7 +27,7 @@ export function LeagueCard({ view }: { view: LeagueView }) {
     status = `The ${ctx.season} draft opens in December.`;
   } else if (phase.kind === 'offseason') {
     status = view.practice
-      ? `The practice week is over. Week 1 locks ${localMoment(phase.firstLock)}.`
+      ? `December week of ${shortDate(view.practice.monday)} is final. The next one locks ${localMoment(practiceUntil(view.practice))}.`
       : `Drafted for ${ctx.season}. Week 1 locks ${localMoment(phase.firstLock)}.`;
   } else {
     const m = matchupFor(ctx, me.id, phase.week.week, now);
@@ -36,7 +37,7 @@ export function LeagueCard({ view }: { view: LeagueView }) {
         ? `The season starts in Week ${ctx.firstWeek}, which locks ${localMoment(first.lockAt)}.`
         : phase.kind === 'live'
           ? phase.week.practice
-            ? `The practice week is live, playing Week ${phase.week.week}.`
+            ? `December week of ${shortDate(phase.week.monday)} is live.`
             : `Week ${phase.week.week} is live.`
           : `Week ${phase.week.week} locks ${localMoment(phase.week.lockAt)}.`;
     if (m) {

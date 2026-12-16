@@ -19,8 +19,8 @@ export interface LeagueView extends GameClock {
   /** A created league that has not played a season yet: ctx and results are its first season. */
   isNew: boolean;
   /**
-   * The December week this league plays, or has just played, as a practice of
-   * its first matchups. `phase` is live while it is played.
+   * The December week this league is playing, or has just played, with its
+   * Week 1 matchups. `phase` is live while it is played.
    */
   practice?: SeasonWeek;
 }
@@ -43,7 +43,7 @@ export function useLeague(leagueId: string, tickMs?: number): LeagueView | undef
       const save = getSeason(app, league.id, next);
       const openDraft = getDraft(league, next, phase, save, market);
       const drafted = openDraft.status === 'complete' && (first === undefined || first === next);
-      const practice = drafted ? practiceFor(league, app.practiceWeeks[league.id], next, phase, clock.now) : undefined;
+      const practice = drafted ? practiceFor(league, next, phase, clock.now) : undefined;
       if (practice) {
         const ctx = seasonContext(league, next, practice.phase, save, market, practice.week);
         const isNew = first === next;

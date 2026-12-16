@@ -467,13 +467,13 @@ test('a practice week plays a drafted league\'s first matchups on December price
     const now = new Date(iso);
     const market = new SimulatedMarket(lastClosedTradingDay(now));
     const phase = phaseAt(now);
-    const practice = practiceFor(league, '2026-12-14', 2027, phase, now);
+    const practice = practiceFor(league, 2027, phase, now);
     const ctx = practice ? seasonContext(league, 2027, practice.phase, save, market, practice.week) : seasonContext(league, 2027, phase, save, market);
     return { now, practice, ctx, m: matchupFor(ctx, 'you', 1, now) };
   };
 
-  // Before the lock it is not on yet.
-  assert.equal(at('2026-12-13T12:00:00Z').practice, undefined);
+  // The week before is a December week too.
+  assert.equal(at('2026-12-13T12:00:00Z').practice?.week.monday, '2026-12-07');
 
   const live = at('2026-12-16T19:00:00Z');
   assert.ok(live.practice);
@@ -492,11 +492,16 @@ test('a practice week plays a drafted league\'s first matchups on December price
   const played = standings(done.ctx, done.now).reduce((n, r) => n + r.wins + r.losses + r.ties, 0);
   assert.equal(played, league.teams.length);
 
-  // From the next Sunday lock, Week 1 is back on its real dates and open.
-  const after = at('2026-12-20T23:30:00Z');
-  assert.equal(after.practice, undefined);
-  assert.equal(after.m?.status, 'upcoming');
-  assert.equal(editableWeek(after.ctx, phaseAt(after.now)), 1);
+  // Lineups open again for the next December week once New York closes on Friday.
+  assert.equal(editableWeek(done.ctx, done.practice!.phase), 1);
+  const next = at('2026-12-21T12:00:00Z');
+  assert.equal(next.practice?.week.monday, '2026-12-21');
+  assert.deepEqual(next.practice?.week.days, ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24']);
+
+  // From the season's first lock, Week 1 is played on its real dates.
+  const season = at('2027-01-04T12:00:00Z');
+  assert.equal(season.practice, undefined);
+  assert.equal(season.ctx.weeks[0].monday, '2027-01-04');
 });
 
 test('a draft time must be ahead and finish before Week 1 locks', () => {
