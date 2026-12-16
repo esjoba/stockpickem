@@ -22,10 +22,12 @@ export function LeagueCard({ view }: { view: LeagueView }) {
       openDraft.status === 'live'
         ? `The ${openDraft.season} draft is under way.`
         : `The ${openDraft.season} ${view.isNew ? 'draft' : 'redraft'} is open. Draft before Week 1 locks in ${countdown(phase.kind === 'offseason' ? phase.firstLock.getTime() - now.getTime() : 0)}.`;
-  } else if (view.isNew && (phase.kind !== 'offseason' || phase.nextSeason < ctx.season)) {
+  } else if (view.isNew && !view.practice && (phase.kind !== 'offseason' || phase.nextSeason < ctx.season)) {
     status = `The ${ctx.season} draft opens in December.`;
   } else if (phase.kind === 'offseason') {
-    status = `Drafted for ${ctx.season}. Week 1 locks ${localMoment(phase.firstLock)}.`;
+    status = view.practice
+      ? `The practice week is over. Week 1 locks ${localMoment(phase.firstLock)}.`
+      : `Drafted for ${ctx.season}. Week 1 locks ${localMoment(phase.firstLock)}.`;
   } else {
     const m = matchupFor(ctx, me.id, phase.week.week, now);
     const first = ctx.weeks[ctx.firstWeek - 1];
@@ -33,7 +35,9 @@ export function LeagueCard({ view }: { view: LeagueView }) {
       phase.week.week < ctx.firstWeek
         ? `The season starts in Week ${ctx.firstWeek}, which locks ${localMoment(first.lockAt)}.`
         : phase.kind === 'live'
-          ? `Week ${phase.week.week} is live.`
+          ? phase.week.practice
+            ? `The practice week is live, playing Week ${phase.week.week}.`
+            : `Week ${phase.week.week} is live.`
           : `Week ${phase.week.week} locks ${localMoment(phase.week.lockAt)}.`;
     if (m) {
       const mine = m.home.teamId === me.id ? m.home : m.away;

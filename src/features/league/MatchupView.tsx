@@ -19,9 +19,10 @@ import {
   ordinal,
   pts,
   record,
+  shortDate,
   type WeekRef,
 } from '@/design';
-import { seasonWeeks } from '@/domain/calendar';
+import { seasonWeeks, type SeasonWeek } from '@/domain/calendar';
 import { teamById, userTeam } from '@/game/league';
 import { champion, firstPlayableSeason, matchupFor, rosterFor, seasonContext, standings, weekStatus, type Matchup, type SeasonContext } from '@/game/season';
 import { getSeason, useAppState } from '@/state/store';
@@ -130,6 +131,11 @@ export function MatchupView({ view }: { view: LeagueView }) {
 /** Facts the scores don't show: when lineups lock, or how much of a live week has counted. */
 function statusLine(view: LeagueView, ctx: SeasonContext, m: Matchup): string | null {
   const w = ctx.weeks[m.week - 1];
+  const practice = w.practice ? `A practice of Week ${w.week}, scored on real prices from ${shortDate(w.monday)} to ${shortDate(w.friday)}. It counts for nothing once the season starts. ` : '';
+  return (practice + (baseStatusLine(view, w, m) ?? '')).trim() || null;
+}
+
+function baseStatusLine(view: LeagueView, w: SeasonWeek, m: Matchup): string | null {
   if (m.status === 'upcoming') {
     return `Lineups lock ${localMoment(w.lockAt)}, in ${countdown(w.lockAt.getTime() - view.now.getTime())}.`;
   }
@@ -160,7 +166,13 @@ function MatchupCard({ view, ctx, matchup: m }: { view: LeagueView; ctx: SeasonC
     <Stack gap="lg">
       <Stack gap="sm">
         <Row justify="between">
-          {m.kind !== 'regular' ? <Badge label={KIND_LABEL[m.kind].toUpperCase()} tone="highlight" /> : <Stack />}
+          {m.kind !== 'regular' ? (
+            <Badge label={KIND_LABEL[m.kind].toUpperCase()} tone="highlight" />
+          ) : ctx.weeks[m.week - 1].practice ? (
+            <Badge label="PRACTICE WEEK" tone="highlight" />
+          ) : (
+            <Stack />
+          )}
           <Badge
             label={m.status === 'live' ? 'LIVE' : m.status === 'final' ? 'FINAL' : 'UPCOMING'}
             tone={m.status === 'live' ? 'live' : m.status === 'final' ? 'neutral' : 'accent'}

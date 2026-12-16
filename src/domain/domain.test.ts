@@ -6,10 +6,10 @@ import { SimulatedMarket } from '@/data/market/simulated';
 import { getStock } from '@/data/universe';
 import { DEMO_LEAGUE, makeLeague } from '@/game/league';
 import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
-import { completeDraft, draftOrder, ownersAt, rosterFor, seasonContext, standings, weekMatchups } from '@/game/season';
+import { completeDraft, draftOrder, editableWeek, matchupFor, ownersAt, practiceFor, practiceMondayNow, rosterFor, seasonContext, standings, weekMatchups } from '@/game/season';
 import { EMPTY_SEASON } from '@/state/store';
 
-import { isTradingDay, lastClosedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
+import { gameWeekMonday, isTradingDay, lastClosedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
 import { checkPick, checkSwap, sectorCounts, snakeOrder } from './draft';
 import { DEFAULT_SETTINGS } from './rules';
 import { bracketSeeds, roundRobin } from './schedule';
@@ -428,4 +428,58 @@ test('a trade swaps one stock each way from its week, within both teams’ secto
   assert.equal(ownersAt(ctx, 5).get(get), 'you');
   assert.equal(ownersAt(ctx, 5).get(give), 'maya');
   assert.deepEqual(tradesFor([trade], 'jonas'), []);
+});
+
+test('the game week turns over at the Sunday lock, 23:59 CET', () => {
+  assert.equal(gameWeekMonday(new Date('2026-12-16T19:00:00Z')), '2026-12-14');
+  // Sunday 13 Dec, 23:58 CET is still the week before; 23:59 starts the next.
+  assert.equal(gameWeekMonday(new Date('2026-12-13T22:58:00Z')), '2026-12-07');
+  assert.equal(gameWeekMonday(new Date('2026-12-13T22:59:00Z')), '2026-12-14');
+  assert.equal(gameWeekMonday(new Date('2026-12-20T23:30:00Z')), '2026-12-21');
+  // A practice can run up to the 2027 Week 1 lock, but never in the season.
+  const mondayAt = (iso: string) => practiceMondayNow(phaseAt(new Date(iso)), new Date(iso));
+  assert.equal(mondayAt('2026-12-16T19:00:00Z'), '2026-12-14');
+  assert.equal(mondayAt('2027-01-02T12:00:00Z'), '2026-12-28');
+  assert.equal(mondayAt('2027-01-05T12:00:00Z'), undefined);
+  assert.equal(mondayAt('2026-06-10T12:00:00Z'), undefined);
+});
+
+test('a practice week plays a drafted league\'s first matchups on December prices', () => {
+  const league = makeLeague({ name: 'Ballers', teamCount: 10, format: 'fullYear', playoffTeams: 4 }, 'ballers', 'My Team', 2027);
+  const draftMarket = new SimulatedMarket('2026-12-11');
+  const save = { ...EMPTY_SEASON, picks: completeDraft(league, 2027, draftMarket, []) };
+  const at = (iso: string) => {
+    const now = new Date(iso);
+    const market = new SimulatedMarket(lastClosedTradingDay(now));
+    const phase = phaseAt(now);
+    const practice = practiceFor(league, '2026-12-14', 2027, phase, now);
+    const ctx = practice ? seasonContext(league, 2027, practice.phase, save, market, practice.week) : seasonContext(league, 2027, phase, save, market);
+    return { now, practice, ctx, m: matchupFor(ctx, 'you', 1, now) };
+  };
+
+  // Before the lock it is not on yet.
+  assert.equal(at('2026-12-13T12:00:00Z').practice, undefined);
+
+  const live = at('2026-12-16T19:00:00Z');
+  assert.ok(live.practice);
+  assert.equal(live.practice.phase.kind, 'live');
+  assert.deepEqual(live.practice.week.days, ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']);
+  assert.equal(live.ctx.weeks[0].monday, '2026-12-14');
+  assert.equal(live.ctx.weeks[1].monday, seasonWeeks(2027)[1].monday);
+  assert.equal(live.m?.status, 'live');
+  assert.notEqual(live.m?.home.score.total, null);
+  assert.equal(editableWeek(live.ctx, live.practice.phase), undefined);
+
+  // Over the weekend the result is final and in the table.
+  const done = at('2026-12-19T12:00:00Z');
+  assert.equal(done.practice?.phase.kind, 'offseason');
+  assert.equal(done.m?.status, 'final');
+  const played = standings(done.ctx, done.now).reduce((n, r) => n + r.wins + r.losses + r.ties, 0);
+  assert.equal(played, league.teams.length);
+
+  // From the next Sunday lock, Week 1 is back on its real dates and open.
+  const after = at('2026-12-20T23:30:00Z');
+  assert.equal(after.practice, undefined);
+  assert.equal(after.m?.status, 'upcoming');
+  assert.equal(editableWeek(after.ctx, phaseAt(after.now)), 1);
 });

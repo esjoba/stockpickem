@@ -86,9 +86,9 @@ export function useStockStanding(symbol: string, leagueParam?: string): StockSta
     }
     const { ctx } = view;
     const me = userTeam(view.league);
-    const week = editableWeek(ctx, phase);
+    const week = editableWeek(ctx, view.phase);
     if (week === undefined) {
-      const ownerId = ownersAt(ctx, rosterWeek(ctx, phase)).get(symbol);
+      const ownerId = ownersAt(ctx, rosterWeek(ctx, view.phase)).get(symbol);
       return {
         kind: 'locked',
         team,
