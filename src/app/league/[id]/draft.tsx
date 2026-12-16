@@ -22,7 +22,6 @@ import {
   layout,
   localMoment,
   motion,
-  sectorPalette,
   space,
 } from '@/design';
 import { SECTORS, SECTOR_SHORT, type Sector } from '@/data/universe';
@@ -318,12 +317,12 @@ function MyDraftTeam({ roster, sectorCaps, rosterSize, leagueId }: { roster: str
           {SECTORS.map((s) => (
             <Row key={s} gap="md">
               <Stack width={layout.tickerBadge}>
-                <Text variant="micro" tint={sectorPalette[s].fg}>
+                <Text variant="micro" color="textMuted">
                   {SECTOR_SHORT[s]}
                 </Text>
               </Stack>
               <Stack flex>
-                <Meter value={(counts.get(s) ?? 0) / sectorCaps[s]} tint={sectorPalette[s].fg} />
+                <Meter value={(counts.get(s) ?? 0) / sectorCaps[s]} />
               </Stack>
               <Text variant="caption" color="textMuted" tabular>
                 {`${counts.get(s) ?? 0}/${sectorCaps[s]}`}

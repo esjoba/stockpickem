@@ -48,7 +48,7 @@ export default function SignInScreen() {
         <Logo wordmark />
         <Stack gap="xs">
           <Text variant="display">Sign in</Text>
-          <Text color="textMuted">Your team is waiting. Lineups lock on Monday.</Text>
+          <Text color="textMuted">Your team is waiting. Lineups lock Sunday at 23:59 CET.</Text>
         </Stack>
       </Stack>
 

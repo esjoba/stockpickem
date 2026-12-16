@@ -38,5 +38,3 @@ export { ConfirmDialog, type ConfirmDialogProps } from './components/ConfirmDial
 export { Toaster, toast, type ToastTone } from './components/Toast';
 export { useReducedMotion } from './reducedMotion';
 export { haptic, type HapticKind } from './haptics';
-export { DeviceFrame, type DeviceFrameProps } from './components/DeviceFrame';
-export { PlayToggle, type PlayToggleProps } from './components/PlayToggle';

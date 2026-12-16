@@ -1,6 +1,6 @@
 import { ScrollView, View } from 'react-native';
 
-import { Avatar, Stack, Text, colors, layout, radius, sectorPalette, space } from '@/design';
+import { Avatar, Stack, Text, colors, layout, radius, space } from '@/design';
 import { getStock } from '@/data/universe';
 import { teamById, type League } from '@/game/league';
 import type { DraftState } from '@/game/season';
@@ -37,7 +37,6 @@ export function DraftBoard({ league, draft }: { league: League; draft: DraftStat
               const overall = r * teams.length + slot + 1;
               const pick = byOverall.get(overall);
               const stock = pick ? getStock(pick.symbol) : undefined;
-              const tone = stock ? sectorPalette[stock.sector] : undefined;
               const isCurrent = overall === current;
               return (
                 <View
@@ -47,21 +46,21 @@ export function DraftBoard({ league, draft }: { league: League; draft: DraftStat
                     height: cell.height,
                     borderRadius: radius.md,
                     padding: space.xs,
-                    backgroundColor: tone ? tone.bg : colors.surface,
+                    backgroundColor: stock ? colors.sunken : colors.surface,
                     borderWidth: isCurrent ? layout.borderStrong : layout.border,
-                    borderColor: isCurrent ? colors.accent : tone ? tone.bg : colors.line,
+                    borderColor: isCurrent ? colors.accent : stock ? colors.sunken : colors.line,
                     justifyContent: 'space-between',
                   }}
                 >
-                  <Text variant="micro" tint={tone?.fg} color="textFaint">
+                  <Text variant="micro" color="textFaint">
                     {`${r + 1}.${String(slot + 1).padStart(2, '0')}`}
                   </Text>
                   {pick && stock ? (
                     <Stack>
-                      <Text variant="label" tint={tone?.fg}>
+                      <Text variant="label">
                         {pick.symbol}
                       </Text>
-                      <Text variant="caption" numberOfLines={1} tint={tone?.fg}>
+                      <Text variant="caption" numberOfLines={1} color="textMuted">
                         {stock.name}
                       </Text>
                     </Stack>

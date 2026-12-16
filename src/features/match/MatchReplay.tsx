@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Avatar, Badge, Button, Card, Icon, Points, RaceChart, Row, Stack, Text, avatarPalette, motion, useReducedMotion, valueAt, type AvatarColor } from '@/design';
+import { Avatar, Badge, Button, Card, Icon, Points, RaceChart, Row, Stack, Text, colors, motion, useReducedMotion, valueAt, type AvatarColor } from '@/design';
 
 export interface ReplaySide {
   name: string;
@@ -111,8 +111,8 @@ export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = mot
         </Row>
         <RaceChart
           series={[
-            { values: a, color: avatarPalette[me.color] },
-            { values: b, color: avatarPalette[them.color] },
+            { values: a, color: colors.accent },
+            { values: b, color: colors.textFaint },
           ]}
           labels={labels}
           progress={progress}

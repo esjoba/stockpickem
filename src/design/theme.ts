@@ -13,21 +13,27 @@ export const colors = {
   textMuted: palette.slate,
   textFaint: palette.fog,
   accent: palette.royal,
-  accentText: palette.royalDeep,
+  accentText: palette.royal,
+  /** A filled accent under the pointer or finger. */
+  accentHover: palette.royalDeep,
+  /** A faint accent behind ink text, such as a selected row. Never behind accent text. */
   accentWash: palette.royalWash,
   onAccent: palette.white,
   inverse: palette.ink,
   onInverse: palette.white,
+  onInverseMuted: palette.mist,
+  inverseLine: palette.night,
   gain: palette.gain,
-  gainWash: palette.gainWash,
+  gainWash: palette.cloud,
   loss: palette.loss,
-  lossWash: palette.lossWash,
-  live: palette.ember,
-  liveWash: palette.emberWash,
-  /** Winning: gold. `highlight` is for text and icons, `crown` for fills. */
-  highlight: palette.goldDeep,
-  highlightWash: palette.goldWash,
-  crown: palette.gold,
+  lossWash: palette.cloud,
+  /** Live games use the accent: there is no separate live colour. */
+  live: palette.royal,
+  liveWash: palette.cloud,
+  /** Winning is told in ink and words, not gold. */
+  highlight: palette.ink,
+  highlightWash: palette.cloud,
+  crown: palette.royal,
   scrim: palette.scrim,
   focus: palette.focus,
 } as const;

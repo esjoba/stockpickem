@@ -62,7 +62,7 @@ export default function SettingsScreen() {
               Outside a league, a public team holds any stocks within the same sector spots and is ranked on the public leaderboard.
             </Text>
             <Text variant="small">
-              {`Every week you start ${s.starters} and bench ${s.rosterSize - s.starters}. Lineups lock when the Tokyo market opens on Monday, which is Sunday evening in Europe and the Americas.`}
+              {`Every week you start ${s.starters} and bench ${s.rosterSize - s.starters}. Lineups lock on Sunday at 23:59 CET.`}
             </Text>
             <Text variant="small">
               A stock's week runs from Monday's open to Friday's close in New York. It earns a point for every percent it gains, plus a bonus for a top three finish in its sector and a bigger one for a top three finish in the whole S&P 500. Your week is the sum of your starters, and the higher total wins the matchup.

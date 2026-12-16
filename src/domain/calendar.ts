@@ -5,19 +5,19 @@
  * on or after 1 January; the last week is the last one whose Friday falls in
  * November. December is the redraft period.
  *
- * A week opens when the Tokyo market opens on Monday (09:00 JST, which is
- * 00:00 UTC) and lineups lock at that moment. It ends when New York closes on
- * the week's last trading day (16:00 ET). Because the game uses S&P 500 stocks,
- * prices move only during New York hours inside that window.
+ * Lineups lock and the week starts on the Sunday before it at 23:59 Central
+ * European time (CET in winter, CEST in summer). It ends when New York closes
+ * on the week's last trading day (16:00 ET). Because the game uses S&P 500
+ * stocks, prices move only during New York hours inside that window.
  */
 import {
   addDays,
+  centralEuropeTime,
   dateOf,
   lastWeekday,
   newYorkTime,
   nthWeekday,
   parseDate,
-  tokyoTime,
   weekday,
   type DateStr,
 } from './time';
@@ -97,7 +97,7 @@ export interface SeasonWeek {
   friday: DateStr;
   /** The trading days the week scores, in order. Holidays are left out. */
   days: DateStr[];
-  /** Lineups lock and the week starts: Monday 09:00 in Tokyo. */
+  /** Lineups lock and the week starts: the Sunday before at 23:59 Central European time. */
   lockAt: Date;
   /** The week ends: New York close on its last trading day. */
   endAt: Date;
@@ -121,7 +121,7 @@ export function seasonWeeks(season: number): SeasonWeek[] {
       monday,
       friday,
       days,
-      lockAt: tokyoTime(monday, 9),
+      lockAt: centralEuropeTime(addDays(monday, -1), 23, 59),
       endAt: newYorkTime(days[days.length - 1], 16),
     });
     monday = addDays(monday, 7);

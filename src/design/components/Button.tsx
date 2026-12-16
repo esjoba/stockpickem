@@ -52,7 +52,7 @@ export function Button({ label, onPress, variant = 'primary', size = 'md', icon,
       style={(state) => {
         const { pressed, hovered, focused } = state as WebPressState;
         const base = filled ? (danger ? colors.loss : colors.accent) : variant === 'secondary' ? colors.surface : 'transparent';
-        const hover = filled ? (danger ? colors.text : colors.accentText) : variant === 'secondary' ? colors.sunken : colors.accentWash;
+        const hover = filled ? (danger ? colors.text : colors.accentHover) : variant === 'secondary' ? colors.sunken : colors.accentWash;
         return {
           alignSelf: block ? 'stretch' : 'flex-start',
           minHeight: size === 'md' ? layout.hitTarget + space.xs : layout.hitTarget - space.md,

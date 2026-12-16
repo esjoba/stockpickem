@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { Avatar, Button, Card, Divider, Icon, Meter, Points, Row, Screen, Stack, Text, TextField, TickerBadge, type IconName } from '@/design';
-import { getStock } from '@/data/universe';
 import { fromWeekKey } from '@/domain/roster';
 import { useGameClock } from '@/game/clock';
 import { PUBLIC_TEAM } from '@/game/myTeams';
@@ -59,7 +58,7 @@ export default function OnboardingScreen() {
           <Tour
             icon="bolt"
             title="Head to head, every week"
-            body="Each week you face one team in your league. Lineups lock when Tokyo opens on Monday, and the week ends at the New York close on Friday. Follow it live on the Match tab, and swap in free agents for next week from the Team tab."
+            body="Each week you face one team in your league. Lineups lock on Sunday at 23:59 CET, and the week ends at the New York close on Friday. Follow it live on the Match tab, and swap in free agents for next week from the Team tab."
             visual={<MatchVisual />}
           />
         ) : null}
@@ -94,7 +93,7 @@ function TeamStep({ onNext }: { onNext: () => void }) {
       <TextField kind="name" value={name} onChangeText={setName} placeholder="Team name" accessibilityLabel="Team name" />
       <Row gap="xs" wrap>
         {roster.map((s) => (
-          <TickerBadge key={s} symbol={s} sector={getStock(s).sector} />
+          <TickerBadge key={s} symbol={s} />
         ))}
       </Row>
       {publicTeam ? (
@@ -157,7 +156,7 @@ function DraftVisual() {
       <Text variant="label">Round 1</Text>
       <Row gap="xs" wrap>
         {picks.map((s) => (
-          <TickerBadge key={s} symbol={s} sector={getStock(s).sector} />
+          <TickerBadge key={s} symbol={s} />
         ))}
       </Row>
       <Text variant="caption" color="textMuted">

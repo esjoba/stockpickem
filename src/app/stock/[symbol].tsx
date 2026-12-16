@@ -20,7 +20,6 @@ import {
   TopBar,
   layout,
   price,
-  sectorPalette,
   shortDate,
   shortDateYear,
 } from '@/design';
@@ -119,7 +118,7 @@ function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: 
       <Stack gap="xl">
         <Stack gap="md">
           <Row gap="md">
-            <TickerBadge symbol={symbol} sector={stock.sector} />
+            <TickerBadge symbol={symbol} />
             <Stack shrink gap="xxs">
               <Text variant="title">{symbol}</Text>
               <Text variant="small" color="textMuted" numberOfLines={1}>
@@ -128,7 +127,7 @@ function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: 
             </Stack>
           </Row>
           <Row gap="xs" wrap>
-            <Badge label={stock.sector.toUpperCase()} tint={sectorPalette[stock.sector]} size="md" />
+            <Badge label={stock.sector.toUpperCase()} size="md" />
             <Badge label={stock.subIndustry} size="md" />
           </Row>
         </Stack>

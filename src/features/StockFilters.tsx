@@ -1,6 +1,6 @@
 import { ScrollView } from 'react-native';
 
-import { Chip, Stack, TextField, sectorPalette, space } from '@/design';
+import { Chip, Stack, TextField, space } from '@/design';
 import { SECTORS, SECTOR_SHORT, getStock, type Sector } from '@/data/universe';
 
 export interface StockFilter {
@@ -34,7 +34,6 @@ export function StockFilters({ value, onChange }: { value: StockFilter; onChange
           <Chip
             key={s}
             label={SECTOR_SHORT[s]}
-            tint={sectorPalette[s]}
             selected={value.sector === s}
             onPress={() => onChange({ ...value, sector: value.sector === s ? null : s })}
           />

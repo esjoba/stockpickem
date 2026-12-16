@@ -2,8 +2,8 @@
  * Dates and time zones, without a date library.
  *
  * Trading days are plain `YYYY-MM-DD` strings. Moments in time are `Date`s in UTC.
- * The two zones the game cares about are fixed by rule: Tokyo is always UTC+9,
- * and New York follows US daylight saving time, computed here.
+ * The two zones the game cares about follow fixed rules computed here: New
+ * York's US daylight saving time and Central Europe's EU summer time.
  */
 
 export type DateStr = string;
@@ -63,9 +63,23 @@ export function newYorkTime(date: DateStr, hour: number, minute = 0): Date {
   return new Date(base + (hour - offset) * 3_600_000 + minute * 60_000);
 }
 
-/** The UTC moment of a wall-clock time in Tokyo (always UTC+9). */
-export function tokyoTime(date: DateStr, hour: number, minute = 0): Date {
-  return new Date(parseDate(date).getTime() + (hour - 9) * 3_600_000 + minute * 60_000);
+/** UTC offset of Central Europe (CET/CEST), in hours, at a moment: 2 in summer, 1 in winter. */
+export function centralEuropeOffsetHours(at: Date): number {
+  const y = at.getUTCFullYear();
+  // Summer time runs from 01:00 UTC on the last Sunday of March
+  // to 01:00 UTC on the last Sunday of October.
+  const start = parseDate(lastWeekday(y, 2, 0)).getTime() + 3_600_000;
+  const end = parseDate(lastWeekday(y, 9, 0)).getTime() + 3_600_000;
+  const t = at.getTime();
+  return t >= start && t < end ? 2 : 1;
+}
+
+/** The UTC moment of a wall-clock time in Central Europe. */
+export function centralEuropeTime(date: DateStr, hour: number, minute = 0): Date {
+  const base = parseDate(date).getTime();
+  const guess = new Date(base + (hour - 1) * 3_600_000 + minute * 60_000);
+  const offset = centralEuropeOffsetHours(guess);
+  return new Date(base + (hour - offset) * 3_600_000 + minute * 60_000);
 }
 
 /** The calendar date in New York at a moment. */

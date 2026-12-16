@@ -5,21 +5,19 @@ import {
   Avatar,
   Badge,
   Card,
-  DeviceFrame,
   Divider,
-  Icon,
-  PlayToggle,
+  Logo,
   Row,
   Stack,
   Text,
   colors,
   elevation,
+  layout,
   motion,
   radius,
   space,
   useReducedMotion,
   type AvatarColor,
-  type IconName,
 } from '@/design';
 import { MatchReplay, ReplayResult } from '@/features/match/MatchReplay';
 import { PickScene } from './SignupShowcase';
@@ -40,9 +38,10 @@ const TABLE: Array<{ name: string; initials: string; color: AvatarColor; record:
 interface Slide {
   title: string;
   body: string;
+  /** The screen's name in the window's title bar. */
+  screenName: string;
   /** How long the slide stays when playing. */
   ms: number;
-  chip: { icon: IconName; label: string; tone: 'gain' | 'live' | 'highlight' | 'accent' };
   screen: () => ReactNode;
 }
 
@@ -50,15 +49,15 @@ const SLIDES: Slide[] = [
   {
     title: 'Pick ten stocks',
     body: 'Start ten S&P 500 stocks each week, with spots for every sector.',
+    screenName: 'Lineup',
     ms: motion.showcaseSlideMs,
-    chip: { icon: 'chart', label: 'NVDA +9.6 pts', tone: 'gain' },
     screen: () => <PickScene name="Bull Run" />,
   },
   {
     title: 'Play a friend head to head',
-    body: 'Monday open to Friday close. Every price move swings the lead.',
+    body: "Lineups lock Sunday at 23:59 CET. Every price move until Friday's close swings the lead.",
+    screenName: 'Matchup',
     ms: (DAYS.length + 2) * DAY_MS + motion.showcaseSlideMs / 2,
-    chip: { icon: 'bolt', label: 'Lead changed 3 times', tone: 'live' },
     screen: () => (
       <MatchReplay
         me={{ name: 'Bull Run', initials: 'BR', color: 'sky', daily: MINE }}
@@ -72,15 +71,15 @@ const SLIDES: Slide[] = [
   {
     title: 'Climb your league',
     body: 'Private leagues with a December draft, a season and a playoff.',
+    screenName: 'Standings',
     ms: motion.showcaseSlideMs,
-    chip: { icon: 'trophy', label: '4 wins in a row', tone: 'accent' },
     screen: () => <MiniTable />,
   },
   {
     title: 'Take the crown',
     body: 'Own a stock for one week and find out whose read was best.',
+    screenName: 'Result',
     ms: motion.showcaseSlideMs,
-    chip: { icon: 'crown', label: 'Won by 3.2 pts', tone: 'highlight' },
     screen: () => <ReplayResult won tie={false} margin={MINE[4] - THEIRS[4]} them="Sam's Squad" changes={3} />,
   },
 ];
@@ -96,14 +95,14 @@ function MiniTable() {
         {TABLE.map((t, i) => (
           <Stack key={t.name}>
             {i > 0 ? <Divider /> : null}
-            <Row gap="sm" justify="between">
+            <Row gap="sm" justify="between" paddingY="sm">
               <Row gap="sm" flex>
-                <Text variant="label" color="textMuted" tabular>
+                <Text variant="label" color="textFaint" tabular>
                   {`${i + 1}`}
                 </Text>
                 <Avatar initials={t.initials} color={t.color} size="sm" ring={t.me} />
                 <Stack gap="none" flex>
-                  <Text variant="label" weight={t.me ? 'bold' : undefined} numberOfLines={1}>
+                  <Text variant="label" numberOfLines={1}>
                     {t.name}
                   </Text>
                   <Text variant="caption" color="textMuted" tabular>
@@ -122,61 +121,52 @@ function MiniTable() {
   );
 }
 
-/** A stat that floats beside the phone, bobbing gently unless motion is reduced. */
-function FloatingChip({ chip, reduced }: { chip: Slide['chip']; reduced: boolean }) {
-  const bob = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (reduced) return;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(bob, { toValue: 1, duration: motion.showcaseSlideMs / 2, useNativeDriver: true }),
-        Animated.timing(bob, { toValue: 0, duration: motion.showcaseSlideMs / 2, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [bob, reduced]);
-  const fg = chip.tone === 'gain' ? colors.gain : chip.tone === 'live' ? colors.live : chip.tone === 'highlight' ? colors.highlight : colors.accentText;
+/** A plain app window around a live piece of the app: a title bar and the screen. */
+function AppWindow({ title, children }: { title: string; children: ReactNode }) {
+  const w = layout.showcaseWindow;
   return (
-    <Animated.View
+    <View
       style={{
-        transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -space.sm] }) }],
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space.xs,
-        paddingVertical: space.sm,
-        paddingHorizontal: space.md,
-        borderRadius: radius.full,
-        backgroundColor: colors.surface,
+        width: w.width,
+        maxWidth: '100%',
+        height: w.height,
+        borderRadius: radius.lg,
+        backgroundColor: colors.background,
+        overflow: 'hidden',
         ...elevation.menu,
       }}
     >
-      <Icon name={chip.icon} size="sm" tint={fg} />
-      <Text variant="label" tint={fg} tabular>
-        {chip.label}
-      </Text>
-    </Animated.View>
+      <Row gap="sm" justify="between" paddingX="md" paddingY="sm" background="surface">
+        <Row gap="sm">
+          <Logo size={space.xl} />
+          <Text variant="label">{title}</Text>
+        </Row>
+        <Text variant="caption" color="textMuted">
+          Week 11
+        </Text>
+      </Row>
+      <Divider />
+      <View style={{ flex: 1, padding: space.md }}>{children}</View>
+    </View>
   );
 }
 
 /**
- * The sign-in page's showcase: live pieces of the app in a phone frame, on
- * the brand colour, one feature at a time with a caption. It plays on its
- * own, pauses on request, and starts paused when motion is reduced.
+ * The sign-in page's showcase: live pieces of the app in a plain window on an
+ * ink panel, one feature at a time beside a list of the four steps. It moves
+ * on by itself unless motion is reduced; choosing a step jumps to it.
  */
 export function AppShowcase({ compact }: { compact?: boolean }) {
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
   const fade = useRef(new Animated.Value(1)).current;
-  const live = playing && !reduced;
   const slide = SLIDES[index];
 
   useEffect(() => {
-    if (!live) return;
+    if (reduced) return;
     const t = setTimeout(() => setIndex((i) => (i + 1) % SLIDES.length), slide.ms);
     return () => clearTimeout(t);
-  }, [index, live, slide.ms]);
+  }, [index, reduced, slide.ms]);
 
   useEffect(() => {
     if (reduced) return fade.setValue(1);
@@ -184,58 +174,57 @@ export function AppShowcase({ compact }: { compact?: boolean }) {
     Animated.timing(fade, { toValue: 1, duration: motion.slowMs, useNativeDriver: true }).start();
   }, [index, fade, reduced]);
 
-  const go = (i: number) => {
-    setIndex(i);
-    setPlaying(false);
-  };
-
   return (
     <View
       style={{
         flex: compact ? undefined : 1,
-        backgroundColor: colors.accent,
+        alignSelf: compact ? 'stretch' : undefined,
+        backgroundColor: colors.inverse,
         borderRadius: radius.xl,
         padding: compact ? space.lg : space.xxl,
-        gap: compact ? space.lg : space.xl,
+        gap: compact ? space.lg : space.xxl,
         overflow: 'hidden',
       }}
     >
       <Stack gap="sm">
-        <Text variant={compact ? 'display' : 'hero'} color="onAccent">
+        <Text variant={compact ? 'display' : 'hero'} color="onInverse">
           Ten stocks. One week. All the bragging rights.
         </Text>
-        <Text variant="body" color="onAccent">
-          Fantasy sports for the S&P 500. Real prices, your friends, no money on the line.
+        <Text variant="body" color="onInverseMuted">
+          Fantasy sports for the S&P 500. Real market data, real wins against your friends, no money on the line.
         </Text>
       </Stack>
 
-      <Row gap="xl" align="center" justify="center">
-        <Animated.View style={{ opacity: fade, alignItems: 'center' }} accessibilityLiveRegion="polite">
-          <DeviceFrame compact={compact}>
+      <Row gap="xxl" align="center" justify="center">
+        <Animated.View style={{ opacity: fade, alignItems: 'center', maxWidth: '100%' }} accessibilityLiveRegion="polite">
+          <AppWindow title={slide.screenName}>
             {/* A new key restarts the slide's own animation each time it shows. */}
             <View key={index} pointerEvents="none" aria-hidden>
               {slide.screen()}
             </View>
-          </DeviceFrame>
-          <View style={{ position: 'absolute', bottom: compact ? space.lg : space.xxxl, right: -space.lg }}>
-            <FloatingChip chip={slide.chip} reduced={reduced} />
-          </View>
+          </AppWindow>
         </Animated.View>
 
         {compact ? null : (
-          <Stack gap="lg" flex>
+          <Stack gap="xl" flex>
             {SLIDES.map((s, i) => {
               const on = i === index;
               return (
-                <Pressable key={s.title} onPress={() => go(i)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={s.title}>
-                  <Row gap="md" align="start">
-                    <View style={{ width: space.xs, alignSelf: 'stretch', borderRadius: radius.full, backgroundColor: on ? colors.onAccent : colors.scrim }} />
-                    <Stack gap="xxs" flex>
-                      <Text variant="heading" color="onAccent">
+                <Pressable key={s.title} onPress={() => setIndex(i)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={s.title}>
+                  <Row gap="lg" align="start">
+                    <View
+                      style={{
+                        width: layout.borderStrong,
+                        alignSelf: 'stretch',
+                        backgroundColor: on ? colors.onInverse : colors.inverseLine,
+                      }}
+                    />
+                    <Stack gap="xs" flex>
+                      <Text variant="heading" color={on ? 'onInverse' : 'onInverseMuted'}>
                         {s.title}
                       </Text>
                       {on ? (
-                        <Text variant="small" color="onAccent">
+                        <Text variant="small" color="onInverseMuted">
                           {s.body}
                         </Text>
                       ) : null}
@@ -248,37 +237,16 @@ export function AppShowcase({ compact }: { compact?: boolean }) {
         )}
       </Row>
 
-      <Row justify="between" gap="md">
-        {compact ? (
-          <Stack gap="xxs" flex>
-            <Text variant="heading" color="onAccent">
-              {slide.title}
-            </Text>
-            <Text variant="small" color="onAccent">
-              {slide.body}
-            </Text>
-          </Stack>
-        ) : null}
-        <Row gap="xs" flex={!compact}>
-          {SLIDES.map((s, i) => (
-            <Pressable
-              key={s.title}
-              onPress={() => go(i)}
-              accessibilityRole="button"
-              accessibilityLabel={`Show ${s.title}`}
-              accessibilityState={{ selected: i === index }}
-              hitSlop={space.sm}
-              style={{
-                width: i === index ? space.xl : space.sm,
-                height: space.sm,
-                borderRadius: radius.full,
-                backgroundColor: i === index ? colors.onAccent : colors.scrim,
-              }}
-            />
-          ))}
-        </Row>
-        <PlayToggle playing={live} onChange={setPlaying} onBrand />
-      </Row>
+      {compact ? (
+        <Stack gap="xxs">
+          <Text variant="heading" color="onInverse">
+            {slide.title}
+          </Text>
+          <Text variant="small" color="onInverseMuted">
+            {slide.body}
+          </Text>
+        </Stack>
+      ) : null}
     </View>
   );
 }
