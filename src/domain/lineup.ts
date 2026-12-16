@@ -28,6 +28,34 @@ export function canSwapStarter(starter: string, incoming: string, starters: read
   return (sectorCounts(starters).get(sector) ?? 0) < caps[sector];
 }
 
+export type LineupDrop =
+  /** A starter and a bench stock switch places, or two starters switch order. */
+  | { kind: 'swap' | 'reorder'; starters: string[] }
+  /** The stock coming off the bench has no starting spot free in its sector. */
+  | { kind: 'full'; incoming: string; sector: Sector }
+  /** Nothing to do, such as one bench stock dropped on another. */
+  | { kind: 'none' };
+
+/**
+ * What dropping `dragged` on `target` does to a lineup. A starter and a bench
+ * stock switch places within the starting spots; two starters switch order.
+ */
+export function dropInLineup(starters: readonly string[], dragged: string, target: string, caps: Record<Sector, number>): LineupDrop {
+  if (dragged === target) return { kind: 'none' };
+  const a = starters.indexOf(dragged);
+  const b = starters.indexOf(target);
+  if (a >= 0 && b >= 0) {
+    const next = [...starters];
+    next[a] = target;
+    next[b] = dragged;
+    return { kind: 'reorder', starters: next };
+  }
+  if (a < 0 && b < 0) return { kind: 'none' };
+  const [starter, incoming] = a >= 0 ? [dragged, target] : [target, dragged];
+  if (!canSwapStarter(starter, incoming, starters, caps)) return { kind: 'full', incoming, sector: getStock(incoming).sector };
+  return { kind: 'swap', starters: starters.map((s) => (s === starter ? incoming : s)) };
+}
+
 /** Sectors whose starting spots are all taken. */
 export function fullStarterSectors(starters: readonly string[], caps: Record<Sector, number>): Set<Sector> {
   const counts = sectorCounts(starters);
