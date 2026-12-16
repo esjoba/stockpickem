@@ -3,15 +3,23 @@ import { SECTORS, STOCKS, type Sector } from '@/data/universe';
 
 import { DEFAULT_SCORING, type ScoringSettings } from './points';
 
+/**
+ * When the regular season starts. A full year starts in the first week of
+ * January; ten months start in the first week of February. Both end with the
+ * playoffs in November.
+ */
+export type LeagueFormat = 'fullYear' | 'tenMonths';
+
 export interface LeagueSettings {
   teamCount: number;
+  format: LeagueFormat;
   /** Stocks each team holds. */
   rosterSize: number;
   /** Stocks that score each week. The rest sit on the bench. */
   starters: number;
   /** Most stocks a roster may hold from each GICS sector. */
   sectorCaps: Record<Sector, number>;
-  /** Teams that reach the playoffs at the end of November. */
+  /** Teams that reach the elimination playoff at the end of November: 2, 4 or 8. */
   playoffTeams: number;
   /** Seconds a manager has to make a draft pick before autopick steps in. */
   pickSeconds: number;
@@ -45,6 +53,7 @@ export function capsFillRoster(caps: Record<Sector, number>, rosterSize: number)
 
 export const DEFAULT_SETTINGS: LeagueSettings = {
   teamCount: 10,
+  format: 'fullYear',
   rosterSize: 14,
   starters: 10,
   sectorCaps: sectorCapsFor(14),
@@ -53,7 +62,20 @@ export const DEFAULT_SETTINGS: LeagueSettings = {
   scoring: DEFAULT_SCORING,
 };
 
-/** Weeks of playoffs: a four-team bracket takes two. */
-export function playoffWeeks(settings: LeagueSettings): number {
+/** League sizes a new league can pick. Even, so every team plays every week. */
+export const LEAGUE_SIZES = [4, 6, 8, 10, 12] as const;
+
+/** Playoff sizes: a final, semifinals, or quarterfinals. */
+export const PLAYOFF_SIZES = [2, 4, 8] as const;
+
+/** Weeks of playoffs: two teams play one week, four play two, eight play three. */
+export function playoffWeeks(settings: Pick<LeagueSettings, 'playoffTeams'>): number {
   return Math.ceil(Math.log2(settings.playoffTeams));
+}
+
+/** The first regular-season week of a league: the first week whose Monday is in its starting month. */
+export function firstLeagueWeek(format: LeagueFormat, mondays: readonly string[]): number {
+  if (format === 'fullYear') return 1;
+  const i = mondays.findIndex((m) => m.slice(5, 7) >= '02');
+  return i < 0 ? 1 : i + 1;
 }

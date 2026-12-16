@@ -7,9 +7,9 @@ import type { MarketData } from '@/data/market/types';
 import { seeded, shuffle } from '@/data/market/random';
 import { seasonWeeks, type SeasonPhase, type SeasonWeek } from '@/domain/calendar';
 import { bestAvailable, pickPosition, rosters, snakeOrder, type Pick } from '@/domain/draft';
-import { playoffWeeks } from '@/domain/rules';
-import { regularSeasonPairs } from '@/domain/schedule';
-import { lineupPoints, outcome, type LineupPoints } from '@/domain/points';
+import { firstLeagueWeek, playoffWeeks } from '@/domain/rules';
+import { bracketSeeds, regularSeasonPairs } from '@/domain/schedule';
+import { leagueScore, lineupPoints, outcome, type LineupPoints } from '@/domain/points';
 import { rosterAt } from '@/domain/roster';
 import { defaultStarters, starterCaps } from '@/domain/lineup';
 import { addDays, type DateStr } from '@/domain/time';
@@ -123,6 +123,9 @@ export interface SeasonContext {
   /** Rosters as drafted. Use rosterFor for a week, which adds later swaps. */
   draftRosters: Map<string, string[]>;
   weeks: SeasonWeek[];
+  /** The first week with games: 1, or later for a league that starts in February. */
+  firstWeek: number;
+  /** The last regular-season week; the playoffs follow. */
   regularWeeks: number;
   /** Team order used for the round robin. */
   scheduleOrder: string[];
@@ -139,6 +142,7 @@ export function seasonContext(league: League, season: number, phase: SeasonPhase
     draft,
     draftRosters: rosters(draft.picks),
     weeks,
+    firstWeek: firstLeagueWeek(league.settings.format ?? 'fullYear', weeks.map((w) => w.monday)),
     regularWeeks: weeks.length - playoffWeeks(league.settings),
     scheduleOrder: shuffle(
       league.teams.map((t) => t.id),
@@ -221,7 +225,7 @@ export interface TeamWeek {
   score: LineupPoints;
 }
 
-export type MatchupKind = 'regular' | 'semifinal' | 'final' | 'third';
+export type MatchupKind = 'regular' | 'quarterfinal' | 'semifinal' | 'final' | 'third';
 
 export interface Matchup {
   week: number;
@@ -262,6 +266,10 @@ export interface StandingRow {
   /** Points scored over the season; breaks ties in the standings. */
   pointsFor: number;
   pointsAgainst: number;
+  /** Points per week played. */
+  averagePoints: number;
+  /** What the table is sorted by: wins and average points, weighed by the league's scoring. */
+  score: number;
 }
 
 const standingsCache = new Map<string, StandingRow[]>();
@@ -272,16 +280,16 @@ function lineupKey(ctx: SeasonContext): string {
 
 /** Regular-season standings from every final week up to `now`. */
 export function standings(ctx: SeasonContext, now: Date): StandingRow[] {
-  const finals = ctx.weeks.slice(0, ctx.regularWeeks).filter((w) => weekStatus(w, now) === 'final');
+  const finals = ctx.weeks.slice(ctx.firstWeek - 1, ctx.regularWeeks).filter((w) => weekStatus(w, now) === 'final');
   const key = `${ctx.league.id}:${ctx.season}:${finals.length}:${ctx.market.id}:${lineupKey(ctx)}:${ctx.draft.picks.length}:${JSON.stringify(ctx.league.settings.scoring)}`;
   const hit = standingsCache.get(key);
   if (hit) return hit;
   const rows = new Map<string, StandingRow>(
-    ctx.league.teams.map((t) => [t.id, { teamId: t.id, wins: 0, losses: 0, ties: 0, pointsFor: 0, pointsAgainst: 0 }]),
+    ctx.league.teams.map((t) => [t.id, { teamId: t.id, wins: 0, losses: 0, ties: 0, pointsFor: 0, pointsAgainst: 0, averagePoints: 0, score: 0 }]),
   );
   if (ctx.draft.status === 'complete') {
     for (const w of finals) {
-      for (const [a, b] of regularSeasonPairs(ctx.scheduleOrder, w.week)) {
+      for (const [a, b] of regularSeasonPairs(ctx.scheduleOrder, w.week - ctx.firstWeek + 1)) {
         const m = play(ctx, a, b, w, 'regular', now);
         const ra = rows.get(a)!;
         const rb = rows.get(b)!;
@@ -304,9 +312,13 @@ export function standings(ctx: SeasonContext, now: Date): StandingRow[] {
       }
     }
   }
-  const sorted = [...rows.values()].sort(
-    (x, y) => y.wins + y.ties / 2 - (x.wins + x.ties / 2) || y.pointsFor - x.pointsFor,
-  );
+  const scoring = ctx.league.settings.scoring;
+  for (const r of rows.values()) {
+    const played = r.wins + r.losses + r.ties;
+    r.averagePoints = played > 0 ? r.pointsFor / played : 0;
+    r.score = leagueScore(r.wins, r.ties, r.averagePoints, scoring);
+  }
+  const sorted = [...rows.values()].sort((x, y) => y.score - x.score || y.pointsFor - x.pointsFor);
   standingsCache.set(key, sorted);
   return sorted;
 }
@@ -315,29 +327,43 @@ export function isPlayoffWeek(ctx: SeasonContext, week: number): boolean {
   return week > ctx.regularWeeks;
 }
 
-/** Every matchup of a week. Playoff weeks are empty until the regular season is final. */
+/** Every matchup of a week. Playoff weeks are empty until the rounds before them are final. */
 export function weekMatchups(ctx: SeasonContext, week: number, now: Date): Matchup[] {
   const w = ctx.weeks[week - 1];
-  if (!w || ctx.draft.status !== 'complete') return [];
+  if (!w || ctx.draft.status !== 'complete' || week < ctx.firstWeek) return [];
   if (!isPlayoffWeek(ctx, week)) {
-    return regularSeasonPairs(ctx.scheduleOrder, week).map(([a, b]) => play(ctx, a, b, w, 'regular', now));
+    return regularSeasonPairs(ctx.scheduleOrder, week - ctx.firstWeek + 1).map(([a, b]) => play(ctx, a, b, w, 'regular', now));
   }
   const lastRegular = ctx.weeks[ctx.regularWeeks - 1];
   if (weekStatus(lastRegular, now) !== 'final') return [];
-  const seeds = standings(ctx, now).map((r) => r.teamId);
-  const semiWeek = ctx.weeks[ctx.regularWeeks];
-  const semis = [
-    play(ctx, seeds[0], seeds[3], semiWeek, 'semifinal', now),
-    play(ctx, seeds[1], seeds[2], semiWeek, 'semifinal', now),
-  ];
-  if (week === semiWeek.week) return semis;
-  if (semis.some((m) => m.status !== 'final')) return [];
-  const winnerOf = (m: Matchup) => (m.winner === m.away.teamId ? m.away.teamId : m.home.teamId);
-  const loserOf = (m: Matchup) => (winnerOf(m) === m.home.teamId ? m.away.teamId : m.home.teamId);
-  return [
-    play(ctx, winnerOf(semis[0]), winnerOf(semis[1]), w, 'final', now),
-    play(ctx, loserOf(semis[0]), loserOf(semis[1]), w, 'third', now),
-  ];
+  const table = standings(ctx, now).map((r) => r.teamId);
+  const rounds = playoffWeeks(ctx.league.settings);
+  const size = 2 ** rounds;
+  // Each round pairs neighbours in bracket order; the winners move on in that order.
+  let alive = bracketSeeds(size).map((seed) => table[seed]);
+  let semis: Matchup[] = [];
+  for (let round = 1; round <= rounds; round++) {
+    const roundWeek = ctx.weeks[ctx.regularWeeks + round - 1];
+    const left = rounds - round;
+    const kind: MatchupKind = left === 0 ? 'final' : left === 1 ? 'semifinal' : 'quarterfinal';
+    const games: Matchup[] = [];
+    for (let i = 0; i < alive.length; i += 2) games.push(play(ctx, alive[i], alive[i + 1], roundWeek, kind, now));
+    if (left === 0 && semis.length === 2) games.push(play(ctx, loserOf(semis[0]), loserOf(semis[1]), roundWeek, 'third', now));
+    if (roundWeek.week === week) return games;
+    if (games.some((m) => m.status !== 'final')) return [];
+    if (kind === 'semifinal') semis = games;
+    alive = games.map(winnerOf);
+  }
+  return [];
+}
+
+/** Who goes through: a tie goes to the higher seed, who is listed first. */
+function winnerOf(m: Matchup): string {
+  return m.winner === m.away.teamId ? m.away.teamId : m.home.teamId;
+}
+
+function loserOf(m: Matchup): string {
+  return winnerOf(m) === m.home.teamId ? m.away.teamId : m.home.teamId;
 }
 
 export function matchupFor(ctx: SeasonContext, teamId: string, week: number, now: Date): Matchup | undefined {

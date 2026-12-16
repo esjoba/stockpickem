@@ -50,7 +50,9 @@ export function TeamView({ view, showHeader = true }: { view: LeagueView; showHe
             <Stack flex shrink gap="xxs">
               <Text variant="title">{me.name}</Text>
               <Text variant="small" color="textMuted">
-                {ctx.season === results.season
+                {view.isNew && row.wins + row.losses + row.ties === 0
+                  ? `First season ${ctx.season}`
+                  : ctx.season === results.season
                   ? `${ordinal(rowIndex + 1)} in ${results.season} at ${record(row.wins, row.losses, row.ties)}`
                   : `Drafted for ${ctx.season}. Finished ${ordinal(rowIndex + 1)} in ${results.season}.`}
               </Text>
