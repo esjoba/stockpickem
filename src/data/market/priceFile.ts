@@ -43,3 +43,17 @@ export function manifestPath(): string {
 export function yearPath(year: number): string {
   return `prices/${year}.json`;
 }
+
+/**
+ * Shares outstanding per symbol, from SEC filings, for market value. Written
+ * beside the prices when the SEC answers; the app does without it otherwise.
+ */
+export interface SharesFile {
+  /** When the counts were fetched, as an ISO time. */
+  updatedAt: string;
+  shares: Record<string, number>;
+}
+
+export function sharesPath(): string {
+  return 'prices/shares.json';
+}

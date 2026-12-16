@@ -26,6 +26,23 @@ export function price(value: number | null | undefined): string {
   return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** A company's market value: "$3.85T", "$412B", "$18.2B". */
+export function marketValue(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) return '–';
+  const units: Array<[number, string]> = [
+    [1e12, 'T'],
+    [1e9, 'B'],
+    [1e6, 'M'],
+  ];
+  for (const [size, unit] of units) {
+    if (value >= size) {
+      const v = value / size;
+      return `$${v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2)}${unit}`;
+    }
+  }
+  return `$${Math.round(value).toLocaleString('en-US')}`;
+}
+
 export function share(value: number): string {
   return `${Math.round(value * 100)}%`;
 }

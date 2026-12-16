@@ -24,13 +24,14 @@ import {
   motion,
   space,
 } from '@/design';
-import { SECTORS, SECTOR_SHORT, type Sector } from '@/data/universe';
+import { SECTORS, type Sector } from '@/data/universe';
 import { checkPick, pickPosition, sectorCounts } from '@/domain/draft';
 import { teamById, userTeam } from '@/game/league';
 import { draftBoard } from '@/game/rankings';
 import { useLeague } from '@/game/useLeague';
 import { DraftBoard } from '@/features/draft/DraftBoard';
 import { useDraftRunner } from '@/features/draft/useDraftRunner';
+import { SectorIcon } from '@/features/SectorIcon';
 import { StockList, type StockColumn } from '@/features/StockList';
 import { StockRow } from '@/features/StockRow';
 import { actions, getSeason, useAppState } from '@/state/store';
@@ -316,10 +317,8 @@ function MyDraftTeam({ roster, sectorCaps, rosterSize, leagueId }: { roster: str
         <Stack gap="sm">
           {SECTORS.map((s) => (
             <Row key={s} gap="md">
-              <Stack width={layout.tickerBadge}>
-                <Text variant="micro" color="textMuted">
-                  {SECTOR_SHORT[s]}
-                </Text>
+              <Stack width={layout.sectorLabel}>
+                <SectorIcon sector={s} label />
               </Stack>
               <Stack flex>
                 <Meter value={(counts.get(s) ?? 0) / sectorCaps[s]} />

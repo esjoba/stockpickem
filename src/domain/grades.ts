@@ -7,29 +7,29 @@ import type { MarketData } from '@/data/market/types';
 
 import { seasonWeeks, type SeasonWeek } from './calendar';
 import { periodReturn } from './scoring';
-import { maxDrawdown, returnSince, stdev } from './stats';
-import { addDays } from './time';
+import { stdev } from './stats';
 
 export const GRADES = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F'] as const;
 export type Grade = (typeof GRADES)[number];
 
-export type Factor = 'edge' | 'momentum' | 'consistency' | 'steadiness' | 'resilience';
+export type Factor = 'edge' | 'sectorEdge' | 'volatility' | 'drawdown';
 
 export const FACTORS: Array<{ key: Factor; label: string; explain: string }> = [
   { key: 'edge', label: 'Weekly edge', explain: 'Average weekly return above the S&P 500, last 52 weeks' },
-  { key: 'momentum', label: 'Momentum', explain: 'Price return over the last six months' },
-  { key: 'consistency', label: 'Consistency', explain: 'Share of the last 52 weeks it beat the S&P 500' },
-  { key: 'steadiness', label: 'Steadiness', explain: 'How little its weekly return swings. Calm is graded high' },
-  { key: 'resilience', label: 'Resilience', explain: 'Smallest fall from a high over the last year' },
+  { key: 'sectorEdge', label: 'Sector edge', explain: 'Weekly edge ranked only against the other stocks in its sector' },
+  { key: 'volatility', label: 'Volatility', explain: 'How much its weekly return swings, last 52 weeks. Low volatility grades high' },
+  { key: 'drawdown', label: 'Weekly drawdown', explain: 'Its worst week in the last 52. The smaller the loss, the higher the grade' },
 ];
 
 export interface StockMetrics {
   symbol: string;
+  sector: string;
+  /** Average weekly return minus the S&P 500's. */
   edge: number;
-  momentum: number;
-  consistency: number;
-  steadiness: number;
-  resilience: number;
+  /** Standard deviation of weekly returns. */
+  volatility: number;
+  /** The worst weekly return, zero or below. */
+  drawdown: number;
 }
 
 export function gradeFor(percentile: number): Grade {
@@ -46,38 +46,47 @@ export function trailingWeeks(market: MarketData, n: number): SeasonWeek[] {
   return weeks.slice(-n);
 }
 
-export function computeMetrics(market: MarketData, symbols: readonly string[]): StockMetrics[] {
+export function computeMetrics(
+  market: MarketData,
+  stocks: ReadonlyArray<{ symbol: string; sector: string }>,
+): StockMetrics[] {
   const weeks = trailingWeeks(market, 52);
   const bench = market.benchmark();
   const benchWeeks = weeks.map((w) => periodReturn(bench, w.days)?.ret ?? 0);
-  const sixMonthsAgo = addDays(market.asOf, -182);
-  const yearAgo = addDays(market.asOf, -365);
-  return symbols.map((symbol) => {
+  return stocks.map(({ symbol, sector }) => {
     const series = market.series(symbol);
     const rets = weeks.map((w) => periodReturn(series, w.days)?.ret ?? 0);
     const excess = rets.map((r, i) => r - benchWeeks[i]);
-    const closes = series.bars.filter((b) => b.d >= yearAgo).map((b) => b.c);
     return {
       symbol,
+      sector,
       edge: excess.reduce((a, b) => a + b, 0) / Math.max(1, excess.length),
-      momentum: returnSince(series, sixMonthsAgo) ?? 0,
-      consistency: excess.filter((x) => x > 0).length / Math.max(1, excess.length),
-      steadiness: -stdev(rets),
-      resilience: maxDrawdown(closes),
+      volatility: stdev(rets),
+      drawdown: Math.min(0, ...rets),
     };
   });
 }
 
 export type Grades = Record<Factor, Grade>;
 
+/** Grades from rank: the best of `group` gets A+, the worst F. `better` is larger-is-better. */
+function gradeBy(group: readonly StockMetrics[], better: (m: StockMetrics) => number, set: (m: StockMetrics, g: Grade) => void) {
+  const sorted = [...group].sort((a, b) => better(a) - better(b));
+  sorted.forEach((m, i) => set(m, gradeFor(sorted.length > 1 ? i / (sorted.length - 1) : 1)));
+}
+
 export function gradeUniverse(metrics: readonly StockMetrics[]): Map<string, Grades> {
   const out = new Map<string, Grades>();
   for (const m of metrics) out.set(m.symbol, {} as Grades);
-  for (const { key } of FACTORS) {
-    const sorted = [...metrics].sort((a, b) => a[key] - b[key]);
-    sorted.forEach((m, i) => {
-      out.get(m.symbol)![key] = gradeFor(sorted.length > 1 ? i / (sorted.length - 1) : 1);
-    });
-  }
+  const put = (key: Factor) => (m: StockMetrics, g: Grade) => {
+    out.get(m.symbol)![key] = g;
+  };
+  gradeBy(metrics, (m) => m.edge, put('edge'));
+  // Calm and shallow are graded high: these two measure risk.
+  gradeBy(metrics, (m) => -m.volatility, put('volatility'));
+  gradeBy(metrics, (m) => m.drawdown, put('drawdown'));
+  const bySector = new Map<string, StockMetrics[]>();
+  for (const m of metrics) bySector.set(m.sector, [...(bySector.get(m.sector) ?? []), m]);
+  for (const group of bySector.values()) gradeBy(group, (m) => m.edge, put('sectorEdge'));
   return out;
 }
