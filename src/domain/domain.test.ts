@@ -4,7 +4,8 @@ import { test } from 'node:test';
 
 import { SimulatedMarket } from '@/data/market/simulated';
 import { getStock } from '@/data/universe';
-import { DEMO_LEAGUE, OPEN_SPOT, applyEdits, isAdmin, leagueInviteCode, makeLeague, removeProblem, toggleAdmin } from '@/game/league';
+import { DEMO_LEAGUE, DRAFT_ROOM_OPENS_MS, OPEN_SPOT, applyEdits, draftRoomOpensAt, isAdmin, leagueInviteCode, makeLeague, removeProblem, toggleAdmin } from '@/game/league';
+import { benchPointsIn, playedWeeks, rangeWeeks, seasonAwards, stockRanking, teamInsights } from '@/game/insights';
 import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
 import { completeDraft, draftOrder, ownersAt, rosterFor, seasonContext, standings, weekMatchups } from '@/game/season';
 import { EMPTY_SEASON } from '@/state/store';
@@ -478,4 +479,56 @@ test('league invite codes are stable and the demo league keeps DEMO', () => {
   const a = makeLeague({ name: 'A', teamCount: 4, format: 'fullYear', playoffTeams: 2 }, 'league-a', 'X');
   assert.equal(leagueInviteCode(a), leagueInviteCode(a));
   assert.match(leagueInviteCode(a), /^[A-Z0-9]{6}$/);
+});
+
+test('bench points pair the best bench stocks with the worst starters', () => {
+  assert.equal(benchPointsIn([5, 1, -2], [4, 0, -5]), 6);
+  assert.equal(benchPointsIn([5, 1, -2], [4, 3, -5]), 6 + 2);
+  assert.equal(benchPointsIn([3, 4], [1, 2]), 0);
+  assert.equal(benchPointsIn([1], []), 0);
+});
+
+test('insight ranges count back from the last played week', () => {
+  assert.deepEqual(rangeWeeks([1, 2, 3, 4, 5, 6], 'week'), [6]);
+  assert.deepEqual(rangeWeeks([1, 2, 3, 4, 5, 6], 'month'), [3, 4, 5, 6]);
+  assert.deepEqual(rangeWeeks([1, 2], 'month'), [1, 2]);
+  assert.deepEqual(rangeWeeks([], 'season'), []);
+});
+
+test('the draft room opens ten minutes before the draft, or now without a time', () => {
+  assert.equal(draftRoomOpensAt(undefined), undefined);
+  assert.equal(draftRoomOpensAt(1_000_000), 1_000_000 - DRAFT_ROOM_OPENS_MS);
+});
+
+test('league insights and awards agree with the standings', () => {
+  const now = new Date('2026-06-13T12:00:00Z');
+  const market = new SimulatedMarket(lastClosedTradingDay(now));
+  const ctx = seasonContext(DEMO_LEAGUE, 2026, phaseAt(now), EMPTY_SEASON, market);
+  const insights = teamInsights(ctx, now);
+  const table = standings(ctx, now);
+  assert.equal(insights.length, DEMO_LEAGUE.teams.length);
+  const played = playedWeeks(ctx, now);
+  assert.ok(played.length > 10);
+  for (const t of insights) {
+    assert.equal(t.weeks, played.length);
+    assert.ok(t.best!.total >= t.averagePoints - 0.01 && t.worst!.total <= t.averagePoints + 0.01);
+    assert.ok(t.benchPoints >= 0);
+    const row = table.find((r) => r.teamId === t.teamId)!;
+    assert.ok(Math.abs(row.averagePoints - t.averagePoints) < 0.01, 'no playoffs yet, so averages match the table');
+  }
+  const awards = seasonAwards(insights);
+  const top = Math.max(...insights.map((t) => t.best!.total));
+  const bottom = Math.min(...insights.map((t) => t.worst!.total));
+  assert.equal(awards.find((a) => a.key === 'earner')!.value, top);
+  assert.equal(awards.find((a) => a.key === 'broke')!.value, bottom);
+  assert.equal(awards.find((a) => a.key === 'trader')!.teamId, undefined, 'nobody traded');
+
+  for (const range of ['week', 'month', 'season'] as const) {
+    const r = stockRanking(ctx, now, range);
+    assert.equal(r.top.length, 3);
+    assert.equal(r.bottom.length, 3);
+    assert.ok(r.top[2].points >= r.bottom[0].points);
+    const owners = ownersAt(ctx, r.to!);
+    for (const s of [...r.top, ...r.bottom]) assert.equal(owners.get(s.symbol), s.owner, `${s.symbol} is owned by ${s.owner}`);
+  }
 });

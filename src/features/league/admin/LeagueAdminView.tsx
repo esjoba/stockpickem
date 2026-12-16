@@ -215,7 +215,8 @@ function PendingInvites({ leagueId, invites }: { leagueId: string; invites: Pend
 
 type InviteBy = 'team' | 'email' | 'code';
 
-function InviteCard({ view }: { view: LeagueView }) {
+/** Invite by team name, email or the league code. Members see it when the admin lets them invite. */
+export function InviteCard({ view }: { view: LeagueView }) {
   const { league } = view;
   const { profile, leagueEdits } = useAppState();
   const invites = leagueEdits[league.id]?.invites ?? [];
