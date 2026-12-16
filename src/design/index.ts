@@ -14,6 +14,7 @@ export { Button, type ButtonProps } from './components/Button';
 export { Segmented, type SegmentedProps } from './components/Segmented';
 export { Tabs, type TabsProps } from './components/Tabs';
 export { Chip, type ChipProps } from './components/Chip';
+export { InfoButton, InfoNote, type InfoButtonProps } from './components/InfoTip';
 export { Badge, type BadgeProps } from './components/Badge';
 export { Avatar, type AvatarProps } from './components/Avatar';
 export { Delta, type DeltaProps } from './components/Delta';

@@ -1,7 +1,7 @@
-import { ScrollView } from 'react-native';
+import { Chip, Segmented, Stack, TextField } from '@/design';
+import { SECTORS, getStock, type Sector } from '@/data/universe';
 
-import { Chip, Stack, TextField, space } from '@/design';
-import { SECTORS, SECTOR_SHORT, getStock, type Sector } from '@/data/universe';
+import { SECTOR_ICON } from './SectorIcon';
 
 export interface StockFilter {
   query: string;
@@ -9,6 +9,8 @@ export interface StockFilter {
 }
 
 export const EMPTY_FILTER: StockFilter = { query: '', sector: null };
+
+type View = 'all' | 'sector';
 
 export function matchesFilter(symbol: string, f: StockFilter): boolean {
   const s = getStock(symbol);
@@ -18,7 +20,7 @@ export function matchesFilter(symbol: string, f: StockFilter): boolean {
   return s.symbol.toLowerCase().startsWith(q) || s.name.toLowerCase().includes(q);
 }
 
-/** Search and sector chips above a stock list. */
+/** Search, then every stock or one sector, picked by its full name. */
 export function StockFilters({ value, onChange }: { value: StockFilter; onChange: (f: StockFilter) => void }) {
   return (
     <Stack gap="sm">
@@ -28,17 +30,22 @@ export function StockFilters({ value, onChange }: { value: StockFilter; onChange
         onChangeText={(query) => onChange({ ...value, query })}
         placeholder="Search ticker or company"
       />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.xs }}>
-        <Chip label="All" selected={value.sector === null} onPress={() => onChange({ ...value, sector: null })} />
-        {SECTORS.map((s) => (
-          <Chip
-            key={s}
-            label={SECTOR_SHORT[s]}
-            selected={value.sector === s}
-            onPress={() => onChange({ ...value, sector: value.sector === s ? null : s })}
-          />
-        ))}
-      </ScrollView>
+      <Segmented<View>
+        options={[
+          { value: 'all', label: 'View all' },
+          { value: 'sector', label: 'View sector' },
+        ]}
+        value={value.sector ? 'sector' : 'all'}
+        onChange={(v) => onChange({ ...value, sector: v === 'all' ? null : (value.sector ?? SECTORS[0]) })}
+        accessibilityLabel="Stocks to show"
+      />
+      {value.sector ? (
+        <Stack direction="row" gap="xs" wrap accessibilityLabel="Sector">
+          {SECTORS.map((s) => (
+            <Chip key={s} label={s} icon={SECTOR_ICON[s]} selected={value.sector === s} onPress={() => onChange({ ...value, sector: s })} />
+          ))}
+        </Stack>
+      ) : null}
     </Stack>
   );
 }

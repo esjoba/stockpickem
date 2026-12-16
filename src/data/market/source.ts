@@ -9,7 +9,7 @@ import { useSyncExternalStore } from 'react';
 import type { DateStr } from '@/domain/time';
 
 import type { PriceManifest, PriceYearFile } from './priceFile';
-import { RemoteMarket, fetchManifest, fetchYear } from './remote';
+import { RemoteMarket, fetchManifest, fetchShares, fetchYear } from './remote';
 
 export type PriceStatus =
   | { kind: 'loading' }
@@ -18,6 +18,7 @@ export type PriceStatus =
 
 let status: PriceStatus = { kind: 'loading' };
 let files: PriceYearFile[] = [];
+let shares: Record<string, number> = {};
 let full: RemoteMarket | undefined;
 /** A screen asked for every year before the first load finished. */
 let wantAll = false;
@@ -30,7 +31,7 @@ function set(next: PriceStatus) {
 
 function rebuild(manifest: PriceManifest) {
   files.sort((a, b) => a.year - b.year);
-  full = new RemoteMarket(files, manifest.asOf, manifest.updatedAt);
+  full = new RemoteMarket(files, manifest.asOf, manifest.updatedAt, shares);
 }
 
 /** Starts loading the most recent years. Safe to call more than once. */
@@ -43,7 +44,7 @@ export async function loadPrices(): Promise<void> {
     // This year and last for the game, plus the year before so last year's
     // return can start from its prior close.
     const recent = manifest.years.slice(-3);
-    files = await Promise.all(recent.map(fetchYear));
+    [files, shares] = await Promise.all([Promise.all(recent.map(fetchYear)), fetchShares()]);
     rebuild(manifest);
     set({ kind: 'ready', manifest, loadedYears: recent, loadingAll: false });
     if (wantAll) loadAllYears();

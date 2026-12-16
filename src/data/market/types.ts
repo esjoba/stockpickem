@@ -27,6 +27,8 @@ export interface MarketData {
   series(symbol: string): PriceSeries;
   /** The S&P 500 itself, for comparison. */
   benchmark(): PriceSeries;
+  /** Shares outstanding, for market value. Undefined where unknown, and for simulated prices. */
+  shares(symbol: string): number | undefined;
 }
 
 export function makeSeries(symbol: string, bars: DailyBar[]): PriceSeries {

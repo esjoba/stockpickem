@@ -12,6 +12,8 @@ export interface ResearchRow {
   ytd: number;
   /** The latest complete scored week. */
   lastWeek: number;
+  /** Shares outstanding times the last close; null when the share count is unknown. */
+  marketCap: number | null;
 }
 
 const rowCache = new Map<string, ResearchRow[]>();
@@ -27,12 +29,14 @@ export function researchRows(market: MarketData): ResearchRow[] {
     const bars = series.bars;
     const last = bars[bars.length - 1];
     const prev = bars[bars.length - 2];
+    const shares = market.shares(s.symbol);
     return {
       symbol: s.symbol,
       price: last?.c ?? 0,
       dayChange: last && prev ? last.c / prev.c - 1 : 0,
       ytd: returnSince(series, jan1) ?? 0,
       lastWeek: week ? (periodReturn(series, week.days)?.ret ?? 0) : 0,
+      marketCap: shares && last ? shares * last.c : null,
     };
   });
   rowCache.set(market.id, rows);
@@ -42,7 +46,7 @@ export function researchRows(market: MarketData): ResearchRow[] {
 export function universeGrades(market: MarketData): Map<string, Grades> {
   const hit = gradeCache.get(market.id);
   if (hit) return hit;
-  const grades = gradeUniverse(computeMetrics(market, STOCKS.map((s) => s.symbol)));
+  const grades = gradeUniverse(computeMetrics(market, STOCKS));
   gradeCache.set(market.id, grades);
   return grades;
 }

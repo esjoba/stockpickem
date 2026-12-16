@@ -18,14 +18,17 @@ import {
   BENCHMARK_TICKER,
   PRICE_FILE_VERSION,
   manifestPath,
+  sharesPath,
   yearPath,
   type PriceManifest,
   type PriceYearFile,
+  type SharesFile,
 } from '../src/data/market/priceFile';
 import { lastClosedTradingDay, tradingDays } from '../src/domain/calendar';
 import { newYorkDate } from '../src/domain/time';
 
 import { dailyBars } from './lib/alpaca';
+import { sharesOutstanding } from './lib/sec';
 
 const BATCH = 100;
 
@@ -143,6 +146,17 @@ async function main() {
   };
   writeFileSync(join(out, manifestPath()), JSON.stringify(manifest, null, 2));
   console.log(`Wrote ${years.length} years through ${asOf}. No prices for: ${missing.join(', ') || 'none'}`);
+
+  // Market value needs share counts. They are extra, so a failure here only warns.
+  try {
+    const shares = await sharesOutstanding(STOCKS.map((s) => s.symbol), asOf);
+    const file: SharesFile = { updatedAt: new Date().toISOString(), shares };
+    writeFileSync(join(out, sharesPath()), JSON.stringify(file));
+    const without = STOCKS.filter((s) => !shares[s.symbol]).map((s) => s.symbol);
+    console.log(`Wrote shares for ${Object.keys(shares).length} stocks. None for: ${without.join(', ') || 'none'}`);
+  } catch (e) {
+    console.warn(`No share counts this run: ${e instanceof Error ? e.message : e}`);
+  }
 }
 
 main().catch((e) => {
