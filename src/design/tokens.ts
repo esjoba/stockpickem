@@ -3,11 +3,11 @@ import { Platform } from 'react-native';
 /**
  * Design tokens: every colour, size and space the app uses.
  *
- * Brand: "Crown and Ticker", kept deliberately quiet. Everything is ink on
- * white with cool greys. There is one accent, royal indigo, for actions,
- * selection and the signed-in team. Green and red only ever mean a stock went
- * up or down. Colour sits in text, lines or a solid fill, never as dark text
- * on a tint of its own hue. Bricolage Grotesque sets the big headlines, Inter
+ * Brand: "Crown and Ticker", kept deliberately small. A light base, greys,
+ * one strong colour (royal indigo) with one muted version of it, and a muted
+ * green and red that only ever mean a stock went up or down. Nothing else.
+ * Colour sits in text, lines or a solid fill, never as dark text on a tint of
+ * its own hue. Bricolage Grotesque sets the big headlines, Inter
  * the rest, with tabular figures for every number. Screens never use literal
  * values; they use these.
  */
@@ -20,19 +20,20 @@ export const palette = {
   fog: '#5F6577',
   slate: '#4B5164',
   ink: '#10131C',
-  /** Text and lines on the ink surface. */
-  mist: '#A6ACBD',
-  night: '#2A2E3B',
 
+  /** The one strong colour. */
   royal: '#4B3CF0',
+  /** Royal under the pointer or finger. */
   royalDeep: '#3A2BD8',
-  royalWash: '#F4F3FF',
+  /** The muted royal: a light background for ink text, or quiet text on royal. */
+  royalMuted: '#EEECFE',
 
   /** Only in the logo mark. */
   gold: '#FFB800',
 
-  gain: '#06783F',
-  loss: '#C41E3A',
+  /** Muted, so returns read clearly without shouting. */
+  gain: '#2B7350',
+  loss: '#B23E4C',
 
   scrim: 'rgba(16, 19, 28, 0.4)',
   /** The focus ring for keyboard users. */
@@ -162,6 +163,8 @@ export const layout = {
   border: 1,
   borderStrong: 2,
   disabledOpacity: 0.4,
+  /** Unselected text on the accent, still readable (AA) on royal. */
+  quietOpacity: 0.75,
   /** Sizes of team avatars. */
   avatar: { sm: 28, md: 40, lg: 56 },
   /** Width of the ticker badge in a stock row. */

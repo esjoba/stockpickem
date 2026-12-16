@@ -16,13 +16,13 @@ export const colors = {
   accentText: palette.royal,
   /** A filled accent under the pointer or finger. */
   accentHover: palette.royalDeep,
-  /** A faint accent behind ink text, such as a selected row. Never behind accent text. */
-  accentWash: palette.royalWash,
+  /** The muted accent behind ink text, such as a selected row. Never behind accent text. */
+  accentWash: palette.royalMuted,
   onAccent: palette.white,
+  /** Quieter text on the accent, such as an unselected step. */
+  onAccentMuted: palette.royalMuted,
   inverse: palette.ink,
   onInverse: palette.white,
-  onInverseMuted: palette.mist,
-  inverseLine: palette.night,
   gain: palette.gain,
   gainWash: palette.cloud,
   loss: palette.loss,

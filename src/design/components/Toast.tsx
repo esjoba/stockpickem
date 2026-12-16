@@ -47,7 +47,7 @@ function useToasts() {
 
 function ToastRow({ item }: { item: ToastItem }) {
   const icon = item.tone === 'error' ? 'alert' : item.tone === 'info' ? 'info' : 'check';
-  const iconColor = item.tone === 'error' ? colors.onInverse : colors.onInverseMuted;
+  const iconColor = item.tone === 'error' ? colors.onInverse : colors.line;
   return (
     <Pressable
       onPress={() => dismiss(item.id)}

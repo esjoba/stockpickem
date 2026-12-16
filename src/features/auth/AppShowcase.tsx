@@ -152,8 +152,8 @@ function AppWindow({ title, children }: { title: string; children: ReactNode }) 
 }
 
 /**
- * The sign-in page's showcase: live pieces of the app in a plain window on an
- * ink panel, one feature at a time beside a list of the four steps. It moves
+ * The sign-in page's showcase: live pieces of the app in a plain window on the
+ * brand colour, one feature at a time beside a list of the four steps. It moves
  * on by itself unless motion is reduced; choosing a step jumps to it.
  */
 export function AppShowcase({ compact }: { compact?: boolean }) {
@@ -179,7 +179,7 @@ export function AppShowcase({ compact }: { compact?: boolean }) {
       style={{
         flex: compact ? undefined : 1,
         alignSelf: compact ? 'stretch' : undefined,
-        backgroundColor: colors.inverse,
+        backgroundColor: colors.accent,
         borderRadius: radius.xl,
         padding: compact ? space.lg : space.xxl,
         gap: compact ? space.lg : space.xxl,
@@ -187,10 +187,10 @@ export function AppShowcase({ compact }: { compact?: boolean }) {
       }}
     >
       <Stack gap="sm">
-        <Text variant={compact ? 'display' : 'hero'} color="onInverse">
+        <Text variant={compact ? 'display' : 'hero'} color="onAccent">
           Ten stocks. One week. All the bragging rights.
         </Text>
-        <Text variant="body" color="onInverseMuted">
+        <Text variant="body" color="onAccentMuted">
           Fantasy sports for the S&P 500. Real market data, real wins against your friends, no money on the line.
         </Text>
       </Stack>
@@ -216,19 +216,19 @@ export function AppShowcase({ compact }: { compact?: boolean }) {
                       style={{
                         width: layout.borderStrong,
                         alignSelf: 'stretch',
-                        backgroundColor: on ? colors.onInverse : colors.inverseLine,
+                        backgroundColor: on ? colors.onAccent : 'transparent',
                       }}
                     />
-                    <Stack gap="xs" flex>
-                      <Text variant="heading" color={on ? 'onInverse' : 'onInverseMuted'}>
+                    <View style={{ flex: 1, gap: space.xs, opacity: on ? 1 : layout.quietOpacity }}>
+                      <Text variant="heading" color="onAccent">
                         {s.title}
                       </Text>
                       {on ? (
-                        <Text variant="small" color="onInverseMuted">
+                        <Text variant="small" color="onAccentMuted">
                           {s.body}
                         </Text>
                       ) : null}
-                    </Stack>
+                    </View>
                   </Row>
                 </Pressable>
               );
@@ -239,10 +239,10 @@ export function AppShowcase({ compact }: { compact?: boolean }) {
 
       {compact ? (
         <Stack gap="xxs">
-          <Text variant="heading" color="onInverse">
+          <Text variant="heading" color="onAccent">
             {slide.title}
           </Text>
-          <Text variant="small" color="onInverseMuted">
+          <Text variant="small" color="onAccentMuted">
             {slide.body}
           </Text>
         </Stack>
