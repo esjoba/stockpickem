@@ -6,7 +6,7 @@
  */
 import type { AvatarColor } from '@/design/tokens';
 import { DEFAULT_SCORING, type ScoringSettings } from '@/domain/points';
-import { DEFAULT_SETTINGS, type LeagueFormat, type LeagueSettings } from '@/domain/rules';
+import { DEFAULT_SETTINGS, type InvitePolicy, type JoinPolicy, type LeagueFormat, type LeagueSettings } from '@/domain/rules';
 import { getState } from '@/state/store';
 
 /**
@@ -31,8 +31,8 @@ export interface Team {
 export interface League {
   id: string;
   name: string;
-  /** The team whose manager runs the league and can change its scoring. */
-  adminTeamId: string;
+  /** Teams whose managers run the league: settings, members, draft time and scoring. */
+  adminTeamIds: string[];
   settings: LeagueSettings;
   /** The first season a created league plays. Absent for leagues with seasons before. */
   firstSeason?: number;
@@ -49,7 +49,7 @@ export const STRATEGY_LABEL: Record<Strategy, string> = {
 export const DEMO_LEAGUE: League = {
   id: 'friday-close-club',
   name: 'Friday Close Club',
-  adminTeamId: 'you',
+  adminTeamIds: ['you'],
   settings: DEFAULT_SETTINGS,
   teams: [
     { id: 'you', name: 'Bull Run', manager: 'You', initials: 'BR', color: 'mint', isUser: true, strategy: 'balanced' },
@@ -70,8 +70,33 @@ export const LEAGUES: League[] = [DEMO_LEAGUE];
 
 /** Every league on this device: the built-in ones and the ones the user created. */
 export function allLeagues(): League[] {
-  const { createdLeagues, teamNames } = getState();
-  return [...LEAGUES, ...createdLeagues].map((l) => withTeamName(l, teamNames[l.id]));
+  const { createdLeagues, leagueEdits, teamNames } = getState();
+  return [...LEAGUES, ...createdLeagues.map(fromSave)].map((l) => withTeamName(withEdits(l, leagueEdits[l.id]), teamNames[l.id]));
+}
+
+const migrated = new WeakMap<League, League>();
+
+/** Leagues saved before admins became a list kept one `adminTeamId`. The same object each time, so memos hold. */
+function fromSave(league: League & { adminTeamId?: string }): League {
+  if (league.adminTeamIds) return league;
+  const hit = migrated.get(league);
+  if (hit) return hit;
+  const { adminTeamId, ...rest } = league;
+  const next = { ...rest, adminTeamIds: adminTeamId ? [adminTeamId] : [] };
+  migrated.set(league, next);
+  return next;
+}
+
+const edited = new WeakMap<League, { edits: LeagueEdits; league: League }>();
+
+/** `applyEdits`, giving the same object for the same edits, so memos hold. */
+function withEdits(league: League, edits: LeagueEdits | undefined): League {
+  if (!edits) return league;
+  const hit = edited.get(league);
+  if (hit && hit.edits === edits) return hit.league;
+  const next = applyEdits(league, edits);
+  edited.set(league, { edits, league: next });
+  return next;
 }
 
 const renamed = new WeakMap<League, { name: string; league: League }>();
@@ -116,7 +141,7 @@ export function makeLeague(input: NewLeague, id: string, userTeamName: string, f
   return {
     id,
     name: input.name.trim(),
-    adminTeamId: you.id,
+    adminTeamIds: [you.id],
     firstSeason,
     settings: {
       ...DEFAULT_SETTINGS,
@@ -161,7 +186,103 @@ export function withScoring(league: League, scoring: ScoringSettings | undefined
 }
 
 export function isAdmin(league: League): boolean {
-  return userTeam(league).id === league.adminTeamId;
+  return league.adminTeamIds.includes(userTeam(league).id);
+}
+
+/** Whether the user may invite people to the league. */
+export function canInvite(league: League): boolean {
+  return isAdmin(league) || league.settings.invitePolicy === 'members';
+}
+
+/** When the league's draft starts, if its admin set a time. Undefined: the room is open now. */
+export function draftStartsAt(league: League): number | undefined {
+  return league.settings.draftAt;
+}
+
+/**
+ * The code that joins this league. The demo league's is DEMO, which works on
+ * every device; others come from the league id until invites live on a server.
+ */
+export function leagueInviteCode(league: League): string {
+  if (league.id === DEMO_LEAGUE.id) return 'DEMO';
+  let h = 0;
+  for (const c of league.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += letters[h % letters.length];
+    h = Math.floor(h / letters.length) + (i + 1) * 7919;
+  }
+  return code;
+}
+
+/** Someone the admin invited who has not joined yet. */
+export interface PendingInvite {
+  /** A team found by name, or an email address. */
+  kind: 'team' | 'email';
+  /** The team name or the email. */
+  to: string;
+  at: number;
+}
+
+/**
+ * What a league's admins changed after it was made. Kept apart from the
+ * league, like its scoring, so the demo league can be run too.
+ */
+export interface LeagueEdits {
+  name?: string;
+  adminTeamIds?: string[];
+  /** Teams whose managers were removed. A computer manager plays the spot until someone joins. */
+  removed?: string[];
+  draftAt?: number | null;
+  pickSeconds?: number;
+  joinPolicy?: JoinPolicy;
+  invitePolicy?: InvitePolicy;
+  invites?: PendingInvite[];
+}
+
+/** The name an open spot shows once its manager is removed. */
+export const OPEN_SPOT = 'Open spot';
+
+/** A league with its admins' changes. */
+export function applyEdits(league: League, edits: LeagueEdits | undefined): League {
+  if (!edits) return league;
+  const removed = new Set(edits.removed ?? []);
+  const { draftAt, pickSeconds, joinPolicy, invitePolicy } = edits;
+  const settings = { ...league.settings };
+  if (draftAt !== undefined) {
+    if (draftAt === null) delete settings.draftAt;
+    else settings.draftAt = draftAt;
+  }
+  if (pickSeconds !== undefined) settings.pickSeconds = pickSeconds;
+  if (joinPolicy) settings.joinPolicy = joinPolicy;
+  if (invitePolicy) settings.invitePolicy = invitePolicy;
+  return {
+    ...league,
+    name: edits.name ?? league.name,
+    adminTeamIds: (edits.adminTeamIds ?? league.adminTeamIds).filter((id) => !removed.has(id)),
+    settings,
+    teams: league.teams.map((t) =>
+      removed.has(t.id) && !t.isUser ? { ...t, name: OPEN_SPOT, manager: 'Computer', initials: 'OS' } : t,
+    ),
+  };
+}
+
+/** Why the user can't remove a team, if they can't. */
+export function removeProblem(league: League, teamId: string): string | undefined {
+  const team = league.teams.find((t) => t.id === teamId);
+  if (!team) return 'That team is not in the league.';
+  if (team.isUser) return "You can't remove your own team.";
+  if (team.name === OPEN_SPOT) return 'That spot is already open.';
+  return undefined;
+}
+
+/** Admins after giving or taking away one team's admin rights. Never fewer than one. */
+export function toggleAdmin(league: League, teamId: string): string[] {
+  const has = league.adminTeamIds.includes(teamId);
+  if (!has) return [...league.adminTeamIds, teamId];
+  const next = league.adminTeamIds.filter((id) => id !== teamId);
+  return next.length ? next : league.adminTeamIds;
 }
 
 export function teamById(league: League, id: string): Team {

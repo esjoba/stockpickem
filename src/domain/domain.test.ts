@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { SimulatedMarket } from '@/data/market/simulated';
 import { getStock } from '@/data/universe';
-import { DEMO_LEAGUE, makeLeague } from '@/game/league';
+import { DEMO_LEAGUE, OPEN_SPOT, applyEdits, isAdmin, leagueInviteCode, makeLeague, removeProblem, toggleAdmin } from '@/game/league';
 import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
 import { completeDraft, draftOrder, ownersAt, rosterFor, seasonContext, standings, weekMatchups } from '@/game/season';
 import { EMPTY_SEASON } from '@/state/store';
@@ -16,7 +16,7 @@ import { bracketSeeds, roundRobin } from './schedule';
 import { checkTrade, checkTransaction, fromWeekKey, recordTransaction, rosterAt, swapInLineup, tradesFor, weekKey } from './roster';
 import { periodReturn } from './scoring';
 import { DEFAULT_SCORING, leagueScore, lineupPoints, outcome, pairBySector, stockPoints, weekBoard } from './points';
-import { capsFillRoster, firstLeagueWeek, playoffWeeks, sectorCapsFor } from './rules';
+import { capsFillRoster, draftLengthMs, draftTimeProblem, firstLeagueWeek, playoffWeeks, sectorCapsFor } from './rules';
 import { canSwapStarter, defaultStarters, dropInLineup, heroFor, lineupProblems, starterCaps } from './lineup';
 import { makeSeries } from '@/data/market/types';
 import { gradeUniverse, type StockMetrics } from './grades';
@@ -428,4 +428,54 @@ test('a trade swaps one stock each way from its week, within both teams’ secto
   assert.equal(ownersAt(ctx, 5).get(get), 'you');
   assert.equal(ownersAt(ctx, 5).get(give), 'maya');
   assert.deepEqual(tradesFor([trade], 'jonas'), []);
+});
+
+test('a draft time must be ahead and finish before Week 1 locks', () => {
+  const now = Date.UTC(2026, 11, 16, 12);
+  const lock = Date.UTC(2027, 0, 3, 22, 59);
+  const length = draftLengthMs(DEFAULT_SETTINGS);
+  assert.equal(length, 10 * 14 * 60 * 1000);
+  assert.ok(draftTimeProblem(now - 1, now, lock, DEFAULT_SETTINGS));
+  assert.equal(draftTimeProblem(now + 3600_000, now, lock, DEFAULT_SETTINGS), undefined);
+  assert.equal(draftTimeProblem(lock - length, now, lock, DEFAULT_SETTINGS), undefined);
+  assert.ok(draftTimeProblem(lock - length + 1, now, lock, DEFAULT_SETTINGS));
+});
+
+test('admin edits rename, reschedule, share admin rights and open removed spots', () => {
+  const league = makeLeague({ name: 'Ballers', teamCount: 4, format: 'fullYear', playoffTeams: 2 }, 'ballers', 'Bull Run');
+  const other = league.teams[1];
+  assert.ok(isAdmin(league));
+  const edited = applyEdits(league, {
+    name: 'Ballers FC',
+    adminTeamIds: toggleAdmin(league, other.id),
+    draftAt: 123,
+    pickSeconds: 30,
+    joinPolicy: 'open',
+  });
+  assert.equal(edited.name, 'Ballers FC');
+  assert.deepEqual(edited.adminTeamIds, ['you', other.id]);
+  assert.equal(edited.settings.draftAt, 123);
+  assert.equal(edited.settings.pickSeconds, 30);
+  assert.equal(edited.settings.joinPolicy, 'open');
+  assert.equal(applyEdits(league, { draftAt: 5 }).settings.draftAt, 5);
+  assert.equal(applyEdits(applyEdits(league, { draftAt: 5 }), { draftAt: null }).settings.draftAt, undefined);
+
+  // The last admin keeps their rights.
+  assert.deepEqual(toggleAdmin(league, 'you'), ['you']);
+
+  // A removed team's spot stays in the schedule, open, and loses admin rights.
+  const removed = applyEdits(edited, { removed: [other.id], adminTeamIds: edited.adminTeamIds });
+  assert.equal(removed.teams.length, league.teams.length);
+  assert.equal(removed.teams[1].name, OPEN_SPOT);
+  assert.deepEqual(removed.adminTeamIds, ['you']);
+  assert.ok(removeProblem(removed, other.id));
+  assert.ok(removeProblem(removed, 'you'));
+  assert.equal(removeProblem(removed, league.teams[2].id), undefined);
+});
+
+test('league invite codes are stable and the demo league keeps DEMO', () => {
+  assert.equal(leagueInviteCode(DEMO_LEAGUE), 'DEMO');
+  const a = makeLeague({ name: 'A', teamCount: 4, format: 'fullYear', playoffTeams: 2 }, 'league-a', 'X');
+  assert.equal(leagueInviteCode(a), leagueInviteCode(a));
+  assert.match(leagueInviteCode(a), /^[A-Z0-9]{6}$/);
 });
