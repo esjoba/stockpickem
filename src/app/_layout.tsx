@@ -63,6 +63,7 @@ export default function RootLayout() {
             <Stack.Screen name="league/[id]/draft" />
             <Stack.Screen name="league/[id]/scoring" />
             <Stack.Screen name="stock/[symbol]" />
+            <Stack.Screen name="team/[id]" />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="signin" />

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable } from 'react-native';
 
-import { Card, Divider, Points, Row, Stack, Text, layout, pts, record } from '@/design';
+import { Card, Divider, Icon, Points, Row, Stack, Text, icon, layout, motion, pts, record } from '@/design';
 import { formatLine, isAdmin, playoffLine, teamById } from '@/game/league';
 import { standings, weekMatchups } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
@@ -41,6 +41,7 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
                 Score
               </Text>
             </Stack>
+            <Stack width={icon.small} />
           </Row>
           {table.map((r, i) => {
             const team = teamById(league, r.teamId);
@@ -61,6 +62,12 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
                 ) : i > 0 ? (
                   <Divider />
                 ) : null}
+                <Pressable
+                  onPress={() => router.push(`/team/${team.id}?league=${league.id}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${team.name}, ${record(r.wins, r.losses, r.ties)}, ${pts(r.pointsFor)} points. See its stocks and weeks`}
+                  style={({ pressed }) => ({ opacity: pressed ? motion.pressedOpacity : 1 })}
+                >
                 <Row paddingY="sm" gap="sm">
                   <Stack width={layout.rankColumn}>
                     <Text variant="label" color={i < s.playoffTeams ? 'text' : 'textFaint'} tabular>
@@ -78,13 +85,15 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
                       {r.score.toFixed(1)}
                     </Text>
                   </Stack>
+                  <Icon name="chevronRight" color="textFaint" size="sm" />
                 </Row>
+                </Pressable>
               </Stack>
             );
           })}
         </Card>
         <Text variant="caption" color="textMuted">
-          {`Avg is points per week. Score weighs wins ${Math.round((s.scoring.winWeight ?? 0.5) * 100)}% and average points ${100 - Math.round((s.scoring.winWeight ?? 0.5) * 100)}%, and sets the order. Total points break a tie.`}
+          {`Avg is points per week. Score weighs wins ${Math.round((s.scoring.winWeight ?? 0.5) * 100)}% and average points ${100 - Math.round((s.scoring.winWeight ?? 0.5) * 100)}%, and sets the order. Total points break a tie. Tap a team to see how it scored.`}
         </Text>
       </Stack>
 
@@ -100,18 +109,18 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
                   {i > 0 ? <Divider /> : null}
                   <Stack accessibilityLabel={`${a.name} ${pts(g.home.score.total)} points against ${b.name} ${pts(g.away.score.total)} points`}>
                     <Row paddingY="sm" gap="sm">
-                      <Stack flex shrink>
+                      <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => router.push(`/team/${a.id}?league=${league.id}`)} accessibilityRole="button" accessibilityLabel={`See how ${a.name} scored`}>
                         <TeamChip team={a} size="sm" />
-                      </Stack>
+                      </Pressable>
                       <Stack width={layout.numberColumn} align="end">
                         <Points value={g.home.score.total} />
                       </Stack>
                       <Stack width={layout.numberColumn}>
                         <Points value={g.away.score.total} align="left" />
                       </Stack>
-                      <Stack flex shrink align="end">
+                      <Pressable style={{ flex: 1, minWidth: 0, alignItems: 'flex-end' }} onPress={() => router.push(`/team/${b.id}?league=${league.id}`)} accessibilityRole="button" accessibilityLabel={`See how ${b.name} scored`}>
                         <TeamChip team={b} size="sm" align="right" />
-                      </Stack>
+                      </Pressable>
                     </Row>
                   </Stack>
                 </Stack>

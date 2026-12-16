@@ -16,6 +16,7 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/replay/, 'Last week, replayed'],
   [/^\/swap/, 'Swap a stock'],
   [/^\/leaderboard/, 'Leaderboard'],
+  [/^\/team\//, 'Team scores'],
   [/^\/send-invite/, 'Invite a friend'],
   [/^\/league\/[^/]+\/draft/, 'Draft'],
   [/^\/league\/[^/]+\/scoring/, 'Scoring'],

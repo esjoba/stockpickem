@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
+import { Pressable } from 'react-native';
 
-import { Avatar, Card, Divider, Points, Row, Screen, Stack, Text, TopBar, layout } from '@/design';
+import { Avatar, Card, Divider, Icon, Points, Row, Screen, Stack, Text, TopBar, icon, layout, motion, pts } from '@/design';
 import { useGameClock } from '@/game/clock';
 import { initialsOf } from '@/game/myTeams';
 import { leaderboard, leaderboardSeason } from '@/game/publicGame';
@@ -23,7 +24,7 @@ export default function LeaderboardScreen() {
         <Text color="textMuted">
           {done === 0
             ? `The ${season} season hasn't played a week yet.`
-            : `${rows.length} teams after ${done} ${done === 1 ? 'week' : 'weeks'}${phase.kind === 'offseason' ? ', final' : ''}. Every public team picks from the whole S&P 500 within the sector spots.`}
+            : `${rows.length} teams after ${done} ${done === 1 ? 'week' : 'weeks'}${phase.kind === 'offseason' ? ', final' : ''}. Every public team picks from the whole S&P 500 within the sector spots. Tap a team to see how it scored.`}
         </Text>
         <Card padding="md" gap="none">
           <Row gap="md" paddingY="xs">
@@ -47,10 +48,17 @@ export default function LeaderboardScreen() {
                 Points
               </Text>
             </Stack>
+            <Stack width={icon.small} />
           </Row>
           {rows.map((r) => (
             <Stack key={r.id}>
               <Divider />
+              <Pressable
+                onPress={() => router.push(`/team/${r.id}`)}
+                accessibilityRole="button"
+                accessibilityLabel={`${r.name}, ${pts(r.total)} points. See its stocks and weeks`}
+                style={({ pressed }) => ({ opacity: pressed ? motion.pressedOpacity : 1 })}
+              >
               <Row gap="md" paddingY="sm">
                 <Stack width={layout.rankColumn}>
                   <Text variant="label" color={r.isUser ? 'accentText' : 'textMuted'} tabular>
@@ -72,7 +80,9 @@ export default function LeaderboardScreen() {
                 <Stack width={layout.numberColumn} align="end">
                   <Points value={r.weeksPlayed > 0 ? r.total : null} />
                 </Stack>
+                <Icon name="chevronRight" color="textFaint" size="sm" />
               </Row>
+              </Pressable>
             </Stack>
           ))}
         </Card>

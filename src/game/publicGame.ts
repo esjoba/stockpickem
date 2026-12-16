@@ -116,6 +116,19 @@ export interface LeaderboardRow {
 
 const boards = new Map<string, LeaderboardRow[]>();
 
+/** A computer player on the public leaderboard, by id. */
+export function fieldPlayer(id: string): { id: string; name: string; manager: string } | undefined {
+  return FIELD.find((p) => p.id === id);
+}
+
+/** A computer player's roster for a season. It starts the first ten every week. */
+export function fieldRoster(market: MarketData, season: number, id: string): string[] {
+  const p = FIELD.find((f) => f.id === id);
+  if (!p) return [];
+  const board = draftBoard(market, season, PUBLIC_SCORING);
+  return fillRoster(strategyRanking(board, p.strategy, `public:${p.id}:${season}`));
+}
+
 /** The public leaderboard for a season, up to `now`. */
 export function leaderboard(market: MarketData, season: number, now: Date, mine?: PublicTeamSave): LeaderboardRow[] {
   const finals = seasonWeeks(season).filter((w) => weekStatus(w, now) === 'final');
@@ -123,9 +136,8 @@ export function leaderboard(market: MarketData, season: number, now: Date, mine?
   const hit = boards.get(key);
   if (hit) return hit;
 
-  const board = draftBoard(market, season, PUBLIC_SCORING);
   const rows: LeaderboardRow[] = FIELD.map((p) => {
-    const roster = fillRoster(strategyRanking(board, p.strategy, `public:${p.id}:${season}`));
+    const roster = fieldRoster(market, season, p.id);
     const starters = roster.slice(0, PUBLIC_RULES.starters);
     let total = 0;
     let lastWeek: number | null = null;
