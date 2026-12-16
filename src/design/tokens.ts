@@ -169,9 +169,15 @@ export const layout = {
   avatar: { sm: 28, md: 40, lg: 56 },
   /** Width of the ticker badge in a stock row. */
   tickerBadge: 56,
+  /** A company's logo at the start of a stock row. */
+  companyLogo: 40,
   /** Fixed numeric columns in tables. */
   numberColumn: 72,
   wideNumberColumn: 88,
+  /** The Move, Start and Bench button at the end of a lineup row. */
+  moveButton: 84,
+  /** A week's points at the end of a lineup row. */
+  pointsColumn: 52,
   rankColumn: 32,
   recordColumn: 68,
   /** Width of the star and Draft button at the end of a draft row. */
@@ -186,8 +192,6 @@ export const layout = {
   /** Thin bars such as sector use. */
   meterHeight: 6,
   gradeBadge: 34,
-  /** Width of one sector's use meter on a team card. */
-  sectorMeter: 64,
   tabBarHeight: 60,
   /** The dropdown the team picker opens. */
   menuWidth: 320,

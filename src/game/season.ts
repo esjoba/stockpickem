@@ -11,6 +11,7 @@ import { playoffWeeks } from '@/domain/rules';
 import { regularSeasonPairs } from '@/domain/schedule';
 import { lineupPoints, outcome, type LineupPoints } from '@/domain/points';
 import { rosterAt } from '@/domain/roster';
+import { defaultStarters, starterCaps } from '@/domain/lineup';
 import { addDays, type DateStr } from '@/domain/time';
 import type { SeasonSave } from '@/state/store';
 
@@ -182,7 +183,7 @@ export function startersFor(ctx: SeasonContext, teamId: string, week: number): s
         bestWeek = w;
       }
     }
-    return best ?? roster.slice(0, n);
+    return best ?? defaultStarters(roster, n, starterCaps(ctx.league.settings));
   }
   if (team.strategy === 'momentum' || team.strategy === 'contrarian') {
     const monday = ctx.weeks[week - 1]?.monday ?? ctx.market.asOf;
