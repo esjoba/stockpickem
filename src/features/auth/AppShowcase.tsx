@@ -64,7 +64,6 @@ const SLIDES: Slide[] = [
         them={{ name: "Sam's Squad", initials: 'SS', color: 'coral', daily: THEIRS }}
         days={DAYS}
         dayMs={DAY_MS}
-        hideResult
       />
     ),
   },
