@@ -251,3 +251,12 @@ export function matchDaily(market: MarketData, match: PublicMatch): { me: number
   const run = (side: PublicSide) => dailyTotals(market, side.starters, days, PUBLIC_SCORING, side.hero).map((v) => v ?? 0);
   return { me: run(match.me), opponent: run(match.opponent), days };
 }
+
+/** Public teams whose name or manager matches a search, for inviting them to a league. */
+export function searchPublicTeams(query: string, limit = 6): Array<{ id: string; name: string; manager: string }> {
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+  return FIELD.filter((p) => p.name.toLowerCase().includes(q) || p.manager.toLowerCase().includes(q))
+    .slice(0, limit)
+    .map(({ id, name, manager }) => ({ id, name, manager }));
+}

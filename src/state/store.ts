@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { Pick } from '@/domain/draft';
 import type { Profile } from '@/auth/types';
-import type { League } from '@/game/league';
+import type { League, LeagueEdits } from '@/game/league';
 import type { ScoringSettings } from '@/domain/points';
 import { recordTransaction, type Trade, type Transaction } from '@/domain/roster';
 
@@ -57,6 +57,8 @@ export interface AppState {
   activeTeam?: string;
   /** Scoring a league admin has changed, by league id. */
   leagueScoring: Record<string, ScoringSettings>;
+  /** Everything else a league admin has changed, by league id. */
+  leagueEdits: Record<string, LeagueEdits>;
   /** The user's own team name in a league, where they renamed it, by league id. */
   teamNames: Record<string, string>;
   /** The signed-in player, if any. */
@@ -77,7 +79,7 @@ export interface AppState {
 
 const STORAGE_KEY = 'stockpickem:v1';
 
-let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, teamNames: {}, leagues: [], createdLeagues: [], practiceWeeks: {}, onboarded: false };
+let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagueEdits: {}, teamNames: {}, leagues: [], createdLeagues: [], practiceWeeks: {}, onboarded: false };
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -106,6 +108,7 @@ export async function hydrate() {
     state = { hydrated: true, clock: saved.clock ?? 'live', seasons: saved.seasons ?? {}, publicTeam: saved.publicTeam,
       activeTeam: saved.activeTeam,
       leagueScoring: saved.leagueScoring ?? {},
+      leagueEdits: saved.leagueEdits ?? {},
       teamNames: saved.teamNames ?? {},
       profile: saved.profile,
       leagues: saved.leagues ?? [],
@@ -255,6 +258,10 @@ export const actions = {
       else delete next[leagueId];
       return { ...s, practiceWeeks: next };
     });
+  },
+  /** Merges an admin's change into the league's edits. */
+  editLeague(leagueId: string, patch: LeagueEdits) {
+    update((s) => ({ ...s, leagueEdits: { ...s.leagueEdits, [leagueId]: { ...s.leagueEdits[leagueId], ...patch } } }));
   },
   /** Renames the user's team in a league. */
   renameLeagueTeam(leagueId: string, name: string) {
