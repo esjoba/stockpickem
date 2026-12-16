@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { Pick } from '@/domain/draft';
 import type { Profile } from '@/auth/types';
-import type { League } from '@/game/league';
+import type { League, LeagueEdits } from '@/game/league';
 import type { ScoringSettings } from '@/domain/points';
 import { recordTransaction, type Trade, type Transaction } from '@/domain/roster';
 
@@ -57,6 +57,8 @@ export interface AppState {
   activeTeam?: string;
   /** Scoring a league admin has changed, by league id. */
   leagueScoring: Record<string, ScoringSettings>;
+  /** Everything else a league admin has changed, by league id. */
+  leagueEdits: Record<string, LeagueEdits>;
   /** The signed-in player, if any. */
   profile?: Profile;
   /** Leagues the player belongs to. */
@@ -69,7 +71,7 @@ export interface AppState {
 
 const STORAGE_KEY = 'stockpickem:v1';
 
-let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagues: [], createdLeagues: [], onboarded: false };
+let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagueEdits: {}, leagues: [], createdLeagues: [], onboarded: false };
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -98,6 +100,7 @@ export async function hydrate() {
     state = { hydrated: true, clock: saved.clock ?? 'live', seasons: saved.seasons ?? {}, publicTeam: saved.publicTeam,
       activeTeam: saved.activeTeam,
       leagueScoring: saved.leagueScoring ?? {},
+      leagueEdits: saved.leagueEdits ?? {},
       profile: saved.profile,
       leagues: saved.leagues ?? [],
       createdLeagues: saved.createdLeagues ?? [],
@@ -236,6 +239,10 @@ export const actions = {
       else delete next[leagueId];
       return { ...s, leagueScoring: next };
     });
+  },
+  /** Merges an admin's change into the league's edits. */
+  editLeague(leagueId: string, patch: LeagueEdits) {
+    update((s) => ({ ...s, leagueEdits: { ...s.leagueEdits, [leagueId]: { ...s.leagueEdits[leagueId], ...patch } } }));
   },
   resetPublicTeam() {
     update((s) => ({ ...s, publicTeam: undefined }));

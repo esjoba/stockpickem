@@ -210,6 +210,8 @@ export const layout = {
   menuWidth: 320,
   /** The number between a stepper's minus and plus. */
   stepperValue: 56,
+  /** A stepper value as wide as a time of day, "19:30". */
+  stepperValueWide: 72,
   /** The chart a matchup replay draws. */
   raceHeight: 180,
   /** Chart axes: the y labels' column, and the size of one axis label. */
