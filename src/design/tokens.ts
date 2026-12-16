@@ -232,6 +232,14 @@ export const layout = {
   matchMiddle: 44,
   /** A head-to-head row, so empty and full cells line up. */
   matchRow: 76,
+  /** A column chart's bars: never wider than this, with a rounded data end. */
+  barMaxWidth: 24,
+  barRadius: 4,
+  /** Room between columns and around the hover card of a column chart. */
+  barGap: 2,
+  chartTooltipWidth: 200,
+  /** An award's medal disc. */
+  awardBadge: 44,
   /** The app window in the sign-in showcase. */
   showcaseWindow: { width: 380, height: 456 },
 } as const;

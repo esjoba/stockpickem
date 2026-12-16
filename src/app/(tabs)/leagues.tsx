@@ -7,7 +7,9 @@ import { useNavLabels } from '@/game/navLabels';
 import { useLeague } from '@/game/useLeague';
 import { useAppState } from '@/state/store';
 import { LeagueCard } from '@/features/league/LeagueCard';
-import { LeagueStocksView } from '@/features/league/LeagueStocksView';
+import { DraftTabView } from '@/features/league/DraftTabView';
+import { InsightsView } from '@/features/league/InsightsView';
+import { LeagueSettingsView } from '@/features/league/LeagueSettingsView';
 import { LeagueTableView } from '@/features/league/LeagueTableView';
 import { SeasonClockCard } from '@/features/SeasonClockCard';
 
@@ -17,7 +19,7 @@ export default function LeaguesScreen() {
   return leagueId ? <LeagueTab key={leagueId} leagueId={leagueId} /> : <NoLeague />;
 }
 
-type Tab = 'table' | 'stocks';
+type Tab = 'table' | 'draft' | 'insights' | 'settings';
 
 function LeagueTab({ leagueId }: { leagueId: string }) {
   const view = useLeague(leagueId);
@@ -30,7 +32,9 @@ function LeagueTab({ leagueId }: { leagueId: string }) {
       <Tabs<Tab>
         tabs={[
           { value: 'table', label: 'Table' },
-          { value: 'stocks', label: 'Stocks' },
+          { value: 'draft', label: 'Draft' },
+          { value: 'insights', label: 'Insights' },
+          { value: 'settings', label: 'Settings' },
         ]}
         value={tab}
         onChange={setTab}
@@ -38,16 +42,12 @@ function LeagueTab({ leagueId }: { leagueId: string }) {
     </Stack>
   );
 
-  if (tab === 'stocks') {
-    return (
-      <Screen header={header} scroll={false}>
-        <LeagueStocksView view={view} />
-      </Screen>
-    );
-  }
   return (
     <Screen header={header}>
-      <LeagueTableView view={view} />
+      {tab === 'table' ? <LeagueTableView view={view} /> : null}
+      {tab === 'draft' ? <DraftTabView view={view} /> : null}
+      {tab === 'insights' ? <InsightsView view={view} /> : null}
+      {tab === 'settings' ? <LeagueSettingsView view={view} /> : null}
     </Screen>
   );
 }

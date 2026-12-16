@@ -285,6 +285,17 @@ export function toggleAdmin(league: League, teamId: string): string[] {
   return next.length ? next : league.adminTeamIds;
 }
 
+/** The draft room opens this long before the draft starts. */
+export const DRAFT_ROOM_OPENS_MS = 10 * 60 * 1000;
+
+/**
+ * When managers can go into the draft room: ten minutes before the draft
+ * starts, or now when no time is set.
+ */
+export function draftRoomOpensAt(draftAt: number | undefined): number | undefined {
+  return draftAt === undefined ? undefined : draftAt - DRAFT_ROOM_OPENS_MS;
+}
+
 export function teamById(league: League, id: string): Team {
   const t = league.teams.find((x) => x.id === id);
   if (!t) throw new Error(`Unknown team ${id}`);
