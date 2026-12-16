@@ -11,7 +11,7 @@ import { useLeague } from '@/game/useLeague';
 
 type Tab = 'matchup' | 'team' | 'stocks' | 'league';
 
-export default function LeagueScreen() {
+function LeagueScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const view = useLeague(id);
   const [tab, setTab] = useState<Tab>('matchup');
@@ -62,4 +62,10 @@ export default function LeagueScreen() {
       {tab === 'league' ? <LeagueTableView view={view} /> : null}
     </Screen>
   );
+}
+
+/** The tab bar keeps this screen mounted, so start fresh for each id. */
+export default function LeagueScreenKeyed() {
+  const p = useLocalSearchParams<{ id?: string }>();
+  return <LeagueScreen key={p.id ?? ''} />;
 }

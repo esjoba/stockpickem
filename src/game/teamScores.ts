@@ -11,8 +11,8 @@ import type { PublicTeamSave } from '@/state/store';
 
 import { teamById } from './league';
 import { initialsOf } from './myTeams';
-import { PUBLIC_RULES, PUBLIC_SCORING, fieldPlayer, fieldRoster, leaderboardSeason, publicStarters } from './publicGame';
-import { startersFor, weekStatus, type SeasonContext } from './season';
+import { PUBLIC_RULES, PUBLIC_SCORING, fieldPlayer, fieldRoster, leaderboardSeason, publicHero, publicStarters } from './publicGame';
+import { heroOf, startersFor, weekStatus, type SeasonContext } from './season';
 
 export interface ScoredTeam {
   name: string;
@@ -28,6 +28,8 @@ export interface ScoredTeam {
   played: SeasonWeek[];
   /** The starters in a week, or none if the team did not play it. */
   startersIn: (week: SeasonWeek) => string[];
+  /** The week's hero, whose points count extra. */
+  heroIn: (week: SeasonWeek, starters: string[]) => string | undefined;
 }
 
 function playedWeeks(season: number, now: Date): SeasonWeek[] {
@@ -57,12 +59,13 @@ export function publicScoredTeam(
         const k = weekKey(season, w.week);
         return k < mine.startWeek ? [] : publicStarters(mine, k);
       },
+      heroIn: (w, starters) => publicHero(mine, weekKey(season, w.week), starters),
     };
   }
   const p = fieldPlayer(id);
   if (!p) return undefined;
   const starters = fieldRoster(market, season, id).slice(0, PUBLIC_RULES.starters);
-  return { ...base, name: p.name, manager: p.manager, initials: initialsOf(p.name), color: 'indigo', isUser: false, startersIn: () => starters };
+  return { ...base, name: p.name, manager: p.manager, initials: initialsOf(p.name), color: 'indigo', isUser: false, startersIn: () => starters, heroIn: () => starters[0] };
 }
 
 /** A team in a league season. */
@@ -80,6 +83,7 @@ export function leagueScoredTeam(ctx: SeasonContext, now: Date, teamId: string):
     scoring: ctx.league.settings.scoring,
     played: ctx.draft.status === 'complete' ? playedWeeks(ctx.season, now) : [],
     startersIn: (w) => startersFor(ctx, teamId, w.week),
+    heroIn: (w, starters) => heroOf(ctx, teamId, w.week, starters),
   };
 }
 
@@ -111,7 +115,7 @@ export function scoreRange(market: MarketData, team: ScoredTeam, from: number, t
       weeks.push({ week: w.week, total: null });
       continue;
     }
-    const score = lineupPoints(market, starters, w.days, team.scoring);
+    const score = lineupPoints(market, starters, w.days, team.scoring, team.heroIn(w, starters));
     weeks.push({ week: w.week, total: score.total });
     total += score.total ?? 0;
     for (const p of score.parts) {
