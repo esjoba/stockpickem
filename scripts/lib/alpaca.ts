@@ -6,8 +6,29 @@
  * whose network proxy adds them.
  */
 const BASE = 'https://data.alpaca.markets/v2/stocks/bars';
+const SNAPSHOTS = 'https://data.alpaca.markets/v2/stocks/snapshots';
 const PAGE_LIMIT = 10_000;
 const MAX_RETRIES = 5;
+
+/**
+ * Alpaca's free plan allows 200 requests a minute per account. Every request
+ * here waits for a slot in a rolling minute, with room to spare for the other
+ * job if both run in the same minute.
+ */
+export const REQUESTS_PER_MINUTE = 150;
+const sent: number[] = [];
+
+async function slot(): Promise<void> {
+  for (;;) {
+    const now = Date.now();
+    while (sent.length && now - sent[0] >= 60_000) sent.shift();
+    if (sent.length < REQUESTS_PER_MINUTE) {
+      sent.push(now);
+      return;
+    }
+    await sleep(60_000 - (now - sent[0]) + 50);
+  }
+}
 
 export interface AlpacaBar {
   /** Bar start time, ISO. Daily bars start at midnight New York time. */
@@ -30,12 +51,15 @@ function headers(): Record<string, string> {
   return id && secret ? { 'APCA-API-KEY-ID': id, 'APCA-API-SECRET-KEY': secret } : {};
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+function sleep(ms: number) {
+  return new Promise((r) => setTimeout(r, ms));
+}
 
-async function getPage(url: string): Promise<BarsResponse> {
+async function getJson<T>(url: string): Promise<T> {
   for (let attempt = 0; ; attempt++) {
+    await slot();
     const res = await fetch(url, { headers: headers() });
-    if (res.ok) return (await res.json()) as BarsResponse;
+    if (res.ok) return (await res.json()) as T;
     const retryable = res.status === 429 || res.status >= 500;
     if (!retryable || attempt >= MAX_RETRIES) {
       throw new Error(`Alpaca ${res.status}: ${(await res.text()).slice(0, 300)}`);
@@ -72,7 +96,7 @@ export async function dailyBars(
       sort: 'asc',
     });
     if (token) params.set('page_token', token);
-    const page = await getPage(`${BASE}?${params}`);
+    const page = await getJson<BarsResponse>(`${BASE}?${params}`);
     for (const [symbol, bars] of Object.entries(page.bars ?? {})) {
       const list = out.get(symbol) ?? [];
       list.push(...bars);
@@ -91,5 +115,24 @@ export async function dailyBars(
       if (bars?.length) out.set(s, bars);
     }
   }
+  return out;
+}
+
+export interface AlpacaSnapshot {
+  latestTrade?: { t: string; p: number } | null;
+  dailyBar?: AlpacaBar | null;
+}
+
+/**
+ * The latest trade and today's bar for many symbols, from the IEX feed, which
+ * the free plan has in real time (the consolidated feed is 15 minutes late).
+ * Prices are as traded, not adjusted.
+ */
+export async function snapshots(symbols: readonly string[]): Promise<Record<string, AlpacaSnapshot>> {
+  const params = new URLSearchParams({ symbols: symbols.join(','), feed: 'iex' });
+  const body = await getJson<Record<string, AlpacaSnapshot | null> & { snapshots?: Record<string, AlpacaSnapshot | null> }>(`${SNAPSHOTS}?${params}`);
+  const all = body.snapshots ?? body;
+  const out: Record<string, AlpacaSnapshot> = {};
+  for (const [symbol, snap] of Object.entries(all)) if (snap && typeof snap === 'object') out[symbol] = snap as AlpacaSnapshot;
   return out;
 }

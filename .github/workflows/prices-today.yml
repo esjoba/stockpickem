@@ -1,0 +1,57 @@
+# Publishes today's S&P 500 prices to the `data` branch every 15 minutes while
+# New York trades, so live weeks score during the day. The nightly Prices
+# workflow then replaces the branch with the day's official bars.
+name: Prices today
+
+on:
+  schedule:
+    # Every 15 minutes, 13:00 to 21:59 UTC on weekdays: New York's 9:30 to 16:30
+    # in summer and in winter. The script itself skips when the market is shut.
+    - cron: '*/15 13-21 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Shares the nightly job's group, so the two never write the branch at once.
+concurrency:
+  group: prices
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Download today's prices
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: npx tsx scripts/sync-intraday.ts --data data
+
+      - name: Publish to the data branch
+        working-directory: data
+        run: |
+          git add -A prices
+          if git diff --cached --quiet; then
+            echo "No change."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Prices so far today, $(node -p "require('./prices/today.json').updatedAt")"
+          git push -q origin HEAD:data

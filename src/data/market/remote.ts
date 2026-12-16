@@ -7,7 +7,18 @@
  */
 import type { DateStr } from '@/domain/time';
 
-import { BENCHMARK_TICKER, PRICE_FILE_VERSION, manifestPath, sharesPath, yearPath, type PriceManifest, type PriceYearFile, type SharesFile } from './priceFile';
+import {
+  BENCHMARK_TICKER,
+  PRICE_FILE_VERSION,
+  manifestPath,
+  sharesPath,
+  todayPath,
+  yearPath,
+  type PriceManifest,
+  type PriceYearFile,
+  type SharesFile,
+  type TodayFile,
+} from './priceFile';
 import { BENCHMARK_SYMBOL, makeSeries, type DailyBar, type MarketData, type PriceSeries } from './types';
 
 /**
@@ -22,11 +33,16 @@ export class RemoteMarket implements MarketData {
   readonly id: string;
   private readonly cache = new Map<string, PriceSeries>();
 
+  /**
+   * `today` adds the day being traded, its latest prices as the close so far,
+   * when it comes after the last day in the year files.
+   */
   constructor(
     private readonly files: readonly PriceYearFile[],
     asOf: DateStr,
     version: string,
     private readonly shareCounts: Readonly<Record<string, number>> = {},
+    private readonly today?: TodayFile,
   ) {
     this.asOf = asOf;
     this.id = `alpaca:${version}:${files.map((f) => f.year).join(',')}:${asOf}`;
@@ -34,7 +50,7 @@ export class RemoteMarket implements MarketData {
 
   /** The same data, seen from an earlier day: nothing after `asOf` is visible. */
   clip(asOf: DateStr, version: string): RemoteMarket {
-    return new RemoteMarket(this.files, asOf < this.asOf ? asOf : this.asOf, version, this.shareCounts);
+    return new RemoteMarket(this.files, asOf < this.asOf ? asOf : this.asOf, version, this.shareCounts, this.today);
   }
 
   private build(ticker: string, label: string): PriceSeries {
@@ -49,6 +65,9 @@ export class RemoteMarket implements MarketData {
         if (b) bars.push({ d, o: b[0], c: b[1] });
       }
     }
+    const t = this.today?.bars[ticker];
+    const last = bars[bars.length - 1]?.d ?? '';
+    if (t && this.today!.day <= this.asOf && this.today!.day > last) bars.push({ d: this.today!.day, o: t[0], c: t[1] });
     return makeSeries(label, bars);
   }
 
@@ -89,6 +108,17 @@ export async function fetchManifest(): Promise<PriceManifest> {
 
 export async function fetchYear(year: number): Promise<PriceYearFile> {
   return getJson<PriceYearFile>(yearPath(year));
+}
+
+/** Today's prices so far, or undefined outside market hours, when the file is gone. */
+export async function fetchToday(): Promise<TodayFile | undefined> {
+  try {
+    // A fresh query each time, past caches in between.
+    const t = await getJson<TodayFile>(`${todayPath()}?t=${Date.now()}`);
+    return t.version === PRICE_FILE_VERSION ? t : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Share counts, or none when the file is missing or unreadable: they only add market value. */

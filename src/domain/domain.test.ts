@@ -9,7 +9,7 @@ import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch,
 import { completeDraft, draftOrder, editableWeek, matchupFor, ownersAt, practiceFor, practiceMondayNow, rosterFor, seasonContext, standings, weekMatchups } from '@/game/season';
 import { EMPTY_SEASON } from '@/state/store';
 
-import { gameWeekMonday, isTradingDay, lastClosedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
+import { gameWeekMonday, isTradingDay, lastClosedTradingDay, lastOpenedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
 import { checkPick, checkSwap, sectorCounts, snakeOrder } from './draft';
 import { DEFAULT_SETTINGS } from './rules';
 import { bracketSeeds, roundRobin } from './schedule';
@@ -184,6 +184,20 @@ test('real price files read into a market and clip to a day', async () => {
   assert.equal(earlier.series('AAPL').bars.length, 2);
   assert.equal(earlier.asOf, '2025-12-31');
   assert.equal(m.series('MSFT').bars.length, 0);
+
+  // Today's prices so far join as the last day, until the year file has it.
+  const today = { version: 1, day: '2026-01-06', updatedAt: '2026-01-06T17:00:00Z', bars: { AAPL: [104, 110] as [number, number] } };
+  const live = new RemoteMarket(files, '2026-01-06', 'v2', {}, today);
+  assert.deepEqual(live.series('AAPL').bars.at(-1), { d: '2026-01-06', o: 104, c: 110 });
+  assert.equal(live.clip('2026-01-05', 'v2').series('AAPL').bars.length, 3);
+  assert.equal(new RemoteMarket(files, '2026-01-05', 'v2', {}, { ...today, day: '2026-01-05' }).series('AAPL').bars.length, 3);
+});
+
+test('the market day turns at the New York open', () => {
+  assert.equal(lastOpenedTradingDay(new Date('2026-12-17T14:00:00Z')), '2026-12-16');
+  assert.equal(lastOpenedTradingDay(new Date('2026-12-17T14:30:00Z')), '2026-12-17');
+  assert.equal(lastClosedTradingDay(new Date('2026-12-17T14:30:00Z')), '2026-12-16');
+  assert.equal(lastOpenedTradingDay(new Date('2026-12-19T12:00:00Z')), '2026-12-18');
 });
 
 test('transactions apply from their week on', () => {

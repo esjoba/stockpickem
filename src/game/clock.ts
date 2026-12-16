@@ -10,17 +10,20 @@ import { useEffect, useMemo, useState } from 'react';
 import { SimulatedMarket } from '@/data/market/simulated';
 import { remoteMarketAt, usePriceStatus } from '@/data/market/source';
 import type { MarketData } from '@/data/market/types';
-import { lastClosedTradingDay, phaseAt, type SeasonPhase } from '@/domain/calendar';
+import { lastClosedTradingDay, lastOpenedTradingDay, phaseAt, type SeasonPhase } from '@/domain/calendar';
 import { useAppState, type ClockMode } from '@/state/store';
 
 export const DEMO_NOW = new Date('2026-06-10T21:30:00Z');
 
 const markets = new Map<string, MarketData>();
 
-/** Real prices when they are loaded, simulated ones until then. */
+/**
+ * Real prices when they are loaded, simulated ones until then. Real prices
+ * include the day being traded, its latest prices as the close so far.
+ */
 export function marketAt(now: Date): MarketData {
   const asOf = lastClosedTradingDay(now);
-  const remote = remoteMarketAt(asOf);
+  const remote = remoteMarketAt(lastOpenedTradingDay(now));
   if (remote) {
     const hit = markets.get(remote.id);
     if (hit) return hit;

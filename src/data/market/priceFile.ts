@@ -57,3 +57,22 @@ export interface SharesFile {
 export function sharesPath(): string {
   return 'prices/shares.json';
 }
+
+/**
+ * Today's prices while New York trades, written every 15 minutes by the
+ * intraday job: each stock's open and its latest trade as the close so far.
+ * The nightly job replaces it with the day's official bar in the year file.
+ */
+export interface TodayFile {
+  version: number;
+  /** The New York trading day. */
+  day: DateStr;
+  /** When the prices were fetched, as an ISO time. */
+  updatedAt: string;
+  /** Each symbol's [open, latest]. */
+  bars: Record<string, [number, number]>;
+}
+
+export function todayPath(): string {
+  return 'prices/today.json';
+}

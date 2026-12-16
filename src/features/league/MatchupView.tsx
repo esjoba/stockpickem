@@ -23,6 +23,7 @@ import {
   type WeekRef,
 } from '@/design';
 import { seasonWeeks, type SeasonWeek } from '@/domain/calendar';
+import { newYorkTime } from '@/domain/time';
 import { teamById, userTeam } from '@/game/league';
 import { champion, firstPlayableSeason, matchupFor, rosterFor, seasonContext, standings, weekStatus, type Matchup, type SeasonContext } from '@/game/season';
 import { getSeason, useAppState } from '@/state/store';
@@ -141,7 +142,9 @@ function baseStatusLine(view: LeagueView, w: SeasonWeek, m: Matchup): string | n
   }
   if (m.status === 'live') {
     const counted = w.days.filter((d) => d <= view.market.asOf).length;
-    return counted === 0 ? 'Scores start at the New York open.' : `${counted} of ${w.days.length} trading days counted.`;
+    if (counted === 0) return 'Scores start at the New York open.';
+    const trading = view.now.getTime() < newYorkTime(view.market.asOf, 16).getTime();
+    return `${counted} of ${w.days.length} trading days counted${trading ? ", today's at the latest prices, updated every 15 minutes" : ''}.`;
   }
   return null;
 }

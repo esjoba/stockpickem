@@ -197,6 +197,13 @@ export function lastClosedTradingDay(now: Date): DateStr {
   return d;
 }
 
+/** The last trading day whose New York open has happened by `now`: today once trading starts. */
+export function lastOpenedTradingDay(now: Date): DateStr {
+  let d = addDays(now.toISOString().slice(0, 10), 1);
+  while (!(isTradingDay(d) && newYorkTime(d, 9, 30).getTime() <= now.getTime())) d = addDays(d, -1);
+  return d;
+}
+
 export function isSameDate(a: Date, b: DateStr): boolean {
   return a.getTime() === parseDate(b).getTime();
 }
