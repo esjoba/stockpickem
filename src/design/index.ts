@@ -33,6 +33,7 @@ export { BarStrip, type BarStripProps } from './components/BarStrip';
 export { KeyValue, type KeyValueProps } from './components/KeyValue';
 export { Points, type PointsProps } from './components/Points';
 export { Menu, type MenuItem, type MenuProps } from './components/Menu';
+export { WeekCalendar, type CalendarWeek, type WeekCalendarProps } from './components/WeekCalendar';
 export { Stepper, type StepperProps } from './components/Stepper';
 export { RaceChart, axisTicks, valueAt, type RaceChartProps, type RaceSeries } from './components/RaceChart';
 export { Quote, type QuoteProps } from './components/Quote';

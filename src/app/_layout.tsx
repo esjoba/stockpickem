@@ -54,16 +54,6 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="onboarding" />
             <Stack.Screen name="replay" />
-            <Stack.Screen name="swap" />
-            <Stack.Screen name="leaderboard" />
-            <Stack.Screen name="send-invite" />
-            <Stack.Screen name="create-league" />
-            <Stack.Screen name="join-league" />
-            <Stack.Screen name="league/[id]/index" />
-            <Stack.Screen name="league/[id]/draft" />
-            <Stack.Screen name="league/[id]/scoring" />
-            <Stack.Screen name="stock/[symbol]" />
-            <Stack.Screen name="team/[id]" />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="signin" />

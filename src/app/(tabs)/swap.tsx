@@ -19,7 +19,7 @@ import { StockList, type StockColumn } from '@/features/StockList';
 type Key = 'avg' | 'week' | 'ytd';
 
 /** Pick the stock that replaces one on a team, from the stocks the rules allow. */
-export default function SwapScreen() {
+function SwapScreen() {
   const { team = PUBLIC_TEAM, drop = '' } = useLocalSearchParams<{ team: string; drop: string }>();
   const clock = useGameClock();
   const app = useAppState();
@@ -166,4 +166,10 @@ export default function SwapScreen() {
       </>
     </Screen>
   );
+}
+
+/** The tab bar keeps this screen mounted, so start fresh for each team/drop. */
+export default function SwapScreenKeyed() {
+  const p = useLocalSearchParams<{ team?: string; drop?: string }>();
+  return <SwapScreen key={(p.team ?? '') + ':' + (p.drop ?? '')} />;
 }

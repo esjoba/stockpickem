@@ -54,7 +54,7 @@ function rangeStart(range: Range, asOf: string): string {
   }
 }
 
-export default function StockScreen() {
+function StockScreen() {
   const { symbol, league: leagueId } = useLocalSearchParams<{ symbol: string; league?: string }>();
   const stock = findStock(String(symbol).toUpperCase());
   const back = () => (router.canGoBack() ? router.back() : router.replace('/stocks'));
@@ -345,4 +345,10 @@ function Ownership({ leagueId, symbol }: { leagueId: string; symbol: string }) {
       <Text variant="label">{text}</Text>
     </Card>
   );
+}
+
+/** The tab bar keeps this screen mounted, so start fresh for each symbol. */
+export default function StockScreenKeyed() {
+  const p = useLocalSearchParams<{ symbol?: string }>();
+  return <StockScreen key={p.symbol ?? ''} />;
 }

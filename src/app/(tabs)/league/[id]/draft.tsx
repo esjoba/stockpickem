@@ -40,7 +40,7 @@ type Tab = 'stocks' | 'board' | 'team' | 'queue';
 type Key = 'rank' | 'avg' | 'last' | 'beat';
 type Mode = 'manual' | 'auto';
 
-export default function DraftScreen() {
+function DraftScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const view = useLeague(id, 1000);
   const app = useAppState();
@@ -356,3 +356,9 @@ function MyDraftTeam({ roster, sectorCaps, rosterSize, leagueId }: { roster: str
   );
 }
 
+
+/** The tab bar keeps this screen mounted, so start fresh for each id. */
+export default function DraftScreenKeyed() {
+  const p = useLocalSearchParams<{ id?: string }>();
+  return <DraftScreen key={p.id ?? ''} />;
+}
