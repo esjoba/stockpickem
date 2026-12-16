@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Animated, View } from 'react-native';
 
@@ -34,6 +33,7 @@ import { ColumnHeads } from '@/features/ColumnHeads';
 import { SECTOR_LABEL, SectorIcon } from '@/features/SectorIcon';
 import { StockRow } from '@/features/StockRow';
 import { useRowDrag } from './useRowDrag';
+import { openStock } from '@/features/stock/openStock';
 
 export interface LineupEditorProps {
   roster: readonly string[];
@@ -148,7 +148,7 @@ export function LineupEditor(props: LineupEditorProps) {
         handle={editable ? <DragHandle accessibilityLabel={`Drag ${s}`} handlers={drag.handlers(s)} active={drag.dragging === s} /> : undefined}
         muted={isBlocked}
         detail={isBlocked && incoming ? `${SECTOR_LABEL[getStock(incoming).sector]} full` : undefined}
-        onPress={() => router.push(`/stock/${s}${stockQuery ? `?${stockQuery}` : ''}`)}
+        onPress={() => openStock(s, stockQuery)}
         right={
           <Row gap="xs">
             <Stack width={layout.iconButton}>

@@ -23,6 +23,11 @@ export interface ButtonProps {
   loading?: boolean;
   /** For an action that loses data, such as signing out or a reset: filled red. */
   danger?: boolean;
+  /**
+   * The fill of a primary button: royal by default, or the muted green and red
+   * for buying and selling a stock. `danger` is the same as `loss`.
+   */
+  tone?: 'accent' | 'gain' | 'loss';
   /** Stretch to the parent's width. */
   block?: boolean;
   accessibilityLabel?: string;
@@ -32,7 +37,7 @@ export interface ButtonProps {
 /** react-native-web adds hover and focus to Pressable's state; native only has pressed. */
 type WebPressState = PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
 
-export function Button({ label, onPress, variant = 'primary', size = 'md', icon, disabled, loading, danger, block, accessibilityLabel, trailing }: ButtonProps) {
+export function Button({ label, onPress, variant = 'primary', size = 'md', icon, disabled, loading, danger, tone = danger ? 'loss' : 'accent', block, accessibilityLabel, trailing }: ButtonProps) {
   const filled = variant === 'primary';
   const fg = filled ? colors.onAccent : variant === 'secondary' ? colors.text : colors.accentText;
   const inert = disabled || loading;
@@ -51,8 +56,8 @@ export function Button({ label, onPress, variant = 'primary', size = 'md', icon,
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
       style={(state) => {
         const { pressed, hovered, focused } = state as WebPressState;
-        const base = filled ? (danger ? colors.loss : colors.accent) : variant === 'secondary' ? colors.surface : 'transparent';
-        const hover = filled ? (danger ? colors.text : colors.accentHover) : variant === 'secondary' ? colors.sunken : colors.accentWash;
+        const base = filled ? (tone === 'accent' ? colors.accent : colors[tone]) : variant === 'secondary' ? colors.surface : 'transparent';
+        const hover = filled ? (tone === 'accent' ? colors.accentHover : colors.text) : variant === 'secondary' ? colors.sunken : colors.accentWash;
         return {
           alignSelf: block ? 'stretch' : 'flex-start',
           minHeight: size === 'md' ? layout.hitTarget + space.xs : layout.hitTarget - space.md,

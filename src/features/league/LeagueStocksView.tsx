@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 
 import { Delta, Points, Segmented } from '@/design';
@@ -8,6 +7,7 @@ import { researchRows } from '@/game/research';
 import { ownersAt, rosterWeek } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
 import { StockList, type StockColumn } from '@/features/StockList';
+import { openStock } from '@/features/stock/openStock';
 
 type Key = 'week' | 'ytd' | 'avg';
 type Show = 'all' | 'free';
@@ -50,7 +50,7 @@ export function LeagueStocksView({ view }: { view: LeagueView }) {
       ]}
       include={include}
       detail={(s) => (owner.has(s) ? `On ${owner.get(s)}` : 'Not on a team')}
-      onPress={(s) => router.push(`/stock/${s}?league=${league.id}`)}
+      onPress={(s) => openStock(s, `league=${league.id}`)}
       extraFilter={
         <Segmented<Show>
           options={[

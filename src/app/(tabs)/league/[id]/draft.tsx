@@ -35,6 +35,7 @@ import { SectorIcon } from '@/features/SectorIcon';
 import { StockList, type StockColumn } from '@/features/StockList';
 import { StockRow } from '@/features/StockRow';
 import { actions, getSeason, useAppState } from '@/state/store';
+import { openStock } from '@/features/stock/openStock';
 
 type Tab = 'stocks' | 'board' | 'team' | 'queue';
 type Key = 'rank' | 'avg' | 'last' | 'beat';
@@ -225,7 +226,7 @@ function DraftRoom({
             { value: 'last', label: `${draft.season - 1}` },
           ]}
           include={include}
-          onPress={(s) => router.push(`/stock/${s}?league=${league.id}`)}
+          onPress={(s) => openStock(s, `league=${league.id}`)}
           muted={(s) => !checkPick(s, myRoster, taken, settings).ok}
           detail={(s) => {
             const c = checkPick(s, myRoster, taken, settings);
@@ -341,7 +342,7 @@ function MyDraftTeam({ roster, sectorCaps, rosterSize, leagueId }: { roster: str
               {i > 0 ? <Divider /> : null}
               <StockRow
                 symbol={s}
-                onPress={() => router.push(`/stock/${s}?league=${leagueId}`)}
+                onPress={() => openStock(s, `league=${leagueId}`)}
                 leading={
                   <Text variant="label" color="textFaint" tabular>
                     {i + 1}

@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
 import { useMemo } from 'react';
 
 import { Badge, Delta, Row, Screen, Stack, Text, marketValue, price } from '@/design';
 import { useGameClock } from '@/game/clock';
 import { researchRows } from '@/game/research';
 import { StockList, type StockColumn } from '@/features/StockList';
+import { openStock } from '@/features/stock/openStock';
 
 type Key = 'price' | 'week' | 'ytd' | 'cap';
 
@@ -54,7 +54,7 @@ export default function StocksScreen() {
           { value: 'price', label: 'Price' },
           { value: 'cap', label: 'Market cap' },
         ]}
-        onPress={(s) => router.push(`/stock/${s}`)}
+        onPress={(s) => openStock(s)}
         header={
           <Stack gap="xs">
             <Row justify="between">

@@ -54,6 +54,8 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="onboarding" />
             <Stack.Screen name="replay" />
+            {/* A stock opened on a wide window: transparent, so the page it came from stays beside the panel. */}
+            <Stack.Screen name="stock-panel/[symbol]" options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: colors.clear } }} />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="signin" />

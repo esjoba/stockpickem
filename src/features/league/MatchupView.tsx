@@ -30,6 +30,7 @@ import type { LeagueView } from '@/game/useLeague';
 import { HeadToHead } from '@/features/match/HeadToHead';
 
 import { TeamChip } from './TeamChip';
+import { openStock } from '@/features/stock/openStock';
 
 const KIND_LABEL = { regular: '', quarterfinal: 'Quarterfinal', semifinal: 'Semifinal', final: 'Final', third: 'Third place' } as const;
 
@@ -175,7 +176,7 @@ function MatchupCard({ view, ctx, matchup: m }: { view: LeagueView; ctx: SeasonC
       <HeadToHead
         left={{ name: me.name, detail: rec(me.id), initials: me.initials, color: me.color, mine: true, score: mine.score }}
         right={{ name: opp.name, detail: `${opp.manager}, ${rec(opp.id)}`, initials: opp.initials, color: opp.color, score: theirs.score }}
-        onStockPress={(s) => router.push(`/stock/${s}?league=${league.id}`)}
+        onStockPress={(s) => openStock(s, `league=${league.id}`)}
       />
 
       {bench.length > 0 ? (
@@ -185,7 +186,7 @@ function MatchupCard({ view, ctx, matchup: m }: { view: LeagueView; ctx: SeasonC
           </Text>
           <Row gap="sm" wrap>
             {bench.map((s) => (
-              <Pressable key={s} onPress={() => router.push(`/stock/${s}?league=${league.id}`)} accessibilityLabel={s}>
+              <Pressable key={s} onPress={() => openStock(s, `league=${league.id}`)} accessibilityLabel={s}>
                 <TickerBadge symbol={s} muted />
               </Pressable>
             ))}

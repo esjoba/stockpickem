@@ -37,6 +37,9 @@ export const colors = {
   /** The week's hero stock: its bar and filled star. Never text. */
   hero: palette.gold,
   scrim: palette.scrim,
+  scrimLight: palette.scrimLight,
+  /** No fill, for a screen that lets the one under it show through. */
+  clear: 'transparent',
   focus: palette.focus,
 } as const;
 

@@ -26,6 +26,7 @@ import {
 import type { PublicTeamSave } from "@/state/store";
 import { HeadToHead } from "./HeadToHead";
 import { MatchReplay } from "./MatchReplay";
+import { openStock } from '@/features/stock/openStock';
 
 /** The public team's heads-up this week, against a computer opponent holding none of its starters. */
 export function PublicMatchView({
@@ -83,7 +84,7 @@ export function PublicMatchView({
           color: "coral",
           score: opponent.score,
         }}
-        onStockPress={(s) => router.push(`/stock/${s}`)}
+        onStockPress={(s) => openStock(s)}
       />
 
       {status !== "upcoming" && daily.days.length > 0 ? (
