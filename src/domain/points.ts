@@ -10,7 +10,7 @@
  * League admins can change every number here.
  */
 import type { MarketData } from '@/data/market/types';
-import { STOCKS, getStock, type Sector } from '@/data/universe';
+import { SECTORS, STOCKS, getStock, type Sector } from '@/data/universe';
 
 import { periodReturn } from './scoring';
 import type { DateStr } from './time';
@@ -139,4 +139,29 @@ export function dailyTotals(
   scoring: ScoringSettings,
 ): Array<number | null> {
   return days.map((_, i) => lineupPoints(market, starters, days.slice(0, i + 1), scoring).total);
+}
+
+/** One row of a head-to-head: a sector, and each side's stock in it if it has one. */
+export interface MatchRow {
+  sector: Sector;
+  left?: LineupPoints['parts'][number];
+  right?: LineupPoints['parts'][number];
+}
+
+/**
+ * Starters face off sector by sector, the way a fantasy matchup lines up
+ * position by position. Sectors go in index order; within one the best scorer
+ * meets the best scorer, and a side with fewer stocks there leaves a gap.
+ */
+export function pairBySector(left: LineupPoints['parts'], right: LineupPoints['parts']): MatchRow[] {
+  const value = (p: LineupPoints['parts'][number]) => p.points?.total ?? -Infinity;
+  const inSector = (parts: LineupPoints['parts'], s: Sector) =>
+    parts.filter((p) => getStock(p.symbol).sector === s).sort((a, b) => value(b) - value(a));
+  const rows: MatchRow[] = [];
+  for (const sector of SECTORS) {
+    const l = inSector(left, sector);
+    const r = inSector(right, sector);
+    for (let i = 0; i < Math.max(l.length, r.length); i++) rows.push({ sector, left: l[i], right: r[i] });
+  }
+  return rows;
 }

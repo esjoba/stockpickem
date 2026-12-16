@@ -3,9 +3,6 @@ import { router } from "expo-router";
 import {
   Button,
   Card,
-  Divider,
-  Points,
-  Row,
   Stack,
   Text,
   countdown,
@@ -20,10 +17,9 @@ import {
   publicMatch,
   publicMatchWeek,
   weekLabel,
-  type PublicSide,
 } from "@/game/publicGame";
 import type { PublicTeamSave } from "@/state/store";
-import { StockRow } from "@/features/StockRow";
+import { HeadToHead } from "./HeadToHead";
 import { MatchReplay } from "./MatchReplay";
 
 /** The public team's heads-up this week, against a computer opponent holding none of its starters. */
@@ -51,6 +47,25 @@ export function PublicMatchView({
             : `You against ${opponent.name}, who started ten stocks you didn't. Public matches count for bragging rights; the leaderboard counts points.`}
         </Text>
       </Stack>
+
+      <HeadToHead
+        left={{
+          name: me.name,
+          detail: "You",
+          initials: initialsOf(me.name),
+          color: "sky",
+          mine: true,
+          score: me.score,
+        }}
+        right={{
+          name: opponent.name,
+          detail: opponent.manager,
+          initials: initialsOf(opponent.name),
+          color: "coral",
+          score: opponent.score,
+        }}
+        onStockPress={(s) => router.push(`/stock/${s}`)}
+      />
 
       {status !== "upcoming" && daily.days.length > 0 ? (
         <MatchReplay
@@ -87,34 +102,6 @@ export function PublicMatchView({
         </Card>
       ) : null}
 
-      <Lineup title="Your starters" side={me} />
-      <Lineup title={`${opponent.name} starters`} side={opponent} />
-    </Stack>
-  );
-}
-
-function Lineup({ title, side }: { title: string; side: PublicSide }) {
-  const parts = [...side.score.parts].sort(
-    (a, b) => (b.points?.total ?? -Infinity) - (a.points?.total ?? -Infinity),
-  );
-  return (
-    <Stack gap="xs">
-      <Row justify="between">
-        <Text variant="heading">{title}</Text>
-        <Points value={side.score.total} />
-      </Row>
-      <Card padding="md" gap="none">
-        {parts.map((p, i) => (
-          <Stack key={p.symbol}>
-            {i > 0 ? <Divider /> : null}
-            <StockRow
-              symbol={p.symbol}
-              onPress={() => router.push(`/stock/${p.symbol}`)}
-              right={<Points value={p.points?.total ?? null} />}
-            />
-          </Stack>
-        ))}
-      </Card>
     </Stack>
   );
 }
