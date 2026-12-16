@@ -16,7 +16,7 @@ export default function LeaderboardScreen() {
   const season = leaderboardSeason(phase);
   const rows = leaderboard(market, season, now, publicTeam);
   const done = rows[0]?.weeksPlayed ?? 0;
-  const header = <TopBar title={`Public leaderboard ${season}`} onBack={() => (router.canGoBack() ? router.back() : router.replace('/leagues'))} />;
+  const header = <TopBar title={`Public leaderboard ${season}`} />;
 
   return (
     <Screen header={header}>

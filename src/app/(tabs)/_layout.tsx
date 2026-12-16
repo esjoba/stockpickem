@@ -1,13 +1,11 @@
 import { Tabs } from 'expo-router';
+import { useWindowDimensions } from 'react-native';
 
-import { Icon, colors, font, layout, type IconName } from '@/design';
-
-function tabIcon(name: IconName) {
-  return ({ focused }: { focused: boolean }) => <Icon name={name} color={focused ? 'accentText' : 'textFaint'} />;
-}
+import { layout } from '@/design';
+import { useNavLabels } from '@/game/navLabels';
+import { NAV_TABS, NavBar } from '@/features/nav/NavBar';
 
 const DETAILS = [
-  'leaderboard',
   'team/[id]',
   'stock/[symbol]',
   'league/[id]/index',
@@ -17,33 +15,37 @@ const DETAILS = [
   'send-invite',
   'create-league',
   'join-league',
+  'new-team',
 ];
 
+/** One bar for the team picker and the tabs, named for the picked team. */
 export default function TabLayout() {
+  const { width } = useWindowDimensions();
+  const nav = useNavLabels();
+  const titles: Record<string, string> = {
+    index: nav.team,
+    match: nav.match,
+    leagues: nav.league,
+    leaderboard: 'Ranking',
+    stocks: 'Stocks',
+    settings: 'Settings',
+  };
   return (
     <Tabs
       // Back from a detail screen returns to wherever you came from.
       backBehavior="history"
+      tabBar={(props) => <NavBar {...props} teams={nav.teams} active={nav.active} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.accentText,
-        tabBarInactiveTintColor: colors.textFaint,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.line,
-          minHeight: layout.tabBarHeight,
-        },
-        tabBarLabelStyle: font('caption', '700'),
+        tabBarPosition: width >= layout.splitBreakpoint ? 'top' : 'bottom',
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Team', tabBarIcon: tabIcon('users') }} />
-      <Tabs.Screen name="match" options={{ title: 'Match', tabBarIcon: tabIcon('bolt') }} />
-      <Tabs.Screen name="leagues" options={{ title: 'Leagues', tabBarIcon: tabIcon('trophy') }} />
-      <Tabs.Screen name="stocks" options={{ title: 'Stocks', tabBarIcon: tabIcon('chart') }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: tabIcon('settings') }} />
-      {/* Detail screens: no tab of their own, but the tab bar stays. */}
+      {NAV_TABS.map(({ name }) => (
+        <Tabs.Screen key={name} name={name} options={{ title: titles[name] }} />
+      ))}
+      {/* Detail screens: no tab of their own, but the bar stays. */}
       {DETAILS.map((name) => (
-        <Tabs.Screen key={name} name={name} options={{ tabBarItemStyle: { display: 'none' } }} />
+        <Tabs.Screen key={name} name={name} />
       ))}
     </Tabs>
   );

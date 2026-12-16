@@ -5,6 +5,7 @@ import { Avatar, Card, Divider, Points, Row, Stack, Text, countdown, localMoment
 import { initialsOf, teamById, userTeam } from '@/game/league';
 import { matchupFor, standings } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
+import { actions } from '@/state/store';
 
 /** A league at a glance: where the team stands and this week's matchup. Opens the league. */
 export function LeagueCard({ view }: { view: LeagueView }) {
@@ -57,7 +58,14 @@ export function LeagueCard({ view }: { view: LeagueView }) {
   }
 
   return (
-    <Card onPress={() => router.push(`/league/${league.id}`)} accessibilityLabel={`Open ${league.name}`}>
+    <Card
+      onPress={() => {
+        // Opening a league picks your team in it, so the League tab shows it.
+        actions.setActiveTeam(league.id);
+        router.navigate('/leagues');
+      }}
+      accessibilityLabel={`Open ${league.name}`}
+    >
       <Row gap="md">
         <Avatar initials={initialsOf(league.name)} color="indigo" size="lg" />
         <Stack flex shrink gap="xxs">

@@ -42,7 +42,7 @@ export default function CreateLeagueScreen() {
       nextDraftSeason(phase),
     );
     actions.createLeague(league);
-    router.replace(`/league/${id}`);
+    router.replace('/leagues');
   };
 
   return (
