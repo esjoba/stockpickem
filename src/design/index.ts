@@ -24,6 +24,7 @@ export { Icon, type IconName, type IconProps } from './components/Icon';
 export { LineChart, type LineChartProps } from './components/LineChart';
 export { GradeBadge } from './components/GradeBadge';
 export { TickerBadge, type TickerBadgeProps } from './components/TickerBadge';
+export { CompanyLogo, type CompanyLogoProps } from './components/CompanyLogo';
 export { Stat, type StatProps } from './components/Stat';
 export { TopBar, type TopBarProps } from './components/TopBar';
 export { BarStrip, type BarStripProps } from './components/BarStrip';
