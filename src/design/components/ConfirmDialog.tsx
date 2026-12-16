@@ -38,7 +38,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, destructi
             borderRadius: radius.lg,
             padding: space.xl,
             gap: space.md,
-            ...elevation.menu,
+            ...elevation.float,
           }}
         >
           <Text variant="title" role="heading">

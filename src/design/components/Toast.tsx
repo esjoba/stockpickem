@@ -64,7 +64,7 @@ function ToastRow({ item }: { item: ToastItem }) {
         paddingHorizontal: space.lg,
         borderRadius: radius.full,
         backgroundColor: colors.inverse,
-        ...elevation.card,
+        ...elevation.float,
       }}
     >
       <Icon name={icon} size="sm" tint={iconColor} />

@@ -1,6 +1,6 @@
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { router } from 'expo-router';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
 
 import { Avatar, Badge, Icon, Menu, Text, colors, layout, motion, space, type IconName } from '@/design';
 import { useGameClock } from '@/game/clock';
@@ -31,7 +31,8 @@ export function NavBar({
   insets,
   teams,
   active,
-}: BottomTabBarProps & { teams: MyTeam[]; active: MyTeam | undefined }) {
+  onHeight,
+}: BottomTabBarProps & { teams: MyTeam[]; active: MyTeam | undefined; onHeight: (height: number) => void }) {
   const { width } = useWindowDimensions();
   const wide = width >= layout.splitBreakpoint;
   const { mode } = useGameClock();
@@ -102,8 +103,17 @@ export function NavBar({
 
   return (
     <View
+      onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}
       style={{
-        backgroundColor: colors.surface,
+        // See-through: the page scrolls under the bar and shows, blurred, on the web.
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        top: wide ? 0 : undefined,
+        bottom: wide ? undefined : 0,
+        zIndex: 10,
+        backgroundColor: colors.glass,
+        ...(Platform.OS === 'web' ? ({ backdropFilter: `blur(${layout.glassBlur}px) saturate(180%)`, WebkitBackdropFilter: `blur(${layout.glassBlur}px) saturate(180%)` } as object) : null),
         borderColor: colors.line,
         borderTopWidth: wide ? 0 : layout.border,
         borderBottomWidth: wide ? layout.border : 0,

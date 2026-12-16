@@ -45,6 +45,17 @@ export interface ScreenScroll {
 
 const ScrollContext = createContext<ScreenScroll | null>(null);
 
+/** How much of the window a see-through nav bar covers, at the top or the bottom. */
+export interface NavInset {
+  top: number;
+  bottom: number;
+}
+
+const NavInsetContext = createContext<NavInset>({ top: 0, bottom: 0 });
+
+/** Screens under it leave room for a nav bar that floats over them, and scroll beneath it. */
+export const NavInsetProvider = NavInsetContext.Provider;
+
 /** The screen's scrolling area, or null on a screen that doesn't scroll. */
 export function useScreenScroll(): ScreenScroll | null {
   return useContext(ScrollContext);
@@ -60,10 +71,18 @@ export function Screen({ children, scroll = true, header, footer, underHeader, w
     }),
     [],
   );
+  const nav = useContext(NavInsetContext);
+  // Content scrolls under the bar; anything pinned (a header, a list that scrolls itself) starts below it.
+  const pinnedTop = !!header || !scroll;
   return (
     <SafeAreaView
-      edges={underHeader ? ['left', 'right'] : ['top', 'left', 'right']}
-      style={{ flex: 1, backgroundColor: colors.background }}
+      edges={underHeader || nav.top > 0 ? ['left', 'right'] : ['top', 'left', 'right']}
+      style={{
+        flex: 1,
+        backgroundColor: colors.background,
+        paddingTop: pinnedTop ? nav.top : 0,
+        paddingBottom: !scroll || footer ? nav.bottom : 0,
+      }}
     >
       {header ? (
         <View style={{ backgroundColor: colors.surface, borderBottomWidth: layout.border, borderBottomColor: colors.line }}>
@@ -75,7 +94,11 @@ export function Screen({ children, scroll = true, header, footer, underHeader, w
           ref={ref}
           onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}
           scrollEventThrottle={16}
-          contentContainerStyle={{ paddingVertical: space.lg, paddingBottom: space.xxxl }}
+          contentContainerStyle={{
+            paddingTop: space.lg + (pinnedTop ? 0 : nav.top),
+            paddingBottom: space.xxxl + (footer ? 0 : nav.bottom),
+          }}
+          scrollIndicatorInsets={{ top: pinnedTop ? 0 : nav.top, bottom: footer ? 0 : nav.bottom }}
           keyboardShouldPersistTaps="handled"
         >
           <ScrollContext.Provider value={scroller}>

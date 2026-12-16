@@ -13,6 +13,8 @@ import type { ScoringSettings } from '@/domain/points';
 import { recordTransaction, type Trade, type Transaction } from '@/domain/roster';
 
 export type ClockMode = 'live' | 'demo';
+/** Light or dark, or whatever the device is set to. */
+export type Appearance = 'system' | 'light' | 'dark';
 
 export interface SeasonSave {
   /** Picks of a draft played in the app. Absent for seasons drafted before. */
@@ -67,11 +69,12 @@ export interface AppState {
   createdLeagues: League[];
   /** Whether the first-run tour is done. */
   onboarded: boolean;
+  appearance: Appearance;
 }
 
 const STORAGE_KEY = 'stockpickem:v1';
 
-let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, teamNames: {}, leagues: [], createdLeagues: [], onboarded: false };
+let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, teamNames: {}, leagues: [], createdLeagues: [], onboarded: false, appearance: 'system' };
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -105,6 +108,7 @@ export async function hydrate() {
       leagues: saved.leagues ?? [],
       createdLeagues: saved.createdLeagues ?? [],
       onboarded: saved.onboarded ?? false,
+      appearance: saved.appearance ?? 'system',
     };
   } catch {
     state = { ...state, hydrated: true };
@@ -225,6 +229,9 @@ export const actions = {
   /** Joins a league and picks the player's team there. */
   joinLeague(leagueId: string) {
     update((s) => ({ ...s, leagues: s.leagues.includes(leagueId) ? s.leagues : [...s.leagues, leagueId], activeTeam: leagueId }));
+  },
+  setAppearance(appearance: Appearance) {
+    update((s) => ({ ...s, appearance }));
   },
   setOnboarded(onboarded: boolean) {
     update((s) => ({ ...s, onboarded }));

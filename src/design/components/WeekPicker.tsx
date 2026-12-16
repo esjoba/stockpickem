@@ -83,7 +83,7 @@ export function WeekPicker({ options, value, onChange, current, describe }: Week
               borderRadius: radius.lg,
               padding: space.xl,
               gap: space.lg,
-              ...elevation.menu,
+              ...elevation.float,
             }}
           >
             <Text variant="title" role="heading">

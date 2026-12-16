@@ -58,7 +58,7 @@ export function SidePanel({ children, onClose, accessibilityLabel }: SidePanelPr
           backgroundColor: colors.background,
           borderLeftWidth: layout.border,
           borderLeftColor: colors.line,
-          ...elevation.menu,
+          ...elevation.float,
           transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, panelWidth] }) }],
         }}
       >

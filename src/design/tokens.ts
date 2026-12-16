@@ -40,6 +40,24 @@ export const palette = {
   scrimLight: 'rgba(16, 19, 28, 0.12)',
   /** The focus ring for keyboard users. */
   focus: '#4B3CF0',
+
+  // Dark mode: the same roles at night. Greys with a cool cast, royal lifted so it reads on them.
+  night: '#0D0F15',
+  nightSurface: '#161921',
+  nightSunken: '#1D212C',
+  nightLine: '#2A2F3C',
+  nightInk: '#EEF0F5',
+  nightSlate: '#B4B9C7',
+  nightFog: '#959BAC',
+  royalLight: '#A29AFF',
+  royalNight: '#28234F',
+  gainNight: '#62BE90',
+  lossNight: '#EE8590',
+  nightScrim: 'rgba(0, 0, 0, 0.6)',
+  nightScrimLight: 'rgba(0, 0, 0, 0.3)',
+  /** The see-through nav bar: the surface, a little clear, with a blur behind it on the web. */
+  glass: 'rgba(255, 255, 255, 0.78)',
+  nightGlass: 'rgba(22, 25, 33, 0.78)',
 } as const;
 
 /**
@@ -47,7 +65,7 @@ export const palette = {
  * The keys are stable ids saved with teams, not descriptions of the colour.
  * The signed-in team stands out with an accent ring, not a hue.
  */
-export const avatarPalette = {
+export const avatarPalette: Record<AvatarColor, string> = {
   mint: '#10131C',
   violet: '#2A2E3B',
   coral: '#4B5164',
@@ -58,9 +76,26 @@ export const avatarPalette = {
   indigo: '#5F6577',
   lime: '#10131C',
   brown: '#2A2E3B',
-} as const;
+};
 
-export type AvatarColor = keyof typeof avatarPalette;
+export type AvatarColor = 'mint' | 'violet' | 'coral' | 'sky' | 'amber' | 'pink' | 'teal' | 'indigo' | 'lime' | 'brown';
+
+/** The light ramp, and a lifted one so avatars stand off a dark page. */
+export const avatarRamps: Record<'light' | 'dark', Record<AvatarColor, string>> = {
+  light: { ...avatarPalette },
+  dark: {
+    mint: '#3B4152',
+    violet: '#4B5164',
+    coral: '#5F6577',
+    sky: '#3B4152',
+    amber: '#6E7488',
+    pink: '#4B5164',
+    teal: '#5F6577',
+    indigo: '#6E7488',
+    lime: '#3B4152',
+    brown: '#4B5164',
+  },
+};
 
 /** Grade colours: green for A and B, grey for C, red for D and F. */
 export const gradePalette = {
@@ -191,6 +226,8 @@ export const layout = {
   dragSourceOpacity: 0.35,
   /** A week's points at the end of a lineup row. */
   pointsColumn: 52,
+  /** The placeholder for a week's points while prices load. */
+  pointsPlaceholder: 40,
   rankColumn: 32,
   recordColumn: 68,
   /** Width of the star and Draft button at the end of a draft row. */
@@ -206,6 +243,12 @@ export const layout = {
   meterHeight: 6,
   gradeBadge: 34,
   tabBarHeight: 60,
+  /** The blur behind the see-through nav bar, on the web. */
+  glassBlur: 20,
+  /** The thin Mon to Fri line on the scoreboard. */
+  scoreboardLine: 56,
+  /** The bar that shows who is ahead. */
+  leadBar: 8,
   /** The dropdown the team picker opens. */
   menuWidth: 320,
   /** The number between a stepper's minus and plus. */
@@ -235,21 +278,20 @@ export const layout = {
 } as const;
 
 /** A raised surface, such as an open menu. */
+/**
+ * One shadow for everything that floats over the page: menus, dialogs, panels,
+ * toasts, a dragged row. Cards sit flat on a hairline instead.
+ */
+const FLOAT = {
+  shadowColor: '#000000',
+  shadowOpacity: 0.14,
+  shadowRadius: 24,
+  shadowOffset: { width: 0, height: 8 },
+  elevation: 8,
+} as const;
+
 export const elevation = {
-  card: {
-    shadowColor: palette.ink,
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
-  menu: {
-    shadowColor: palette.ink,
-    shadowOpacity: 0.16,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 8,
-  },
+  float: FLOAT,
 } as const;
 
 export const icon = {
@@ -271,6 +313,8 @@ export const motion = {
   replayDayMs: 1100,
   /** How far a screen scrolls each frame while a row is dragged at its edge. */
   dragScrollStep: 10,
+  /** A number rolling to its new value. */
+  rollMs: 650,
   /** How long a toast stays. */
   toastMs: 3200,
   /** How long each slide of the sign-in showcase stays. */

@@ -4,11 +4,12 @@ import { useFonts } from 'expo-font';
 import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Fragment, useEffect } from 'react';
+import { Platform, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { colors, Toaster } from '@/design';
+import { applyScheme, colors, currentScheme, DataLoading, Toaster } from '@/design';
+import { usePriceStatus } from '@/data/market/source';
 import { loadPrices } from '@/data/market/source';
 import { hydrate, useAppState } from '@/state/store';
 import { documentTitle } from '@/features/pageTitles';
@@ -19,7 +20,12 @@ export { ErrorBoundary } from '@/features/ErrorScreen';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
-  const { hydrated, profile } = useAppState();
+  const { hydrated, profile, appearance } = useAppState();
+  const device = useColorScheme();
+  const scheme = appearance === 'system' ? (device === 'dark' ? 'dark' : 'light') : appearance;
+  // Swap the colour roles before anything draws with them.
+  if (currentScheme() !== scheme) applyScheme(scheme);
+  const prices = usePriceStatus();
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -42,12 +48,20 @@ export default function RootLayout() {
     if (typeof document !== 'undefined') document.title = documentTitle(pathname);
   }, [pathname]);
   useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    document.documentElement.style.colorScheme = scheme;
+    document.body.style.backgroundColor = colors.background;
+  }, [scheme]);
+  useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      {/* A new scheme redraws everything, so every colour is read again. */}
+      <Fragment key={scheme}>
+      <DataLoading loading={prices.kind === 'loading' && signedIn}>
       {ready ? (
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Protected guard={signedIn}>
@@ -71,7 +85,9 @@ export default function RootLayout() {
       ) : (
         <View style={{ flex: 1, backgroundColor: colors.background }} />
       )}
+      </DataLoading>
       <Toaster />
+      </Fragment>
     </SafeAreaProvider>
   );
 }

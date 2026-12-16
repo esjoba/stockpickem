@@ -1,7 +1,8 @@
 import { Tabs } from 'expo-router';
+import { useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
-import { layout } from '@/design';
+import { NavInsetProvider, layout } from '@/design';
 import { useNavLabels } from '@/game/navLabels';
 import { NAV_TABS, NavBar } from '@/features/nav/NavBar';
 
@@ -22,6 +23,10 @@ const DETAILS = [
 export default function TabLayout() {
   const { width } = useWindowDimensions();
   const nav = useNavLabels();
+  const wide = width >= layout.splitBreakpoint;
+  // The bar floats over the screens, which scroll under it: they leave room for its height.
+  const [barHeight, setBarHeight] = useState(0);
+  const inset = { top: wide ? barHeight : 0, bottom: wide ? 0 : barHeight };
   const titles: Record<string, string> = {
     index: nav.team,
     match: nav.match,
@@ -31,13 +36,14 @@ export default function TabLayout() {
     settings: 'Settings',
   };
   return (
+    <NavInsetProvider value={inset}>
     <Tabs
       // Back from a detail screen returns to wherever you came from.
       backBehavior="history"
-      tabBar={(props) => <NavBar {...props} teams={nav.teams} active={nav.active} />}
+      tabBar={(props) => <NavBar {...props} teams={nav.teams} active={nav.active} onHeight={setBarHeight} />}
       screenOptions={{
         headerShown: false,
-        tabBarPosition: width >= layout.splitBreakpoint ? 'top' : 'bottom',
+        tabBarPosition: wide ? 'top' : 'bottom',
       }}
     >
       {NAV_TABS.map(({ name }) => (
@@ -48,5 +54,6 @@ export default function TabLayout() {
         <Tabs.Screen key={name} name={name} />
       ))}
     </Tabs>
+    </NavInsetProvider>
   );
 }

@@ -99,7 +99,7 @@ export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = mot
         </Stack>
         {align === 'end' ? <Avatar initials={s.initials} color={s.color} size="md" ring={leading} /> : null}
       </Row>
-      <Points value={value} variant="display" />
+      <Points value={value} variant="display" roll={false} />
     </Stack>
   );
 
