@@ -58,28 +58,30 @@ function rangeStart(range: Range, asOf: string): string {
   }
 }
 
-export default function StockScreen() {
+function StockScreen({ panel }: { panel: boolean }) {
   const { symbol, league: leagueId } = useLocalSearchParams<{ symbol: string; league?: string }>();
   const stock = findStock(String(symbol).toUpperCase());
   const back = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/stocks')), []);
-  // Opens beside the page it came from on a wide window, over it on a phone.
+  const page = stock ? (
+    <StockDetail symbol={stock.symbol} leagueId={leagueId} onBack={back} panel={panel} />
+  ) : (
+    <Screen header={<TopBar title="Stock" onBack={back} />}>
+      <Text>{`No S&P 500 stock has the ticker ${symbol}.`}</Text>
+    </Screen>
+  );
+  if (!panel) return page;
+  // Beside the page it came from on a wide window, over it on a phone.
   return (
     <SidePanel onClose={back} accessibilityLabel={stock ? `${stock.name} details` : 'Stock'}>
-      {stock ? (
-        <StockDetail symbol={stock.symbol} leagueId={leagueId} onBack={back} />
-      ) : (
-        <Screen header={<TopBar title="Stock" onBack={back} />}>
-          <Text>{`No S&P 500 stock has the ticker ${symbol}.`}</Text>
-        </Screen>
-      )}
+      {page}
     </SidePanel>
   );
 }
 
-function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: string; onBack: () => void }) {
+function StockDetail({ symbol, leagueId, onBack, panel }: { symbol: string; leagueId?: string; onBack: () => void; panel: boolean }) {
   const { market } = useGameClock();
   const app = useAppState();
-  const side = useSidePanel();
+  const side = useSidePanel() && panel;
   const stock = findStock(symbol)!;
   const [range, setRange] = useState<Range>('1Y');
   const [scrub, setScrub] = useState<number | null>(null);
@@ -355,4 +357,14 @@ function Ownership({ leagueId, symbol }: { leagueId: string; symbol: string }) {
       <Text variant="label">{text}</Text>
     </Card>
   );
+}
+
+/**
+ * A stock's page. `panel` opens it as a side panel over the page it came from,
+ * on its own transparent route; otherwise it is a full page under the nav bar.
+ * The tab bar keeps the full page mounted, so it starts fresh for each symbol.
+ */
+export function StockPage({ panel = false }: { panel?: boolean }) {
+  const p = useLocalSearchParams<{ symbol?: string }>();
+  return <StockScreen key={p.symbol ?? ''} panel={panel} />;
 }

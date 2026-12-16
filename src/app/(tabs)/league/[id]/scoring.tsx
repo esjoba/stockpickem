@@ -10,7 +10,7 @@ import { ScoringSummary } from '@/features/ScoringSummary';
 import { ScoringEditor } from '@/features/league/ScoringEditor';
 
 /** The league's scoring: the admin can change it, everyone else can read it. */
-export default function ScoringScreen() {
+function ScoringScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const view = useLeague(id);
   const [draft, setDraft] = useState<ScoringSettings | null>(null);
@@ -56,4 +56,10 @@ export default function ScoringScreen() {
       </Stack>
     </Screen>
   );
+}
+
+/** The tab bar keeps this screen mounted, so start fresh for each id. */
+export default function ScoringScreenKeyed() {
+  const p = useLocalSearchParams<{ id?: string }>();
+  return <ScoringScreen key={p.id ?? ''} />;
 }

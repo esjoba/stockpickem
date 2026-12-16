@@ -17,7 +17,7 @@ import { checkTrade, checkTransaction, fromWeekKey, recordTransaction, rosterAt,
 import { periodReturn } from './scoring';
 import { DEFAULT_SCORING, leagueScore, lineupPoints, outcome, pairBySector, stockPoints, weekBoard } from './points';
 import { capsFillRoster, firstLeagueWeek, playoffWeeks, sectorCapsFor } from './rules';
-import { canSwapStarter, defaultStarters, heroFor, lineupProblems, starterCaps } from './lineup';
+import { canSwapStarter, defaultStarters, dropInLineup, heroFor, lineupProblems, starterCaps } from './lineup';
 import { makeSeries } from '@/data/market/types';
 import { gradeUniverse, type StockMetrics } from './grades';
 
@@ -257,6 +257,23 @@ test('starting spots by sector limit which stocks can start', () => {
   // Energy is full with XOM: CVX only for XOM.
   assert.equal(canSwapStarter('JPM', 'CVX', starters, caps), false);
   assert.equal(canSwapStarter('XOM', 'CVX', starters, caps), true);
+});
+
+test('dropping a stock on another switches them within the starting spots', () => {
+  const caps = starterCaps(DEFAULT_SETTINGS);
+  const starters = ['AAPL', 'MSFT', 'JPM', 'XOM'];
+  // Two starters switch order.
+  assert.deepEqual(dropInLineup(starters, 'XOM', 'AAPL', caps), { kind: 'reorder', starters: ['XOM', 'MSFT', 'JPM', 'AAPL'] });
+  // A bench stock takes a starter's place, from either side of the drag.
+  assert.deepEqual(dropInLineup(starters, 'NVDA', 'MSFT', caps), { kind: 'swap', starters: ['AAPL', 'NVDA', 'JPM', 'XOM'] });
+  assert.deepEqual(dropInLineup(starters, 'MSFT', 'NVDA', caps), { kind: 'swap', starters: ['AAPL', 'NVDA', 'JPM', 'XOM'] });
+  assert.deepEqual(dropInLineup(starters, 'LLY', 'XOM', caps), { kind: 'swap', starters: ['AAPL', 'MSFT', 'JPM', 'LLY'] });
+  // Tech is full, so NVDA can't come in for JPM.
+  assert.deepEqual(dropInLineup(starters, 'NVDA', 'JPM', caps), { kind: 'full', incoming: 'NVDA', sector: 'Information Technology' });
+  assert.deepEqual(dropInLineup(starters, 'JPM', 'NVDA', caps), { kind: 'full', incoming: 'NVDA', sector: 'Information Technology' });
+  // Bench on bench, or a stock on itself, does nothing.
+  assert.deepEqual(dropInLineup(starters, 'NVDA', 'LLY', caps), { kind: 'none' });
+  assert.deepEqual(dropInLineup(starters, 'AAPL', 'AAPL', caps), { kind: 'none' });
 });
 
 test('default lineups keep to the starting spots, and always fill', () => {

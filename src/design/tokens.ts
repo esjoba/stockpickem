@@ -182,6 +182,13 @@ export const layout = {
   wideNumberColumn: 88,
   /** A round icon-only button in a row; its touch area is still the hit target. */
   iconButton: 36,
+  /** The grip at the start of a row that can be dragged. */
+  dragHandle: 24,
+  /** Dragging a row this close to the top or bottom of the window scrolls the screen. */
+  dragEdge: 96,
+  /** A dragged row is a touch see-through, and the place it left fainter still. */
+  dragGhostOpacity: 0.96,
+  dragSourceOpacity: 0.35,
   /** A week's points at the end of a lineup row. */
   pointsColumn: 52,
   rankColumn: 32,
@@ -262,6 +269,8 @@ export const motion = {
   botPickMs: 900,
   /** One trading day of a matchup replay. */
   replayDayMs: 1100,
+  /** How far a screen scrolls each frame while a row is dragged at its edge. */
+  dragScrollStep: 10,
   /** How long a toast stays. */
   toastMs: 3200,
   /** How long each slide of the sign-in showcase stays. */

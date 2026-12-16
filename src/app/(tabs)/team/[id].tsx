@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 
-import { Avatar, Card, Divider, Points, Row, Screen, Segmented, Stack, Stepper, Text, TopBar, layout } from '@/design';
+import { Avatar, Card, Divider, Points, Row, Screen, Segmented, Stack, Text, TopBar, WeekCalendar, layout, shortDate } from '@/design';
 import { useGameClock } from '@/game/clock';
 import { publicScoredTeam, leagueScoredTeam, scoreRange, type ScoredTeam } from '@/game/teamScores';
 import { useLeague } from '@/game/useLeague';
 import { useAppState } from '@/state/store';
 import { StockRow } from '@/features/StockRow';
+import { openStock } from '@/features/stock/openStock';
 
 type Range = 'week' | 'last4' | 'season' | 'custom';
 
@@ -15,7 +16,7 @@ type Range = 'week' | 'last4' | 'season' | 'custom';
  * the season, or weeks of your choosing. Opened from the public leaderboard
  * and from league standings.
  */
-export default function TeamScoresScreen() {
+function TeamScoresScreen() {
   const { id = '', league = '' } = useLocalSearchParams<{ id: string; league?: string }>();
   const clock = useGameClock();
   const { publicTeam } = useAppState();
@@ -48,15 +49,20 @@ function TeamScores({ team, league, onBack }: { team: ScoredTeam; league?: strin
     setTo((t) => (t === last - 1 ? last : Math.min(t, last)));
   }, [last]);
 
-  const range: Range =
-    from === last && to === last ? 'week' : to === last && from === Math.max(first, last - 3) ? 'last4' : from === first && to === last ? 'season' : 'custom';
+  const [mode, setMode] = useState<Range>('week');
+  const preset = (r: Range): [number, number] => [r === 'week' ? last : r === 'last4' ? Math.max(first, last - 3) : first, last];
   const pick = (r: Range) => {
+    setMode(r);
     if (r === 'custom') return;
-    setTo(last);
-    setFrom(r === 'week' ? last : r === 'last4' ? Math.max(first, last - 3) : first);
+    const [f, t] = preset(r);
+    setFrom(f);
+    setTo(t);
   };
   const score = useMemo(() => scoreRange(market, team, from, to), [market, team, from, to]);
-  const span = from === to ? `Week ${from}` : `Weeks ${from} to ${to}`;
+  const fridayOf = (w: number) => team.played.find((x) => x.week === w)?.friday;
+  const mondayOf = (w: number) => team.played.find((x) => x.week === w)?.monday;
+  const dates = mondayOf(from) && fridayOf(to) ? `, ${shortDate(mondayOf(from)!)} to ${shortDate(fridayOf(to)!)}` : '';
+  const span = `${from === to ? `Week ${from}` : `Weeks ${from} to ${to}`}${dates}`;
 
   return (
     <Screen header={<TopBar title={team.name} onBack={onBack} />}>
@@ -80,28 +86,27 @@ function TeamScores({ team, league, onBack }: { team: ScoredTeam; league?: strin
                 block
                 options={[
                   { value: 'week', label: 'Week' },
-                  { value: 'last4', label: '4 weeks' },
-                  { value: 'season', label: 'Season' },
+                  { value: 'last4', label: 'Last 4 weeks' },
+                  { value: 'season', label: 'This season' },
                   { value: 'custom', label: 'Custom' },
                 ]}
-                value={range}
+                value={mode}
                 onChange={pick}
                 accessibilityLabel="Weeks to show"
               />
-              <Row justify="between" wrap gap="md">
-                <Row gap="sm">
-                  <Text variant="label" color="textMuted">
-                    From week
-                  </Text>
-                  <Stepper value={from} min={first} max={to} onChange={setFrom} accessibilityLabel="First week" />
-                </Row>
-                <Row gap="sm">
-                  <Text variant="label" color="textMuted">
-                    To week
-                  </Text>
-                  <Stepper value={to} min={from} max={last} onChange={setTo} accessibilityLabel="Last week" />
-                </Row>
-              </Row>
+              {mode === 'custom' ? (
+                <Card>
+                  <WeekCalendar
+                    weeks={team.played}
+                    from={from}
+                    to={to}
+                    onChange={(f, t) => {
+                      setFrom(f);
+                      setTo(t);
+                    }}
+                  />
+                </Card>
+              ) : null}
             </Stack>
 
             <Card gap="xs">
@@ -138,7 +143,7 @@ function TeamScores({ team, league, onBack }: { team: ScoredTeam; league?: strin
                       <StockRow
                         symbol={s.symbol}
                         detail={s.starts > 1 ? `Started ${s.starts} weeks` : undefined}
-                        onPress={() => router.push(`/stock/${s.symbol}${league ? `?league=${league}` : ''}`)}
+                        onPress={() => openStock(s.symbol, league ? `league=${league}` : undefined)}
                         right={<Points value={s.points} />}
                       />
                     </Stack>
@@ -151,4 +156,10 @@ function TeamScores({ team, league, onBack }: { team: ScoredTeam; league?: strin
       </Stack>
     </Screen>
   );
+}
+
+/** The tab bar keeps this screen mounted, so start fresh for each id/league. */
+export default function TeamScoresScreenKeyed() {
+  const p = useLocalSearchParams<{ id?: string; league?: string }>();
+  return <TeamScoresScreen key={(p.id ?? '') + ':' + (p.league ?? '')} />;
 }

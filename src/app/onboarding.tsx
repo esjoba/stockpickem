@@ -42,7 +42,7 @@ export default function OnboardingScreen() {
           <Tour
             icon="trophy"
             title="Join a league"
-            body="A league is you and up to nine friends. Leagues are invite only: open the link a friend sends you, and their league shows up on the Leagues tab. You can play the public leaderboard and as many leagues as you like, with a separate team in each."
+            body="A league is you and up to nine friends. Leagues are invite only: open the link a friend sends you, and their league shows up in your team picker. You can play the public leaderboard and as many leagues as you like, with a separate team in each."
             visual={<LeagueVisual />}
           />
         ) : null}

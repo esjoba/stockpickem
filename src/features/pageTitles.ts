@@ -2,7 +2,9 @@
 const TITLES: Array<[RegExp, string]> = [
   [/^\/$/, 'Team'],
   [/^\/match/, 'Match'],
-  [/^\/leagues/, 'Leagues'],
+  [/^\/leagues/, 'League'],
+  [/^\/leaderboard/, 'Ranking'],
+  [/^\/new-team/, 'Create a new team'],
   [/^\/stocks/, 'Stocks'],
   [/^\/settings/, 'Settings'],
   [/^\/signin/, 'Sign in'],
@@ -15,7 +17,6 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/onboarding/, 'Make your team'],
   [/^\/replay/, 'Last week, replayed'],
   [/^\/swap/, 'Swap a stock'],
-  [/^\/leaderboard/, 'Leaderboard'],
   [/^\/team\//, 'Team scores'],
   [/^\/send-invite/, 'Invite a friend'],
   [/^\/league\/[^/]+\/draft/, 'Draft'],
@@ -25,6 +26,7 @@ const TITLES: Array<[RegExp, string]> = [
 
 export function documentTitle(pathname: string): string {
   if (pathname.startsWith('/stock/')) return `${decodeURIComponent(pathname.slice(7))} | Stock Pick'em`;
+  if (pathname.startsWith('/stock-panel/')) return `${decodeURIComponent(pathname.slice(13))} | Stock Pick'em`;
   const page = TITLES.find(([re]) => re.test(pathname))?.[1];
   return page ? `${page} | Stock Pick'em` : "Stock Pick'em";
 }

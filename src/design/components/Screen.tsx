@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors } from '../theme';
@@ -35,7 +35,31 @@ function Column({ children, fill, flush, wide }: { children: ReactNode; fill?: b
   );
 }
 
+/** The scrolling area of the screen a view is in, for dragging past its edges. */
+export interface ScreenScroll {
+  /** How far the screen is scrolled down. */
+  offset: () => number;
+  /** Scrolls by `dy` without animating. */
+  scrollBy: (dy: number) => void;
+}
+
+const ScrollContext = createContext<ScreenScroll | null>(null);
+
+/** The screen's scrolling area, or null on a screen that doesn't scroll. */
+export function useScreenScroll(): ScreenScroll | null {
+  return useContext(ScrollContext);
+}
+
 export function Screen({ children, scroll = true, header, footer, underHeader, wide }: ScreenProps) {
+  const ref = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  const scroller = useMemo<ScreenScroll>(
+    () => ({
+      offset: () => offset.current,
+      scrollBy: (dy) => ref.current?.scrollTo({ y: Math.max(0, offset.current + dy), animated: false }),
+    }),
+    [],
+  );
   return (
     <SafeAreaView
       edges={underHeader ? ['left', 'right'] : ['top', 'left', 'right']}
@@ -47,8 +71,16 @@ export function Screen({ children, scroll = true, header, footer, underHeader, w
         </View>
       ) : null}
       {scroll ? (
-        <ScrollView contentContainerStyle={{ paddingVertical: space.lg, paddingBottom: space.xxxl }} keyboardShouldPersistTaps="handled">
-          <Column wide={wide}>{children}</Column>
+        <ScrollView
+          ref={ref}
+          onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          contentContainerStyle={{ paddingVertical: space.lg, paddingBottom: space.xxxl }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <ScrollContext.Provider value={scroller}>
+            <Column wide={wide}>{children}</Column>
+          </ScrollContext.Provider>
         </ScrollView>
       ) : (
         <View style={{ flex: 1 }}>{children}</View>

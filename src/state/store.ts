@@ -215,12 +215,13 @@ export const actions = {
   signedOut() {
     update((s) => ({ ...s, profile: undefined }));
   },
-  /** Saves a league the player made and puts them in it. */
+  /** Saves a league the player made, puts them in it and picks their team there. */
   createLeague(league: League) {
-    update((s) => ({ ...s, createdLeagues: [...s.createdLeagues, league], leagues: [...s.leagues, league.id] }));
+    update((s) => ({ ...s, createdLeagues: [...s.createdLeagues, league], leagues: [...s.leagues, league.id], activeTeam: league.id }));
   },
+  /** Joins a league and picks the player's team there. */
   joinLeague(leagueId: string) {
-    update((s) => (s.leagues.includes(leagueId) ? s : { ...s, leagues: [...s.leagues, leagueId] }));
+    update((s) => ({ ...s, leagues: s.leagues.includes(leagueId) ? s.leagues : [...s.leagues, leagueId], activeTeam: leagueId }));
   },
   setOnboarded(onboarded: boolean) {
     update((s) => ({ ...s, onboarded }));

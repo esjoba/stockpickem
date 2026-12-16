@@ -16,15 +16,18 @@ export interface StockRowProps {
   leading?: ReactNode;
   /** The week's hero: a gold bar along the row's edge. */
   hero?: boolean;
+  /** Before the stock, outside its press area, such as a drag handle. */
+  handle?: ReactNode;
 }
 
 /** One stock: logo, name, ticker and sector icon, and whatever numbers the screen needs. */
-export function StockRow({ symbol, detail, right, onPress, muted, leading, hero }: StockRowProps) {
+export function StockRow({ symbol, detail, right, onPress, muted, leading, hero, handle }: StockRowProps) {
   const stock = getStock(symbol);
   // Only the stock itself is pressable, so buttons in `right` are not nested in it.
   return (
     <Row gap="md" paddingY="sm">
       {hero ? <HeroBar /> : null}
+      {handle}
       <Pressable
         onPress={onPress}
         disabled={!onPress}

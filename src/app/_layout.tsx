@@ -54,17 +54,8 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="onboarding" />
             <Stack.Screen name="replay" />
-            <Stack.Screen name="swap" />
-            <Stack.Screen name="leaderboard" />
-            <Stack.Screen name="send-invite" />
-            <Stack.Screen name="create-league" />
-            <Stack.Screen name="join-league" />
-            <Stack.Screen name="league/[id]/index" />
-            <Stack.Screen name="league/[id]/draft" />
-            <Stack.Screen name="league/[id]/scoring" />
-            {/* Transparent, so a wide window keeps the page it came from beside the panel. */}
-            <Stack.Screen name="stock/[symbol]" options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: colors.clear } }} />
-            <Stack.Screen name="team/[id]" />
+            {/* A stock opened on a wide window: transparent, so the page it came from stays beside the panel. */}
+            <Stack.Screen name="stock-panel/[symbol]" options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: colors.clear } }} />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="signin" />
