@@ -25,7 +25,7 @@ npm test
 1. Create a Supabase project. In Authentication, URL configuration, set the site URL to where the app is served (the Vercel URL) and add `<site>/auth/callback`, `<site>/reset-password`, `stockpickem://auth/callback` and `stockpickem://reset-password` to the redirect URLs. Players sign in with email and password (the Email provider, on by default), or with a one-time link; reset links must be opened in the browser that asked for them.
 2. Apply the schema: `supabase link --project-ref <ref>` then `supabase db push`, or paste `supabase/migrations/*.sql` into the SQL editor. It creates the tables with row level security, refuses any new account without an unused invite (the very first account is exempt: it is the owner), and refuses lineup changes for weeks that have locked.
 3. Deploy the invite function: `supabase functions deploy send-invite`, with the secret `SITE_URL`. To email invites, also set `RESEND_API_KEY` and `INVITE_FROM`; without them the inviter gets the link to share.
-4. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (see `.env.example`). The anon key is safe in the app. The service role key never leaves Supabase.
+4. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (see `.env.example`; `EXPO_PUBLIC_SUPABASE_KEY` works too). The anon key is safe in the app. The service role key never leaves Supabase.
 
 Accounts, invites and league membership run through Supabase once it is set. Game state (public teams, lineups, swaps, draft picks) is still saved on the device; the tables for it are in the schema, ready for that move.
 
