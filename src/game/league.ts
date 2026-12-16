@@ -70,7 +70,20 @@ export const LEAGUES: League[] = [DEMO_LEAGUE];
 
 /** Every league on this device: the built-in ones and the ones the user created. */
 export function allLeagues(): League[] {
-  return [...LEAGUES, ...getState().createdLeagues];
+  const { createdLeagues, teamNames } = getState();
+  return [...LEAGUES, ...createdLeagues].map((l) => withTeamName(l, teamNames[l.id]));
+}
+
+const renamed = new WeakMap<League, { name: string; league: League }>();
+
+/** A league with the user's team under the name they gave it. The same object for the same name, so memos hold. */
+function withTeamName(league: League, name: string | undefined): League {
+  if (!name) return league;
+  const hit = renamed.get(league);
+  if (hit && hit.name === name) return hit.league;
+  const next = { ...league, teams: league.teams.map((t) => (t.isUser ? { ...t, name, initials: initialsOf(name) } : t)) };
+  renamed.set(league, { name, league: next });
+  return next;
 }
 
 export function getLeague(id: string): League | undefined {

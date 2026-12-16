@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Animated, View } from 'react-native';
 
 import {
-  Badge,
   Button,
   Card,
   Divider,
@@ -12,6 +11,7 @@ import {
   Meter,
   Points,
   Row,
+  SectionHeader,
   Stack,
   Text,
   colors,
@@ -187,108 +187,12 @@ export function LineupEditor(props: LineupEditorProps) {
     );
   };
 
-  const list = (title: string, items: readonly string[], isStarter: boolean) => (
-    <Stack gap="xs">
-      <Row gap="sm" paddingX="md">
-        <Stack flex>
-          <Text variant="heading">{`${title} ${items.length}`}</Text>
-        </Stack>
-        {scoreWeek ? (
-          <Stack width={layout.wideNumberColumn} align="end">
-            <Text variant="caption" color="textFaint">
-              {`Week ${scoreWeek.week}`}
-            </Text>
-          </Stack>
-        ) : null}
-        {editable ? <Stack width={layout.iconButton} /> : null}
-      </Row>
-      <Card padding="md" gap="none" tone={isStarter ? 'plain' : 'sunken'}>
-        {items.map((s, i) => {
-          // The row the dragged stock would land on, if it can.
-          const fits = !!drag.dragging && drag.over === s && dropInLineup(starters, drag.dragging, s, caps).kind !== 'full' && s !== drag.dragging;
-          return (
-            <Stack key={s}>
-              {i > 0 ? <Divider /> : null}
-              <View
-                ref={drag.rowRef(s)}
-                style={{
-                  marginHorizontal: -space.sm,
-                  paddingHorizontal: space.sm,
-                  borderRadius: radius.md,
-                  borderWidth: layout.borderStrong,
-                  borderColor: fits ? colors.accent : 'transparent',
-                  backgroundColor: fits ? colors.accentWash : 'transparent',
-                  opacity: drag.dragging === s ? layout.dragSourceOpacity : 1,
-                }}
-              >
-                {rowFor(s, isStarter)}
-              </View>
-            </Stack>
-          );
-        })}
-      </Card>
-    </Stack>
-  );
-
-  const selectedSector = selected ? SECTOR_LABEL[getStock(selected).sector] : '';
-  return (
-    <View ref={drag.containerRef}>
-      <Stack gap="lg">
-        <Card tone={editable ? 'accent' : 'sunken'} gap="xs">
-          <Row justify="between">
-            <Text variant="heading">{`${weekLabel} lineup`}</Text>
-            {editable ? <Badge label="OPEN" tone="accent" /> : <Badge label="LOCKED" tone="neutral" />}
-          </Row>
-          <Text variant="small" color="textMuted">
-            {lockAt
-              ? `Locks ${localMoment(lockAt)}, in ${countdown(lockAt.getTime() - now.getTime())}. Changes save as you make them. Drag a stock by its handle onto another to switch them, or tap the arrows on a stock to start or bench it, or to replace it with ${replaceWith}. Tap a star to make that starter your hero: its points count ${multiplier}x this week.`
-              : 'No lineup can be changed right now.'}
-          </Text>
-          {note ? (
-            <Text variant="caption" color="textMuted">
-              {note}
-            </Text>
-          ) : null}
-        </Card>
-
-        {problems.length > 0 ? (
-          <Card gap="xs">
-            <Row gap="sm">
-              <Icon name="alert" color="loss" />
-              <Text variant="heading">Too many stocks from one sector</Text>
-            </Row>
-            {problems.map((p) => (
-              <Text key={`${p.kind}:${p.sector}`} variant="small" color="textMuted">
-                {p.kind === 'starting'
-                  ? `${p.count} ${SECTOR_LABEL[p.sector]} stocks start, and only ${p.cap} can. Bench ${p.count - p.cap === 1 ? 'one' : p.count - p.cap} before the lineup locks.`
-                  : `Your team holds ${p.count} ${SECTOR_LABEL[p.sector]} stocks, and only ${p.cap} are allowed. Replace ${p.count - p.cap === 1 ? 'one' : p.count - p.cap}.`}
-              </Text>
-            ))}
-          </Card>
-        ) : null}
-
-        {selected ? (
-          <Card tone="accent" gap="sm">
-            <Text variant="label">{`${selected} is selected`}</Text>
-            <Text variant="small" color="textMuted">
-              {starters.includes(selected)
-                ? `Tap the up arrow on a bench stock to start it in place of ${selected}. It can be another ${selectedSector} stock, or one from a sector with a free starting spot.`
-                : `Tap the down arrow on a starter to bench it for ${selected}. ${selected} can take the place of a ${selectedSector} starter, or of any starter while ${selectedSector} has a free starting spot.`}
-            </Text>
-            <Row gap="sm" wrap>
-              <Button variant="secondary" size="sm" icon="swap" label={`Replace ${selected}`} onPress={() => onReplace(selected)} />
-              <Button variant="quiet" size="sm" label="Cancel" onPress={() => setSelected(null)} />
-            </Row>
-          </Card>
-        ) : null}
-
-        {list('Starters', starters, true)}
-        {list('Bench', bench, false)}
-
-        <Stack gap="xs">
-          <Text variant="heading">Sector spots</Text>
-          <Card gap="sm">
-            <ColumnHeads
+  const sectorSpots = (
+    <Stack gap="sm">
+      <Text variant="small" color="textMuted">
+        Each sector has team and starting spots in line with its share of the S&P 500. A starter can only make way for a stock from its own sector, or from a sector with a free starting spot.
+      </Text>
+      <ColumnHeads
               label="Sector"
               columns={[
                 { label: 'Starting', width: layout.wideNumberColumn },
@@ -319,11 +223,134 @@ export function LineupEditor(props: LineupEditorProps) {
                 </Row>
               );
             })}
-            <Text variant="caption" color="textMuted">
-              Each sector has team and starting spots in line with its share of the S&P 500. A starter can only make way for a stock from its own sector, or from a sector with a free starting spot.
+    </Stack>
+  );
+
+  const list = (title: string, items: readonly string[], isStarter: boolean) => (
+    <Stack gap="xs">
+      <Stack paddingX="md">
+        <SectionHeader
+          title={`${title} ${items.length}`}
+          info={isStarter ? sectorSpots : undefined}
+          infoLabel="Sector spots"
+          right={
+            <Row gap="sm">
+              {scoreWeek ? (
+                <Stack width={layout.wideNumberColumn} align="end">
+                  <Text variant="caption" color="textFaint">
+                    {`Week ${scoreWeek.week}`}
+                  </Text>
+                </Stack>
+              ) : null}
+              {editable ? <Stack width={layout.iconButton} /> : null}
+            </Row>
+          }
+        />
+      </Stack>
+      <Card padding="md" gap="none" tone={isStarter ? 'plain' : 'sunken'}>
+        {items.map((s, i) => {
+          // The row the dragged stock would land on, if it can.
+          const fits = !!drag.dragging && drag.over === s && dropInLineup(starters, drag.dragging, s, caps).kind !== 'full' && s !== drag.dragging;
+          return (
+            <Stack key={s}>
+              {i > 0 ? <Divider /> : null}
+              <View
+                ref={drag.rowRef(s)}
+                style={{
+                  marginHorizontal: -space.sm,
+                  paddingHorizontal: space.sm,
+                  borderRadius: radius.md,
+                  borderWidth: layout.borderStrong,
+                  borderColor: fits ? colors.accent : 'transparent',
+                  backgroundColor: fits ? colors.accentWash : 'transparent',
+                  opacity: drag.dragging === s ? layout.dragSourceOpacity : 1,
+                }}
+              >
+                {rowFor(s, isStarter)}
+              </View>
+            </Stack>
+          );
+        })}
+      </Card>
+    </Stack>
+  );
+
+    return (
+    <View ref={drag.containerRef}>
+      <Stack gap="lg">
+        <Stack gap="xs">
+          <SectionHeader
+            title={`${weekLabel} lineup`}
+            variant="title"
+            infoLabel="How the lineup works"
+            info={
+              lockAt ? (
+                <>
+                  <Text variant="small" color="textMuted">{`Locks ${localMoment(lockAt)}. Changes save as you make them.`}</Text>
+                  <Text variant="small" color="textMuted">{`Drag a stock by its handle onto another to switch them, or tap the arrows on a stock to start or bench it, or to replace it with ${replaceWith}.`}</Text>
+                  <Text variant="small" color="textMuted">{`Tap a star to make that starter your hero: its points count ${multiplier}x this week.`}</Text>
+                </>
+              ) : (
+                'No lineup can be changed right now.'
+              )
+            }
+            right={
+              lockAt ? (
+                <Row gap="xxs">
+                  <Icon name="clock" size="sm" color="accentText" />
+                  <Text variant="label" color="accentText" tabular>{`Locks in ${countdown(lockAt.getTime() - now.getTime())}`}</Text>
+                </Row>
+              ) : (
+                <Row gap="xxs">
+                  <Icon name="lock" size="sm" color="textMuted" />
+                  <Text variant="label" color="textMuted">
+                    Locked
+                  </Text>
+                </Row>
+              )
+            }
+          />
+          {note ? (
+            <Text variant="small" color="textMuted">
+              {note}
             </Text>
-          </Card>
+          ) : null}
         </Stack>
+
+        {problems.length > 0 ? (
+          <Card gap="xs">
+            <Row gap="sm">
+              <Icon name="alert" color="loss" />
+              <Text variant="heading">Too many stocks from one sector</Text>
+            </Row>
+            {problems.map((p) => (
+              <Text key={`${p.kind}:${p.sector}`} variant="small" color="textMuted">
+                {p.kind === 'starting'
+                  ? `${p.count} ${SECTOR_LABEL[p.sector]} stocks start, and only ${p.cap} can. Bench ${p.count - p.cap === 1 ? 'one' : p.count - p.cap} before the lineup locks.`
+                  : `Your team holds ${p.count} ${SECTOR_LABEL[p.sector]} stocks, and only ${p.cap} are allowed. Replace ${p.count - p.cap === 1 ? 'one' : p.count - p.cap}.`}
+              </Text>
+            ))}
+          </Card>
+        ) : null}
+
+        {selected ? (
+          <Card tone="accent" gap="sm">
+            <Text variant="label">{`${selected} is selected`}</Text>
+            <Text variant="small" color="textMuted">
+              {starters.includes(selected)
+                ? `Tap the up arrow on a bench stock to start it instead.`
+                : `Tap the down arrow on a starter to bench it for ${selected}.`}
+            </Text>
+            <Row gap="sm" wrap>
+              <Button variant="secondary" size="sm" icon="swap" label={`Replace ${selected}`} onPress={() => onReplace(selected)} />
+              <Button variant="quiet" size="sm" label="Cancel" onPress={() => setSelected(null)} />
+            </Row>
+          </Card>
+        ) : null}
+
+        {list('Starters', starters, true)}
+        {list('Bench', bench, false)}
+
       </Stack>
       {drag.ghost && drag.dragging ? (
         <Animated.View

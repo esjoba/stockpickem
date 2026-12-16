@@ -5,7 +5,7 @@ import { PUBLIC_TEAM, useMyTeams } from '@/game/myTeams';
 import { useLeague } from '@/game/useLeague';
 import { useAppState } from '@/state/store';
 import { LeagueCard } from '@/features/league/LeagueCard';
-import { TeamView } from '@/features/league/TeamView';
+import { LeagueTeamHeader, TeamView } from '@/features/league/TeamView';
 import { PublicTeamView } from '@/features/team/PublicTeamView';
 import { useDemoClockHeader } from '@/features/nav/DemoClockHeader';
 
@@ -32,6 +32,7 @@ function LeagueTeam({ leagueId }: { leagueId: string }) {
   if (!view) return null;
   return (
     <Stack gap="lg">
+      <LeagueTeamHeader view={view} />
       <LeagueCard view={view} />
       <TeamView view={view} showHeader={false} />
     </Stack>
