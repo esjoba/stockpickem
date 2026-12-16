@@ -23,3 +23,17 @@ export function regularSeasonPairs(
   const rounds = roundRobin(teams);
   return rounds[(week - 1) % rounds.length];
 }
+
+/**
+ * Seeds (0 is the top seed) in bracket order for an elimination playoff of
+ * `teams`, a power of two. Neighbours meet in the first round, and the top two
+ * seeds can only meet in the final: 8 gives 1v8, 4v5, 2v7, 3v6.
+ */
+export function bracketSeeds(teams: number): number[] {
+  let order = [0];
+  while (order.length < teams) {
+    const n = order.length * 2;
+    order = order.flatMap((s) => [s, n - 1 - s]);
+  }
+  return order;
+}
