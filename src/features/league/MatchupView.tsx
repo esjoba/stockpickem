@@ -27,6 +27,8 @@ import { teamById, userTeam } from '@/game/league';
 import { champion, matchupFor, rosterFor, standings, weekStatus, type Matchup, type TeamWeek } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
 
+import { HeadToHead } from '@/features/match/HeadToHead';
+
 import { TeamChip } from './TeamChip';
 
 const KIND_LABEL = { regular: '', semifinal: 'Semifinal', final: 'Final', third: 'Third place' } as const;
@@ -128,15 +130,12 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
     const r = table.find((x) => x.teamId === id)!;
     return record(r.wins, r.losses, r.ties);
   };
-  const sortParts = (t: TeamWeek) => [...t.score.parts].sort((a, b) => (b.points?.total ?? -Infinity) - (a.points?.total ?? -Infinity));
-  const left = sortParts(mine);
-  const right = sortParts(theirs);
   const roster = rosterFor(view.ctx, me.id, m.week);
   const bench = roster.filter((s) => !mine.starters.includes(s));
 
   return (
     <Stack gap="lg">
-      <Card padding="xl" tone={m.status === 'live' ? 'live' : 'plain'}>
+      <Stack gap="sm">
         <Row justify="between">
           {m.kind !== 'regular' ? <Badge label={KIND_LABEL[m.kind].toUpperCase()} tone="highlight" /> : <Stack />}
           <Badge
@@ -144,56 +143,16 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
             tone={m.status === 'live' ? 'live' : m.status === 'final' ? 'neutral' : 'accent'}
           />
         </Row>
-        <Row justify="between" align="start">
-          <Stack align="start" gap="sm" flex shrink>
-            <Avatar initials={me.initials} color={me.color} size="lg" ring />
-            <Stack gap="xxs">
-              <Text variant="label" numberOfLines={1}>
-                {me.name}
-              </Text>
-              <Text variant="caption" color="textMuted">
-                {rec(me.id)}
-              </Text>
-            </Stack>
-            <Points value={mine.score.total} variant="display" />
-          </Stack>
-          <Stack align="end" gap="sm" flex shrink>
-            <Avatar initials={opp.initials} color={opp.color} size="lg" />
-            <Stack gap="xxs" align="end">
-              <Text variant="label" numberOfLines={1} align="right">
-                {opp.name}
-              </Text>
-              <Text variant="caption" color="textMuted" align="right">
-                {`${opp.manager}, ${rec(opp.id)}`}
-              </Text>
-            </Stack>
-            <Points value={theirs.score.total} variant="display" align="right" />
-          </Stack>
-        </Row>
         <Text variant="small" color="textMuted">
           {statusLine(view, m, mine, theirs)}
         </Text>
-      </Card>
+      </Stack>
 
-      <Card padding="md" gap="none">
-        <Row paddingX="xs" paddingY="xs" justify="between">
-          <Text variant="caption" color="textFaint">
-            Your starters
-          </Text>
-          <Text variant="caption" color="textFaint">
-            {`${opp.manager}'s starters`}
-          </Text>
-        </Row>
-        {left.map((p, i) => (
-          <Stack key={p.symbol}>
-            {i > 0 ? <Divider /> : null}
-            <Row paddingY="sm" gap="sm">
-              <PartCell symbol={p.symbol} value={p.points?.total ?? null} />
-              <PartCell symbol={right[i]?.symbol} value={right[i]?.points?.total ?? null} mirrored />
-            </Row>
-          </Stack>
-        ))}
-      </Card>
+      <HeadToHead
+        left={{ name: me.name, detail: rec(me.id), initials: me.initials, color: me.color, mine: true, score: mine.score }}
+        right={{ name: opp.name, detail: `${opp.manager}, ${rec(opp.id)}`, initials: opp.initials, color: opp.color, score: theirs.score }}
+        onStockPress={(s) => router.push(`/stock/${s}?league=${league.id}`)}
+      />
 
       {bench.length > 0 ? (
         <Card padding="md" gap="sm" tone="sunken">
@@ -210,24 +169,6 @@ function MatchupCard({ view, matchup: m }: { view: LeagueView; matchup: Matchup 
         </Card>
       ) : null}
     </Stack>
-  );
-}
-
-function PartCell({ symbol, value: points, mirrored }: { symbol?: string; value: number | null; mirrored?: boolean }) {
-  if (!symbol) return <Stack flex />;
-  const badge = <TickerBadge symbol={symbol} />;
-  const value = <Points value={points} align={mirrored ? 'left' : 'right'} />;
-  return (
-    <Pressable
-      onPress={() => router.push(`/stock/${symbol}`)}
-      accessibilityLabel={`${symbol} ${pts(points)} points`}
-      style={({ pressed }) => ({ flex: 1, opacity: pressed ? motion.pressedOpacity : 1 })}
-    >
-      <Row gap="sm" justify="between">
-        {mirrored ? value : badge}
-        {mirrored ? badge : value}
-      </Row>
-    </Pressable>
   );
 }
 

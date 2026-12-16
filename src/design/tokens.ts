@@ -204,6 +204,10 @@ export const layout = {
   toastOffset: 84,
   /** The confirm dialog. */
   dialogWidth: 380,
+  /** The middle column of a head-to-head: the VS disc and each row's sector. */
+  matchMiddle: 44,
+  /** A head-to-head row, so empty and full cells line up. */
+  matchRow: 76,
   /** The app window in the sign-in showcase. */
   showcaseWindow: { width: 380, height: 456 },
 } as const;
