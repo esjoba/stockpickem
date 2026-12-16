@@ -19,6 +19,7 @@ import { DEFAULT_SCORING, leagueScore, lineupPoints, outcome, pairBySector, stoc
 import { capsFillRoster, firstLeagueWeek, playoffWeeks, sectorCapsFor } from './rules';
 import { canSwapStarter, defaultStarters, heroFor, lineupProblems, starterCaps } from './lineup';
 import { makeSeries } from '@/data/market/types';
+import { gradeUniverse, type StockMetrics } from './grades';
 
 test('NYSE holidays for 2026', () => {
   const h = nyseHolidays(2026);
@@ -283,6 +284,27 @@ test('a head-to-head pairs starters sector by sector, best against best', () => 
       ['Energy', energy, undefined],
     ],
   );
+});
+
+test('grades: risk measures grade calm high, sector edge ranks within the sector', () => {
+  const m = (symbol: string, sector: string, edge: number, volatility: number, drawdown: number): StockMetrics => ({ symbol, sector, edge, volatility, drawdown });
+  const g = gradeUniverse([
+    m('A', 'Tech', 0.01, 0.05, -0.12),
+    m('B', 'Tech', 0.005, 0.02, -0.03),
+    m('C', 'Energy', -0.002, 0.03, -0.06),
+    m('D', 'Energy', -0.004, 0.04, -0.08),
+  ]);
+  assert.equal(g.get('A')!.edge, 'A+');
+  assert.equal(g.get('D')!.edge, 'F');
+  // Least volatile and smallest worst week get the top grade.
+  assert.equal(g.get('B')!.volatility, 'A+');
+  assert.equal(g.get('A')!.volatility, 'F');
+  assert.equal(g.get('B')!.drawdown, 'A+');
+  assert.equal(g.get('A')!.drawdown, 'F');
+  // C trails the index but leads its sector.
+  assert.equal(g.get('C')!.sectorEdge, 'A+');
+  assert.equal(g.get('D')!.sectorEdge, 'F');
+  assert.equal(g.get('B')!.sectorEdge, 'F');
 });
 
 test('playoff brackets keep the top two seeds apart until the final', () => {

@@ -100,16 +100,6 @@ export function returnSince(series: PriceSeries, from: DateStr): number | null {
   return bars[bars.length - 1].c / base - 1;
 }
 
-export function maxDrawdown(closes: readonly number[]): number {
-  let peak = -Infinity;
-  let worst = 0;
-  for (const c of closes) {
-    peak = Math.max(peak, c);
-    worst = Math.min(worst, c / peak - 1);
-  }
-  return worst;
-}
-
 export function stdev(xs: readonly number[]): number {
   if (xs.length < 2) return 0;
   const m = xs.reduce((a, b) => a + b, 0) / xs.length;

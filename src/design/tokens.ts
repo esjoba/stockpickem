@@ -167,6 +167,8 @@ export const layout = {
   quietOpacity: 0.75,
   /** Sizes of team avatars. */
   avatar: { sm: 28, md: 40, lg: 56 },
+  /** A sector's icon and short name, at the start of a sector meter. */
+  sectorLabel: 120,
   /** Width of the ticker badge in a stock row. */
   tickerBadge: 56,
   /** A company's logo at the start of a stock row. */

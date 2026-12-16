@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 
-import { Badge, Delta, Row, Screen, Stack, Text, price } from '@/design';
+import { Badge, Delta, Row, Screen, Stack, Text, marketValue, price } from '@/design';
 import { useGameClock } from '@/game/clock';
 import { researchRows } from '@/game/research';
 import { StockList, type StockColumn } from '@/features/StockList';
 
-type Key = 'price' | 'week' | 'ytd';
+type Key = 'price' | 'week' | 'ytd' | 'cap';
 
 export default function StocksScreen() {
   const { market } = useGameClock();
@@ -29,6 +29,18 @@ export default function StocksScreen() {
       },
       { key: 'week', label: 'Last week', value: (s) => rows.get(s)!.lastWeek, render: (s) => <Delta value={rows.get(s)!.lastWeek} /> },
       { key: 'ytd', label: 'This year', value: (s) => rows.get(s)!.ytd, render: (s) => <Delta value={rows.get(s)!.ytd} digits={1} /> },
+      {
+        key: 'cap',
+        label: 'Market cap',
+        wide: true,
+        // Unknown values sort below every known one.
+        value: (s) => rows.get(s)!.marketCap ?? -1,
+        render: (s) => (
+          <Text variant="label" tabular color={rows.get(s)!.marketCap === null ? 'textFaint' : 'text'}>
+            {marketValue(rows.get(s)!.marketCap)}
+          </Text>
+        ),
+      },
     ],
     [rows],
   );
@@ -40,6 +52,7 @@ export default function StocksScreen() {
           { value: 'week', label: 'Last week' },
           { value: 'ytd', label: 'This year' },
           { value: 'price', label: 'Price' },
+          { value: 'cap', label: 'Market cap' },
         ]}
         onPress={(s) => router.push(`/stock/${s}`)}
         header={

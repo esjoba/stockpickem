@@ -33,6 +33,8 @@ jobs:
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          # A name and contact address for the SEC, which publishes share counts.
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         run: npx tsx scripts/sync-prices.ts --out out --from 2016
 
       # The branch holds one commit, replaced each night, so the repository

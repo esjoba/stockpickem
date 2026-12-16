@@ -9,7 +9,8 @@ import {
   Delta,
   Divider,
   GradeBadge,
-  KeyValue,
+  InfoButton,
+  InfoNote,
   LineChart,
   Row,
   Screen,
@@ -19,11 +20,12 @@ import {
   TickerBadge,
   TopBar,
   layout,
+  marketValue,
   price,
   shortDate,
   shortDateYear,
 } from '@/design';
-import { findStock, SECTOR_SHORT } from '@/data/universe';
+import { findStock } from '@/data/universe';
 import type { DailyBar } from '@/data/market/types';
 import { FACTORS } from '@/domain/grades';
 import { seasonHistory, weeklyReturns } from '@/domain/stats';
@@ -96,6 +98,9 @@ function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: 
   const benchRet = bars.length > 1 ? benchValues[scrub ?? benchValues.length - 1] / benchValues[0] - 1 : null;
 
   const history = useMemo(() => seasonHistory(market, symbol), [market, symbol]);
+  const shares = market.shares(symbol);
+  const marketCap = shares && last ? shares * last.c : null;
+  const [beatInfo, setBeatInfo] = useState(false);
   const grades = useMemo(() => universeGrades(market).get(symbol), [market, symbol]);
   const latestYear = Number(market.asOf.slice(0, 4));
   const gameLog = useMemo(() => weeklyReturns(series, latestYear), [series, latestYear]);
@@ -129,6 +134,12 @@ function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: 
           <Row gap="xs" wrap>
             <Badge label={stock.sector.toUpperCase()} size="md" />
             <Badge label={stock.subIndustry} size="md" />
+          </Row>
+          <Row gap="xl" wrap align="start">
+            {marketCap ? <Fact label="Market cap" value={marketValue(marketCap)} /> : null}
+            <Fact label="Headquarters" value={stock.headquarters} />
+            {stock.founded ? <Fact label="Founded" value={stock.founded} /> : null}
+            {stock.addedToIndex ? <Fact label="In the S&P 500" value={timeInIndex(stock.addedToIndex, market.asOf)} /> : null}
           </Row>
         </Stack>
 
@@ -194,7 +205,7 @@ function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: 
               ))}
             </Card>
             <Text variant="caption" color="textMuted">
-              Graded against every S&P 500 stock. A high grade is not a forecast.
+              Sector edge is graded within the stock's sector, the rest against every S&P 500 stock. A high grade is not a forecast.
             </Text>
           </Stack>
         ) : null}
@@ -221,7 +232,23 @@ function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: 
           <Card padding="md" gap="none">
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <Stack>
-                <HistoryRow head cells={['Season', 'Return', 'S&P 500', 'Avg week', 'Best week', 'Worst week', 'Beat S&P']} />
+                <HistoryRow
+                  head
+                  cells={[
+                    'Season',
+                    'Return',
+                    'S&P 500',
+                    'Avg week',
+                    'Best week',
+                    'Worst week',
+                    <Row key="beat" gap="xxs" justify="end">
+                      <Text variant="caption" color="textFaint">
+                        Beat S&P
+                      </Text>
+                      <InfoButton open={beatInfo} onOpenChange={setBeatInfo} accessibilityLabel="About Beat S&P" />
+                    </Row>,
+                  ]}
+                />
                 {history.map((h) => (
                   <Stack key={h.year}>
                     <Divider />
@@ -240,24 +267,43 @@ function StockDetail({ symbol, leagueId, onBack }: { symbol: string; leagueId?: 
                 ))}
               </Stack>
             </ScrollView>
+            {beatInfo ? (
+              <InfoNote>
+                {`Beat S&P counts the game weeks in which ${symbol} returned more than the S&P 500 did that same week, out of the weeks in the season.${
+                  history[0] ? ` ${history[0].weeksBeatIndex} of ${history[0].weeks} means it beat the index in ${history[0].weeksBeatIndex} weeks.` : ''
+                }`}
+              </InfoNote>
+            ) : null}
           </Card>
           <Text variant="caption" color="textMuted">
             Return is the calendar year. Weekly numbers use the game's weeks, Monday open to Friday close.
           </Text>
         </Stack>
-
-        <Stack gap="xs">
-          <Text variant="heading">Profile</Text>
-          <Card gap="none">
-            <KeyValue label="Sector" value={`${stock.sector} (${SECTOR_SHORT[stock.sector]})`} />
-            <KeyValue label="Industry" value={stock.subIndustry} />
-            <KeyValue label="Headquarters" value={stock.headquarters} />
-            {stock.founded ? <KeyValue label="Founded" value={stock.founded} /> : null}
-            {stock.addedToIndex ? <KeyValue label="In the S&P 500 since" value={shortDateYear(stock.addedToIndex)} /> : null}
-          </Card>
-        </Stack>
       </Stack>
     </Screen>
+  );
+}
+
+/** How long a stock has been in the index: "44 years", or "8 months" for a newcomer. */
+function timeInIndex(added: string, asOf: string): string {
+  const months = (Number(asOf.slice(0, 4)) - Number(added.slice(0, 4))) * 12 + Number(asOf.slice(5, 7)) - Number(added.slice(5, 7)) - (asOf.slice(8) < added.slice(8) ? 1 : 0);
+  if (months < 1) return `Since ${shortDateYear(added)}`;
+  if (months < 12) return `${months} ${months === 1 ? 'month' : 'months'}, since ${added.slice(0, 4)}`;
+  const years = Math.floor(months / 12);
+  return `${years} ${years === 1 ? 'year' : 'years'}, since ${added.slice(0, 4)}`;
+}
+
+/** A small fact in the company header: label above, value below. */
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <Stack gap="xxs" shrink>
+      <Text variant="caption" color="textMuted">
+        {label}
+      </Text>
+      <Text variant="small" weight="bold">
+        {value}
+      </Text>
+    </Stack>
   );
 }
 

@@ -7,7 +7,7 @@
  */
 import type { DateStr } from '@/domain/time';
 
-import { BENCHMARK_TICKER, PRICE_FILE_VERSION, manifestPath, yearPath, type PriceManifest, type PriceYearFile } from './priceFile';
+import { BENCHMARK_TICKER, PRICE_FILE_VERSION, manifestPath, sharesPath, yearPath, type PriceManifest, type PriceYearFile, type SharesFile } from './priceFile';
 import { BENCHMARK_SYMBOL, makeSeries, type DailyBar, type MarketData, type PriceSeries } from './types';
 
 /**
@@ -26,6 +26,7 @@ export class RemoteMarket implements MarketData {
     private readonly files: readonly PriceYearFile[],
     asOf: DateStr,
     version: string,
+    private readonly shareCounts: Readonly<Record<string, number>> = {},
   ) {
     this.asOf = asOf;
     this.id = `alpaca:${version}:${files.map((f) => f.year).join(',')}:${asOf}`;
@@ -33,7 +34,7 @@ export class RemoteMarket implements MarketData {
 
   /** The same data, seen from an earlier day: nothing after `asOf` is visible. */
   clip(asOf: DateStr, version: string): RemoteMarket {
-    return new RemoteMarket(this.files, asOf < this.asOf ? asOf : this.asOf, version);
+    return new RemoteMarket(this.files, asOf < this.asOf ? asOf : this.asOf, version, this.shareCounts);
   }
 
   private build(ticker: string, label: string): PriceSeries {
@@ -60,6 +61,10 @@ export class RemoteMarket implements MarketData {
     return s;
   }
 
+  shares(symbol: string): number | undefined {
+    return this.shareCounts[symbol];
+  }
+
   benchmark(): PriceSeries {
     let s = this.cache.get(BENCHMARK_SYMBOL);
     if (!s) {
@@ -84,4 +89,13 @@ export async function fetchManifest(): Promise<PriceManifest> {
 
 export async function fetchYear(year: number): Promise<PriceYearFile> {
   return getJson<PriceYearFile>(yearPath(year));
+}
+
+/** Share counts, or none when the file is missing or unreadable: they only add market value. */
+export async function fetchShares(): Promise<Record<string, number>> {
+  try {
+    return (await getJson<SharesFile>(sharesPath())).shares ?? {};
+  } catch {
+    return {};
+  }
 }
