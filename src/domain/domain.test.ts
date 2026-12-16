@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { SimulatedMarket } from '@/data/market/simulated';
 import { getStock } from '@/data/universe';
-import { DEMO_LEAGUE } from '@/game/league';
+import { DEMO_LEAGUE, makeLeague } from '@/game/league';
 import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
 import { completeDraft, draftOrder, seasonContext, standings, weekMatchups } from '@/game/season';
 import { EMPTY_SEASON } from '@/state/store';
@@ -12,11 +12,11 @@ import { EMPTY_SEASON } from '@/state/store';
 import { isTradingDay, lastClosedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
 import { checkPick, checkSwap, sectorCounts, snakeOrder } from './draft';
 import { DEFAULT_SETTINGS } from './rules';
-import { roundRobin } from './schedule';
+import { bracketSeeds, roundRobin } from './schedule';
 import { checkTransaction, fromWeekKey, recordTransaction, rosterAt, swapInLineup, weekKey } from './roster';
 import { periodReturn } from './scoring';
-import { DEFAULT_SCORING, outcome, pairBySector, stockPoints, weekBoard } from './points';
-import { capsFillRoster, sectorCapsFor } from './rules';
+import { DEFAULT_SCORING, leagueScore, outcome, pairBySector, stockPoints, weekBoard } from './points';
+import { capsFillRoster, firstLeagueWeek, playoffWeeks, sectorCapsFor } from './rules';
 import { makeSeries } from '@/data/market/types';
 
 test('NYSE holidays for 2026', () => {
@@ -259,4 +259,52 @@ test('a head-to-head pairs starters sector by sector, best against best', () => 
       ['Energy', energy, undefined],
     ],
   );
+});
+
+test('playoff brackets keep the top two seeds apart until the final', () => {
+  assert.deepEqual(bracketSeeds(2), [0, 1]);
+  assert.deepEqual(bracketSeeds(4), [0, 3, 1, 2]);
+  assert.deepEqual(bracketSeeds(8), [0, 7, 3, 4, 1, 6, 2, 5]);
+  assert.equal(playoffWeeks({ playoffTeams: 8 }), 3);
+});
+
+test('a ten-month league starts in the first week of February', () => {
+  const mondays = seasonWeeks(2027).map((w) => w.monday);
+  assert.equal(firstLeagueWeek('fullYear', mondays), 1);
+  const first = firstLeagueWeek('tenMonths', mondays);
+  assert.equal(mondays[first - 1], '2027-02-01');
+});
+
+test('league score weighs wins and average points', () => {
+  assert.equal(leagueScore(30, 0, 10, DEFAULT_SCORING), 20);
+  assert.equal(leagueScore(30, 0, 10, { ...DEFAULT_SCORING, winWeight: 1 }), 30);
+});
+
+test('gearing doubles the points from return, not the bonuses', () => {
+  const market = new SimulatedMarket('2026-06-12');
+  const board = weekBoard(market, seasonWeeks(2026)[22].days);
+  const symbol = [...board.returns.keys()][0];
+  const plain = stockPoints(board, symbol, DEFAULT_SCORING)!;
+  const geared = stockPoints(board, symbol, { ...DEFAULT_SCORING, gearing: 2 })!;
+  assert.ok(Math.abs(geared.fromReturn - 2 * plain.fromReturn) < 1e-9);
+  assert.equal(geared.sectorBonus, plain.sectorBonus);
+});
+
+test('a created eight-team, ten-month league plays quarterfinals, semifinals and a final', () => {
+  const league = makeLeague({ name: 'Test League', teamCount: 8, format: 'tenMonths', playoffTeams: 8 }, 'test-league', 'My Team');
+  assert.equal(league.teams.length, 8);
+  assert.equal(league.teams[0].name, 'My Team');
+  const now = new Date('2026-12-15T12:00:00Z');
+  const market = new SimulatedMarket(lastClosedTradingDay(now));
+  const ctx = seasonContext(league, 2026, phaseAt(now), EMPTY_SEASON, market);
+  assert.ok(ctx.firstWeek > 1);
+  assert.equal(weekMatchups(ctx, ctx.firstWeek - 1, now).length, 0);
+  const table = standings(ctx, now);
+  const games = table.reduce((n, r) => n + r.wins + r.losses + r.ties, 0);
+  assert.equal(games, (ctx.regularWeeks - ctx.firstWeek + 1) * 8);
+  const quarters = weekMatchups(ctx, ctx.regularWeeks + 1, now);
+  assert.deepEqual(quarters.map((m) => m.kind), ['quarterfinal', 'quarterfinal', 'quarterfinal', 'quarterfinal']);
+  assert.equal(weekMatchups(ctx, ctx.regularWeeks + 2, now).length, 2);
+  const last = weekMatchups(ctx, ctx.weeks.length, now);
+  assert.deepEqual(last.map((m) => m.kind), ['final', 'third']);
 });

@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { Badge, Button, Card, Screen, Segmented, Stack, Text, TextField, TopBar } from '@/design';
 import { auth, isEmail } from '@/auth';
-import { LEAGUES, isAdmin } from '@/game/league';
+import { allLeagues, isAdmin } from '@/game/league';
 import { useAppState } from '@/state/store';
 
 type To = 'game' | 'league';
@@ -11,7 +11,7 @@ type To = 'game' | 'league';
 /** Invite a friend by email, to the game or to a league you run. */
 export default function SendInviteScreen() {
   const { profile, leagues } = useAppState();
-  const league = LEAGUES.find((l) => leagues.includes(l.id) && isAdmin(l));
+  const league = allLeagues().find((l) => leagues.includes(l.id) && isAdmin(l));
   const [to, setTo] = useState<To>(league ? 'league' : 'game');
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);

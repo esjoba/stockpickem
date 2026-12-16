@@ -31,12 +31,12 @@ import { HeadToHead } from '@/features/match/HeadToHead';
 
 import { TeamChip } from './TeamChip';
 
-const KIND_LABEL = { regular: '', semifinal: 'Semifinal', final: 'Final', third: 'Third place' } as const;
+const KIND_LABEL = { regular: '', quarterfinal: 'Quarterfinal', semifinal: 'Semifinal', final: 'Final', third: 'Third place' } as const;
 
 function defaultWeek(view: LeagueView): number {
   const { phase, ctx } = view;
-  if (phase.kind === 'offseason') return ctx.season === phase.nextSeason ? 1 : ctx.weeks.length;
-  return phase.week.week;
+  if (phase.kind === 'offseason') return ctx.season === phase.nextSeason ? ctx.firstWeek : ctx.weeks.length;
+  return Math.max(phase.week.week, ctx.firstWeek);
 }
 
 export function MatchupView({ view }: { view: LeagueView }) {
@@ -44,12 +44,23 @@ export function MatchupView({ view }: { view: LeagueView }) {
   const [week, setWeek] = useState(() => defaultWeek(view));
   const me = userTeam(league);
 
+  if (view.isNew && !openDraft) {
+    return (
+      <Card tone="sunken">
+        <Text variant="heading">{`${league.name} starts in ${ctx.season}`}</Text>
+        <Text variant="small" color="textMuted">
+          {`The draft for its first season opens in December. Invite your friends before then.`}
+        </Text>
+      </Card>
+    );
+  }
+
   // Offseason before the redraft is done: recap last season and point to the draft.
   if (openDraft && openDraft.status !== 'complete' && ctx === results) {
     return <SeasonRecap view={view} />;
   }
 
-  const lastViewable = phase.kind === 'offseason' ? (ctx.season === phase.nextSeason ? 1 : ctx.weeks.length) : Math.min(ctx.weeks.length, phase.week.week + (phase.kind === 'live' ? 1 : 0));
+  const lastViewable = phase.kind === 'offseason' ? (ctx.season === phase.nextSeason ? ctx.firstWeek : ctx.weeks.length) : Math.min(ctx.weeks.length, Math.max(ctx.firstWeek, phase.week.week + (phase.kind === 'live' ? 1 : 0)));
   const w = ctx.weeks[week - 1];
   const m = matchupFor(ctx, me.id, week, now);
   const status = weekStatus(w, now);
@@ -77,7 +88,9 @@ export function MatchupView({ view }: { view: LeagueView }) {
               ? status === 'final' || weekStatus(ctx.weeks[ctx.regularWeeks - 1], now) === 'final'
                 ? `${me.name} did not reach the playoffs this season.`
                 : 'The bracket is set when the regular season ends.'
-              : 'There is no game for this week.'}
+              : week < ctx.firstWeek
+                ? `${league.name} starts in Week ${ctx.firstWeek}.`
+                : 'There is no game for this week.'}
           </Text>
         </Card>
       )}
@@ -180,6 +193,18 @@ function SeasonRecap({ view }: { view: LeagueView }) {
   const mine = table[myIndex];
   const champId = champion(results, now);
   const champ = champId ? teamById(league, champId) : undefined;
+  const draftCard = (
+    <Card>
+      <Text variant="heading">{view.isNew ? `The ${openDraft?.season} draft is open` : `The ${openDraft?.season} redraft is open`}</Text>
+      <Text variant="small" color="textMuted">
+        {view.isNew
+          ? 'Invite your friends, then draft fourteen stocks before Week 1 locks, or autopick fills your roster for you.'
+          : 'Every team starts fresh. Draft fourteen stocks before Week 1 locks, or autopick finishes your roster for you.'}
+      </Text>
+      <Button label="Go to the draft" icon="grid" onPress={() => router.push(`/league/${league.id}/draft`)} />
+    </Card>
+  );
+  if (view.isNew) return draftCard;
   return (
     <Stack gap="lg">
       <Card padding="xl" tone="highlight">
@@ -197,13 +222,7 @@ function SeasonRecap({ view }: { view: LeagueView }) {
           {`${me.name} finished the regular season ${ordinal(myIndex + 1)} at ${record(mine.wins, mine.losses, mine.ties)}, with ${pts(mine.pointsFor)} points.`}
         </Text>
       </Card>
-      <Card>
-        <Text variant="heading">{`The ${openDraft?.season} redraft is open`}</Text>
-        <Text variant="small" color="textMuted">
-          Every team starts fresh. Draft fourteen stocks before Week 1 locks, or autopick finishes your roster for you.
-        </Text>
-        <Button label="Go to the draft" icon="grid" onPress={() => router.push(`/league/${league.id}/draft`)} />
-      </Card>
+      {draftCard}
     </Stack>
   );
 }
