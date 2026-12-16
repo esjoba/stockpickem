@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable } from 'react-native';
 
-import { Avatar, Card, Divider, Icon, Points, Row, Screen, Stack, Text, TopBar, icon, layout, motion, pts } from '@/design';
+import { Avatar, Card, Divider, Icon, Points, Row, Screen, SectionHeader, Stack, Text, TopBar, icon, layout, motion, pts } from '@/design';
 import { useGameClock } from '@/game/clock';
 import { initialsOf } from '@/game/myTeams';
 import { leaderboard, leaderboardSeason } from '@/game/publicGame';
@@ -21,11 +21,15 @@ export default function LeaderboardScreen() {
   return (
     <Screen header={header}>
       <Stack gap="lg">
-        <Text color="textMuted">
-          {done === 0
-            ? `The ${season} season hasn't played a week yet.`
-            : `${rows.length} teams after ${done} ${done === 1 ? 'week' : 'weeks'}${phase.kind === 'offseason' ? ', final' : ''}. Every public team picks from the whole S&P 500 within the sector spots. Tap a team to see how it scored.`}
-        </Text>
+        <SectionHeader
+          title={
+            done === 0
+              ? `The ${season} season hasn't played a week yet`
+              : `${rows.length} teams after ${done} ${done === 1 ? 'week' : 'weeks'}${phase.kind === 'offseason' ? ', final' : ''}`
+          }
+          infoLabel="About the public leaderboard"
+          info="Every public team picks from the whole S&P 500 within the sector spots. Tap a team to see how it scored."
+        />
         <Card padding="md" gap="none">
           <Row gap="md" paddingY="xs">
             <Stack width={layout.rankColumn}>

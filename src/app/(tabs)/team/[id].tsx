@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 
-import { Avatar, Card, Divider, Points, Row, Screen, Segmented, Stack, Text, TopBar, WeekCalendar, layout, shortDate } from '@/design';
+import { Avatar, Card, Divider, Points, Row, Screen, SectionHeader, Segmented, Stack, Text, TopBar, WeekCalendar, layout, shortDate } from '@/design';
 import { useGameClock } from '@/game/clock';
 import { publicScoredTeam, leagueScoredTeam, scoreRange, type ScoredTeam } from '@/game/teamScores';
 import { useLeague } from '@/game/useLeague';
@@ -127,10 +127,10 @@ function TeamScores({ team, league, onBack }: { team: ScoredTeam; league?: strin
             </Card>
 
             <Stack gap="xs">
-              <Text variant="heading">Points by stock</Text>
-              <Text variant="small" color="textMuted">
-                Every stock it started in these weeks, most points first. A stock earns a point for each percent it moves, plus bonuses for a top three week in its sector or the whole index.
-              </Text>
+              <SectionHeader
+                title="Points by stock"
+                info="Every stock it started in these weeks, most points first. A stock earns a point for each percent it moves, plus bonuses for a top three week in its sector or the whole index."
+              />
               <Card padding="md" gap="none">
                 {score.stocks.length === 0 ? (
                   <Text variant="small" color="textMuted">
