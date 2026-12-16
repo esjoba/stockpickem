@@ -10,7 +10,7 @@ import type { MarketData } from '@/data/market/types';
 import { seeded } from '@/data/market/random';
 import { seasonWeeks, type SeasonPhase, type SeasonWeek } from '@/domain/calendar';
 import { bestAvailable } from '@/domain/draft';
-import { defaultStarters, starterCaps } from '@/domain/lineup';
+import { defaultStarters, heroFor, starterCaps } from '@/domain/lineup';
 import { DEFAULT_SCORING, dailyTotals, lineupPoints, outcome, type LineupPoints, type Outcome } from '@/domain/points';
 import { fromWeekKey, rosterAt, weekKey } from '@/domain/roster';
 import { DEFAULT_SETTINGS } from '@/domain/rules';
@@ -72,6 +72,11 @@ export function publicStarters(team: PublicTeamSave, key: number): string[] {
   return best ?? defaultStarters(roster, n, starterCaps(PUBLIC_RULES));
 }
 
+/** The public team's hero in a week: its pick, else the first starter. */
+export function publicHero(team: PublicTeamSave, key: number, starters: readonly string[] = publicStarters(team, key)): string | undefined {
+  return heroFor(starters, team.heroes, key);
+}
+
 interface FieldPlayer {
   id: string;
   name: string;
@@ -125,7 +130,7 @@ export function leaderboard(market: MarketData, season: number, now: Date, mine?
     let total = 0;
     let lastWeek: number | null = null;
     for (const w of finals) {
-      lastWeek = lineupPoints(market, starters, w.days, PUBLIC_SCORING).total ?? 0;
+      lastWeek = lineupPoints(market, starters, w.days, PUBLIC_SCORING, starters[0]).total ?? 0;
       total += lastWeek;
     }
     return { id: p.id, name: p.name, manager: p.manager, isUser: false, total, lastWeek, weeksPlayed: finals.length, rank: 0 };
@@ -138,7 +143,8 @@ export function leaderboard(market: MarketData, season: number, now: Date, mine?
     for (const w of finals) {
       const k = weekKey(season, w.week);
       if (k < mine.startWeek) continue;
-      lastWeek = lineupPoints(market, publicStarters(mine, k), w.days, PUBLIC_SCORING).total ?? 0;
+      const starters = publicStarters(mine, k);
+      lastWeek = lineupPoints(market, starters, w.days, PUBLIC_SCORING, publicHero(mine, k, starters)).total ?? 0;
       total += lastWeek;
       played++;
     }
@@ -161,6 +167,7 @@ export interface PublicSide {
   name: string;
   manager: string;
   starters: string[];
+  hero?: string;
   score: LineupPoints;
 }
 
@@ -195,13 +202,14 @@ export function publicMatch(market: MarketData, team: PublicTeamSave, key: numbe
   if (!week) return undefined;
   const status = weekStatus(week, now);
   const mine = publicStarters(team, Math.max(key, team.startWeek));
+  const myHero = publicHero(team, Math.max(key, team.startWeek), mine);
   const opp = weeklyOpponent(market, key, mine);
-  const score = (starters: string[]): LineupPoints =>
+  const score = (starters: string[], hero: string | undefined): LineupPoints =>
     status === 'upcoming'
-      ? { total: null, parts: starters.map((symbol) => ({ symbol, points: null })) }
-      : lineupPoints(market, starters, week.days, PUBLIC_SCORING);
-  const me = { name: team.name, manager: 'You', starters: mine, score: score(mine) };
-  const opponent = { ...opp, score: score(opp.starters) };
+      ? { total: null, parts: starters.map((symbol) => ({ symbol, points: null, hero: symbol === hero })) }
+      : lineupPoints(market, starters, week.days, PUBLIC_SCORING, hero);
+  const me = { name: team.name, manager: 'You', starters: mine, hero: myHero, score: score(mine, myHero) };
+  const opponent = { ...opp, hero: opp.starters[0], score: score(opp.starters, opp.starters[0]) };
   const result =
     status === 'final' && me.score.total !== null && opponent.score.total !== null ? outcome(me.score.total, opponent.score.total) : undefined;
   return { key, week, status, me, opponent, outcome: result };
@@ -228,6 +236,6 @@ export function lastFinishedWeek(now: Date): number {
 /** Both sides' running totals at each close of a match's week, for a replay. */
 export function matchDaily(market: MarketData, match: PublicMatch): { me: number[]; opponent: number[]; days: string[] } {
   const days = match.week.days.filter((d) => d <= market.asOf);
-  const run = (starters: string[]) => dailyTotals(market, starters, days, PUBLIC_SCORING).map((v) => v ?? 0);
-  return { me: run(match.me.starters), opponent: run(match.opponent.starters), days };
+  const run = (side: PublicSide) => dailyTotals(market, side.starters, days, PUBLIC_SCORING, side.hero).map((v) => v ?? 0);
+  return { me: run(match.me), opponent: run(match.opponent), days };
 }

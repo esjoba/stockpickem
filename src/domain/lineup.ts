@@ -56,3 +56,43 @@ export function defaultStarters(roster: readonly string[], n: number, caps: Reco
   }
   return roster.filter((s) => out.includes(s));
 }
+
+/**
+ * The week's hero: the latest pick made for this week or before, while it
+ * still starts. Without one, the first starter is the hero.
+ */
+export function heroFor(starters: readonly string[], picks: Readonly<Record<string, string>> | undefined, week: number): string | undefined {
+  let best: string | undefined;
+  let bestWeek = -Infinity;
+  for (const [k, symbol] of Object.entries(picks ?? {})) {
+    const w = Number(k);
+    if (w <= week && w > bestWeek) {
+      best = symbol;
+      bestWeek = w;
+    }
+  }
+  return best && starters.includes(best) ? best : starters[0];
+}
+
+export interface LineupProblem {
+  sector: Sector;
+  /** Over the starting spots, or over the team's spots. */
+  kind: 'starting' | 'team';
+  count: number;
+  cap: number;
+}
+
+/** Sectors where a lineup or roster holds more stocks than the rules allow. */
+export function lineupProblems(roster: readonly string[], starters: readonly string[], rules: LineupRules): LineupProblem[] {
+  const caps = starterCaps(rules);
+  const starting = sectorCounts(starters);
+  const team = sectorCounts(roster);
+  const out: LineupProblem[] = [];
+  for (const sector of SECTORS) {
+    const t = team.get(sector) ?? 0;
+    if (t > rules.sectorCaps[sector]) out.push({ sector, kind: 'team', count: t, cap: rules.sectorCaps[sector] });
+    const s = starting.get(sector) ?? 0;
+    if (s > caps[sector]) out.push({ sector, kind: 'starting', count: s, cap: caps[sector] });
+  }
+  return out;
+}

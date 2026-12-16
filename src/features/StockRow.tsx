@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { CompanyLogo, Row, Stack, Text, motion } from '@/design';
+import { CompanyLogo, Row, Stack, Text, colors, layout, motion, radius, space } from '@/design';
 import { logoInitials, logoUrl } from '@/data/logos';
 import { getStock } from '@/data/universe';
 import { SectorIcon } from './SectorIcon';
@@ -14,14 +14,17 @@ export interface StockRowProps {
   onPress?: () => void;
   muted?: boolean;
   leading?: ReactNode;
+  /** The week's hero: a gold bar along the row's edge. */
+  hero?: boolean;
 }
 
 /** One stock: logo, name, ticker and sector icon, and whatever numbers the screen needs. */
-export function StockRow({ symbol, detail, right, onPress, muted, leading }: StockRowProps) {
+export function StockRow({ symbol, detail, right, onPress, muted, leading, hero }: StockRowProps) {
   const stock = getStock(symbol);
   // Only the stock itself is pressable, so buttons in `right` are not nested in it.
   return (
     <Row gap="md" paddingY="sm">
+      {hero ? <HeroBar /> : null}
       <Pressable
         onPress={onPress}
         disabled={!onPress}
@@ -53,5 +56,23 @@ export function StockRow({ symbol, detail, right, onPress, muted, leading }: Sto
       </Pressable>
       {right}
     </Row>
+  );
+}
+
+/** Sits on the edge of the card the row is in, outside the row's padding. */
+function HeroBar() {
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        left: -space.md,
+        top: space.sm,
+        bottom: space.sm,
+        width: layout.heroBar,
+        borderTopRightRadius: radius.sm,
+        borderBottomRightRadius: radius.sm,
+        backgroundColor: colors.hero,
+      }}
+    />
   );
 }
