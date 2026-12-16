@@ -1,14 +1,20 @@
 import { router } from "expo-router";
+import { useMemo, useState } from "react";
 
 import {
+  Badge,
   Button,
   Card,
+  Row,
+  WeekPicker,
   Stack,
   Text,
   countdown,
   localMoment,
   weekday,
 } from "@/design";
+import { seasonWeeks } from "@/domain/calendar";
+import { fromWeekKey, weekKey } from "@/domain/roster";
 import type { GameClock } from "@/game/clock";
 import { initialsOf } from "@/game/myTeams";
 import {
@@ -16,7 +22,6 @@ import {
   matchDaily,
   publicMatch,
   publicMatchWeek,
-  weekLabel,
 } from "@/game/publicGame";
 import type { PublicTeamSave } from "@/state/store";
 import { HeadToHead } from "./HeadToHead";
@@ -31,21 +36,35 @@ export function PublicMatchView({
   team: PublicTeamSave;
 }) {
   const { market, phase, now } = clock;
-  const key = publicMatchWeek(phase);
+  const latest = publicMatchWeek(phase);
+  const [key, setKey] = useState(latest);
+  const options = useMemo(() => publicWeekOptions(team, now, latest), [team, now, latest]);
   const match = publicMatch(market, team, key, now);
   if (!match) return null;
   const { me, opponent, status, week } = match;
   const daily = matchDaily(market, match);
+  const current = phase.kind === "offseason" ? undefined : { season: phase.season, week: phase.week.week };
 
   return (
     <Stack gap="lg">
-      <Stack gap="xxs">
-        <Text variant="title">{`${weekLabel(key)}${status === "final" ? ", final" : status === "live" ? ", live" : ""}`}</Text>
-        <Text variant="small" color="textMuted">
-          {status === "upcoming"
-            ? `Locks ${localMoment(week.lockAt)}, in ${countdown(week.lockAt.getTime() - now.getTime())}. ${opponent.name} starts ten stocks you don't.`
-            : `You against ${opponent.name}, who started ten stocks you didn't. Public matches count for bragging rights; the leaderboard counts points.`}
-        </Text>
+      <WeekPicker
+        options={options}
+        value={fromWeekKey(key)}
+        onChange={(w) => setKey(weekKey(w.season, w.week))}
+        current={current}
+      />
+      <Stack gap="sm">
+        <Row justify="end">
+          <Badge
+            label={status === "live" ? "LIVE" : status === "final" ? "FINAL" : "UPCOMING"}
+            tone={status === "live" ? "live" : status === "final" ? "neutral" : "accent"}
+          />
+        </Row>
+        {status === "upcoming" ? (
+          <Text variant="small" color="textMuted">
+            {`Lineups lock ${localMoment(week.lockAt)}, in ${countdown(week.lockAt.getTime() - now.getTime())}.`}
+          </Text>
+        ) : null}
       </Stack>
 
       <HeadToHead
@@ -71,7 +90,6 @@ export function PublicMatchView({
         <MatchReplay
           key={`${key}:${daily.days.length}`}
           autoplay={false}
-          hideResult={status !== "final"}
           me={{
             name: me.name,
             initials: initialsOf(me.name),
@@ -84,7 +102,7 @@ export function PublicMatchView({
             color: "coral",
             daily: daily.opponent,
           }}
-          days={daily.days.map((d) => weekday(d))}
+          days={week.days.map((d) => weekday(d))}
         />
       ) : null}
 
@@ -104,6 +122,20 @@ export function PublicMatchView({
 
     </Stack>
   );
+}
+
+/** Weeks the Match tab can show: from the team's first week (or last week's replay, if earlier) to now. */
+function publicWeekOptions(team: PublicTeamSave, now: Date, latest: number) {
+  const first = Math.min(team.startWeek, lastFinishedWeek(now));
+  const from = fromWeekKey(first);
+  const to = fromWeekKey(Math.max(first, latest));
+  const list: Array<{ season: number; weeks: number[] }> = [];
+  for (let season = from.season; season <= to.season; season++) {
+    const all = seasonWeeks(season).map((w) => w.week);
+    const weeks = all.filter((w) => (season > from.season || w >= from.week) && (season < to.season || w <= to.week));
+    if (weeks.length > 0) list.push({ season, weeks });
+  }
+  return list;
 }
 
 export function NoTeamYet() {
