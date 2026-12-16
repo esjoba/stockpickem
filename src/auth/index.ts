@@ -6,10 +6,12 @@ export * from './types';
 export { DEMO_INVITE } from './local';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+// Either name works for the anon (publishable) key. Each is written out in full
+// because Expo only inlines EXPO_PUBLIC_ variables it can see by name.
+const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || process.env.EXPO_PUBLIC_SUPABASE_KEY;
 
 /**
  * The accounts backend: Supabase when EXPO_PUBLIC_SUPABASE_URL and
- * EXPO_PUBLIC_SUPABASE_ANON_KEY are set, the local dev version until then.
+ * EXPO_PUBLIC_SUPABASE_ANON_KEY (or EXPO_PUBLIC_SUPABASE_KEY) are set, the local dev version until then.
  */
 export const auth: AuthClient = url && anonKey ? supabaseAuth(url, anonKey) : localAuth;
