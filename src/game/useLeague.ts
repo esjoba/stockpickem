@@ -1,8 +1,8 @@
 /** Everything a league screen needs, derived from the clock and saved state. */
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
-import type { SeasonWeek } from '@/domain/calendar';
-import { getSeason, useAppState } from '@/state/store';
+import type { SeasonPhase, SeasonWeek } from '@/domain/calendar';
+import { actions, getSeason, seasonKey, useAppState, withPending } from '@/state/store';
 
 import { useGameClock, type GameClock } from './clock';
 import { getLeague, withScoring, type League } from './league';
@@ -23,6 +23,12 @@ export interface LeagueView extends GameClock {
    * Week 1 matchups. `phase` is live while it is played.
    */
   practice?: SeasonWeek;
+  /**
+   * While a December week is being played: the season as it will be once the
+   * week ends and the pending orders go through, with the phase to change it in.
+   * Buys, sales and trades placed now are made against it.
+   */
+  orders?: { ctx: SeasonContext; phase: SeasonPhase };
 }
 
 export function useLeague(leagueId: string, tickMs?: number): LeagueView | undefined {
@@ -34,9 +40,9 @@ export function useLeague(leagueId: string, tickMs?: number): LeagueView | undef
   const league = useMemo(() => (base ? withScoring(base, scoring) : undefined), [base, scoring]);
   const { phase, market } = clock;
 
-  return useMemo(() => {
+  const view = useMemo<LeagueView | undefined>(() => {
     if (!league) return undefined;
-    const make = (season: number) => seasonContext(league, season, phase, getSeason(app, league.id, season), market);
+    const make = (season: number) => seasonContext(league, season, phase, withPending(getSeason(app, league.id, season)), market);
     const first = league.firstSeason;
     if (phase.kind === 'offseason') {
       const next = phase.nextSeason;
@@ -45,10 +51,13 @@ export function useLeague(leagueId: string, tickMs?: number): LeagueView | undef
       const drafted = openDraft.status === 'complete' && (first === undefined || first === next);
       const practice = drafted ? practiceFor(league, next, phase, clock.now) : undefined;
       if (practice) {
-        const ctx = seasonContext(league, next, practice.phase, save, market, practice.week);
+        const live = practice.phase.kind === 'live';
+        // The week under way plays with the rosters it locked with; orders wait for it to end.
+        const ctx = seasonContext(league, next, practice.phase, live ? save : withPending(save), market, practice.week);
         const isNew = first === next;
-        const results = isNew || practice.phase.kind === 'live' ? ctx : make(next - 1);
-        return { ...clock, phase: practice.phase, league, ctx, results, openDraft, isNew, practice: practice.week };
+        const results = isNew || live ? ctx : make(next - 1);
+        const orders = live ? { ctx: make(next), phase } : undefined;
+        return { ...clock, phase: practice.phase, league, ctx, results, openDraft, isNew, practice: practice.week, orders };
       }
       if (first !== undefined && next <= first) {
         const ctx = make(first);
@@ -65,4 +74,13 @@ export function useLeague(leagueId: string, tickMs?: number): LeagueView | undef
     const ctx = make(phase.season);
     return { ...clock, league, ctx, results: ctx, openDraft: null, isNew: false };
   }, [league, phase, market, app, clock]);
+
+  // Orders placed during a December week go through once it has ended.
+  const settleSeason = view && !view.orders ? view.ctx.season : undefined;
+  const waiting = league && settleSeason !== undefined ? (app.seasons[seasonKey(league.id, settleSeason)]?.pending?.length ?? 0) : 0;
+  useEffect(() => {
+    if (league && settleSeason !== undefined && waiting > 0) actions.settleOrders(league.id, settleSeason);
+  }, [league, settleSeason, waiting]);
+
+  return view;
 }

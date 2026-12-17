@@ -8,13 +8,13 @@ import { DEMO_LEAGUE, DRAFT_ROOM_OPENS_MS, OPEN_SPOT, applyEdits, draftRoomOpens
 import { benchPointsIn, playedWeeks, rangeWeeks, seasonAwards, stockRanking, teamInsights } from '@/game/insights';
 import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
 import { completeDraft, draftOrder, editableWeek, matchupFor, ownersAt, practiceFor, practiceMondayNow, rosterFor, seasonContext, standings, startersFor, weekMatchups } from '@/game/season';
-import { EMPTY_SEASON, withTrades, type OnlineLeague, type SeasonSave, type TradeOffer } from '@/state/store';
+import { EMPTY_SEASON, withPending, withTrades, type OnlineLeague, type SeasonSave, type TradeOffer } from '@/state/store';
 
 import { gameWeekMonday, isTradingDay, lastClosedTradingDay, lastOpenedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
 import { checkPick, checkSwap, sectorCounts, snakeOrder } from './draft';
 import { DEFAULT_SETTINGS } from './rules';
 import { bracketSeeds, roundRobin } from './schedule';
-import { checkTrade, checkTransaction, fromWeekKey, recordTransaction, rosterAt, swapInLineup, tradesFor, weekKey } from './roster';
+import { afterTrade, benchSubs, buyIntoLineup, checkTrade, checkTransaction, fromWeekKey, joinStocks, lineupAfterTrade, recordTransaction, rosterAt, sellFromLineup, stockList, swapInLineup, tradeMoves, tradesFor, weekKey } from './roster';
 import { periodReturn } from './scoring';
 import { DEFAULT_SCORING, leagueScore, lineupPoints, outcome, pairBySector, stockPoints, weekBoard } from './points';
 import { capsFillRoster, draftLengthMs, draftTimeProblem, firstLeagueWeek, playoffWeeks, sectorCapsFor, tradeOfferExpiresAt } from './rules';
@@ -292,6 +292,55 @@ test('a stock added and dropped in one week folds into one move', () => {
   assert.equal(recordTransaction(a, { week: 5, drop: 'CVX', add: 'COP', at: 2 }).length, 2);
 });
 
+test('a sale leaves an open spot that a buy fills', () => {
+  const start = ['AAPL', 'MSFT', 'XOM'];
+  const txs = [
+    { week: 3, drop: 'XOM', at: 1 },
+    { week: 5, add: 'CVX', at: 2 },
+  ];
+  assert.deepEqual(rosterAt(start, txs, 2), ['AAPL', 'MSFT', 'XOM']);
+  assert.deepEqual(rosterAt(start, txs, 4), ['AAPL', 'MSFT']);
+  assert.deepEqual(rosterAt(start, txs, 5), ['AAPL', 'MSFT', 'CVX']);
+  // A buy needs a free spot: a full roster refuses it, a roster one short takes it.
+  const full = Array.from({ length: DEFAULT_SETTINGS.rosterSize }, (_, i) => start[i % 3] + i);
+  assert.equal(checkTransaction(undefined, 'CVX', full, new Set(), DEFAULT_SETTINGS).ok, false);
+  assert.equal(checkTransaction(undefined, 'CVX', ['AAPL', 'MSFT'], new Set(), DEFAULT_SETTINGS).ok, true);
+  assert.equal(checkTransaction(undefined, 'CVX', ['AAPL', 'MSFT'], new Set(['CVX']), DEFAULT_SETTINGS).ok, false);
+  // Selling what was bought the same week undoes both; a sale then a buy that week stays a swap.
+  assert.deepEqual(recordTransaction([{ week: 4, add: 'CVX', at: 1 }], { week: 4, drop: 'CVX', at: 2 }), []);
+  const sold = recordTransaction([], { week: 4, drop: 'XOM', at: 1 });
+  assert.equal(recordTransaction(sold, { week: 4, add: 'CVX', at: 2 }).length, 2);
+});
+
+test('a sold starter’s spot goes to the bench stock the manager picks, or stays open; a buy starts if there is room', () => {
+  const caps = starterCaps(DEFAULT_SETTINGS);
+  const lineup = ['AAPL', 'JPM', 'XOM'];
+  assert.deepEqual(benchSubs(lineup, ['AAPL', 'JPM', 'XOM', 'CVX'], 'XOM', caps), ['CVX']);
+  assert.deepEqual(benchSubs(lineup, ['AAPL', 'JPM', 'XOM', 'CVX'], 'CVX', caps), []);
+  assert.deepEqual(sellFromLineup(lineup, 'XOM', 'CVX'), ['AAPL', 'JPM', 'CVX']);
+  assert.deepEqual(sellFromLineup(lineup, 'XOM'), ['AAPL', 'JPM']);
+  assert.deepEqual(sellFromLineup(lineup, 'CVX'), lineup);
+  assert.deepEqual(buyIntoLineup(['AAPL', 'JPM'], 'XOM', 3, caps), ['AAPL', 'JPM', 'XOM']);
+  assert.deepEqual(buyIntoLineup(['AAPL', 'JPM', 'MSFT'], 'XOM', 3, caps), ['AAPL', 'JPM', 'MSFT']);
+});
+
+test('orders placed during a December week go through as the moves they stand for', () => {
+  const save: SeasonSave = {
+    ...EMPTY_SEASON,
+    lineups: { '1': ['AAPL', 'XOM'] },
+    pending: [
+      { tx: { week: 1, drop: 'XOM', at: 1 }, starters: ['AAPL'] },
+      { trade: { week: 1, team: 't2', give: 'AAPL', get: 'MSFT', at: 2 }, starters: ['MSFT'], hero: 'MSFT' },
+    ],
+  };
+  const done = withPending(save);
+  assert.equal(done.pending, undefined);
+  assert.deepEqual(rosterAt(['AAPL', 'XOM', 'JPM'], done.transactions ?? [], 1), ['MSFT', 'JPM']);
+  assert.equal(done.trades?.length, 1);
+  assert.deepEqual(done.lineups['1'], ['MSFT']);
+  assert.equal(done.heroes?.['1'], 'MSFT');
+});
+
 test('public teams: edit week, a legal suggested roster and a ranked leaderboard', () => {
   assert.equal(publicEditWeek(phaseAt(new Date('2026-12-15T12:00:00Z'))), 202701);
   assert.equal(publicEditWeek(phaseAt(new Date('2026-06-10T12:00:00Z'))), weekKey(2026, phaseAt(new Date('2026-06-10T12:00:00Z')).kind === 'live' ? 24 : 23));
@@ -509,6 +558,29 @@ test('a trade swaps one stock each way from its week, within both teams’ secto
   assert.equal(ownersAt(ctx, 5).get(get), 'you');
   assert.equal(ownersAt(ctx, 5).get(give), 'maya');
   assert.deepEqual(tradesFor([trade], 'jonas'), []);
+});
+
+test('a trade can move several stocks each way, within both teams’ roster size and sector caps', () => {
+  const mine = ['AAPL', 'MSFT', 'JPM', 'XOM'];
+  const theirs = ['NVDA', 'CVX', 'BAC'];
+  const rules = { ...DEFAULT_SETTINGS, rosterSize: 4 };
+  // Two for one: they go to 4, I go to 3.
+  assert.deepEqual(checkTrade(['JPM', 'XOM'], ['CVX'], mine, theirs, rules), { ok: true });
+  assert.deepEqual(afterTrade(mine, ['JPM', 'XOM'], ['CVX']), ['AAPL', 'MSFT', 'CVX']);
+  // One for two would put me over 4 stocks.
+  assert.equal(checkTrade(['XOM'], ['CVX', 'BAC'], mine, theirs, rules).ok, false);
+  assert.equal(checkTrade([], ['CVX'], mine, theirs, rules).ok, false);
+  assert.equal(checkTrade(joinStocks(['JPM', 'XOM']), 'CVX', mine, theirs, rules).ok, true);
+  assert.equal(stockList('JPM,XOM,AAPL'), 'JPM, XOM and AAPL');
+  // Sales come before buys, so the roster never runs over.
+  assert.deepEqual(tradeMoves('XOM', 'CVX,BAC', 3, 1).map((t) => [t.drop, t.add]), [['XOM', 'CVX'], [undefined, 'BAC']]);
+  assert.deepEqual(tradeMoves('JPM,XOM', 'CVX', 3, 1).map((t) => [t.drop, t.add]), [['JPM', 'CVX'], ['XOM', undefined]]);
+  assert.deepEqual(rosterAt(mine, tradeMoves('JPM,XOM', 'CVX', 3, 1), 3), ['AAPL', 'MSFT', 'CVX']);
+  assert.deepEqual(rosterAt(theirs, tradesFor([{ week: 3, team: 't', give: 'JPM,XOM', get: 'CVX', at: 1 }], 't'), 3), ['NVDA', 'JPM', 'BAC', 'XOM']);
+  // Starters traded away leave; stocks that come in start in their place where a spot allows.
+  const caps = starterCaps(DEFAULT_SETTINGS);
+  assert.deepEqual(lineupAfterTrade(['AAPL', 'JPM', 'XOM'], ['JPM', 'XOM'], ['CVX'], 3, caps), ['AAPL', 'CVX']);
+  assert.deepEqual(lineupAfterTrade(['AAPL', 'JPM'], ['MSFT'], ['CVX'], 3, caps), ['AAPL', 'JPM']);
 });
 
 test('the game week turns over at the Sunday lock, 23:59 CET', () => {

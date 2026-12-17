@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { Button, Card, Row, Stack, Text, toast } from '@/design';
-import { checkTrade } from '@/domain/roster';
+import { checkTrade, stockList } from '@/domain/roster';
 import { teamById, userTeam } from '@/game/league';
 import { editableWeek, rosterFor } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
@@ -42,7 +42,7 @@ function Offer({ offer, view, week }: { offer: TradeOffer; view: LeagueView; wee
     const result = await answerTrade(offer.id, status, week);
     setBusy(false);
     if (!result.ok) return toast(result.error);
-    if (status === 'accepted') toast(`Trade done: ${offer.give} for ${offer.get}. It counts from Week ${Math.max(offer.week, week ?? offer.week)}.`);
+    if (status === 'accepted') toast(`Trade done: ${stockList(offer.give)} for ${stockList(offer.get)}. It counts from Week ${Math.max(offer.week, week ?? offer.week)}.`);
     else if (status === 'declined') toast(`You turned down ${other.manager}'s offer.`);
     else toast('Offer withdrawn.');
   };
@@ -51,7 +51,7 @@ function Offer({ offer, view, week }: { offer: TradeOffer; view: LeagueView; wee
     return (
       <Row gap="sm" justify="between">
         <Stack shrink gap="xxs">
-          <Text variant="label">{`Your ${offer.give} for ${offer.get}`}</Text>
+          <Text variant="label">{`Your ${stockList(offer.give)} for ${stockList(offer.get)}`}</Text>
           <Text variant="caption" color="textMuted">
             {`Waiting for ${other.manager}, ${other.name}`}
           </Text>
@@ -70,7 +70,7 @@ function Offer({ offer, view, week }: { offer: TradeOffer; view: LeagueView; wee
   return (
     <Stack gap="sm">
       <Stack gap="xxs">
-        <Text variant="label">{`${other.manager} offers ${offer.give} for your ${offer.get}`}</Text>
+        <Text variant="label">{`${other.manager} offers ${stockList(offer.give)} for your ${stockList(offer.get)}`}</Text>
         <Text variant="caption" color="textMuted">
           {check.ok ? `${other.name}. It counts from Week ${from} if you accept.` : `${other.name}. This trade can't go through now: ${check.reason.charAt(0).toLowerCase()}${check.reason.slice(1)}.`}
         </Text>

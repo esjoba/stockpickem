@@ -16,7 +16,7 @@ import { PUBLIC_TEAM, useMyTeams, type MyTeam } from '@/game/myTeams';
 import { PUBLIC_RULES, PUBLIC_SCORING, publicEditWeek, publicHero, publicRoster, publicStarters } from '@/game/publicGame';
 import { editableWeek, heroOf, ownersAt, rosterFor, rosterWeek, startersFor } from '@/game/season';
 import { useLeague } from '@/game/useLeague';
-import { useAppState } from '@/state/store';
+import { seasonKey, useAppState, type PendingOrder } from '@/state/store';
 
 /** The team's side of a possible move, for the week it can still change. */
 export interface TeamSetup {
@@ -29,6 +29,13 @@ export interface TeamSetup {
   rules: LineupRules & RosterRules;
   scoring: ScoringSettings;
   leagueId?: string;
+  /**
+   * The league is playing a December week now: changes are orders that go
+   * through when it ends, and the rest of the setup already counts them.
+   */
+  pending: boolean;
+  /** Orders waiting for the week under way, as placed. */
+  orders: PendingOrder[];
 }
 
 export type StockStanding =
@@ -36,11 +43,14 @@ export type StockStanding =
   | { kind: 'noTeam' }
   /** A league draft is still to come or running: the draft screen handles it. */
   | { kind: 'drafting'; text: string }
-  /** Rosters can't change now. `owner` is set when another team holds it. */
-  | { kind: 'locked'; team: MyTeam; owner?: Team; mine: boolean }
+  /** Rosters can't change now, for `reason`. `owner` is set when another team holds it. */
+  | { kind: 'locked'; team: MyTeam; owner?: Team; mine: boolean; reason: string }
   | { kind: 'mine'; setup: TeamSetup; starter: boolean }
-  /** Free to add: `give` lists the stocks that could make way for it. */
-  | { kind: 'open'; setup: TeamSetup; give: string[]; fullSector?: Sector }
+  /**
+   * Free to add. `free` when the roster has an open spot it fits in; else
+   * `give` lists the stocks that could make way for it.
+   */
+  | { kind: 'open'; setup: TeamSetup; free: boolean; give: string[]; fullSector?: Sector }
   /** On another team in the league: `give` lists stocks a trade could offer. */
   | { kind: 'owned'; setup: TeamSetup; owner: Team; give: string[]; theirs: string[] };
 
@@ -71,6 +81,8 @@ export function useStockStanding(symbol: string, leagueParam?: string): StockSta
         hero: publicHero(mine, week),
         rules: PUBLIC_RULES,
         scoring: PUBLIC_SCORING,
+        pending: false,
+        orders: [],
       };
       return standingFor(symbol, setup, new Set());
     }
@@ -84,16 +96,18 @@ export function useStockStanding(symbol: string, leagueParam?: string): StockSta
           : `Still available in the ${view.openDraft.season} draft.`,
       };
     }
-    const { ctx } = view;
+    // While a December week is played, orders are placed against the season as it will be once it ends.
+    const { ctx, phase: at } = view.orders ?? view;
     const me = userTeam(view.league);
-    const week = editableWeek(ctx, view.phase);
+    const week = editableWeek(ctx, at);
     if (week === undefined) {
-      const ownerId = ownersAt(ctx, rosterWeek(ctx, view.phase)).get(symbol);
+      const ownerId = ownersAt(ctx, rosterWeek(ctx, at)).get(symbol);
       return {
         kind: 'locked',
         team,
         mine: ownerId === me.id,
         owner: ownerId && ownerId !== me.id ? teamById(view.league, ownerId) : undefined,
+        reason: at.kind === 'offseason' ? `Rosters open again after the ${at.nextSeason} draft.` : 'The season is in its last week. Rosters open again after the next draft.',
       };
     }
     const owners = ownersAt(ctx, week);
@@ -107,6 +121,8 @@ export function useStockStanding(symbol: string, leagueParam?: string): StockSta
       rules: view.league.settings,
       scoring: view.league.settings.scoring,
       leagueId: view.league.id,
+      pending: !!view.orders,
+      orders: view.orders ? (app.seasons[seasonKey(view.league.id, ctx.season)]?.pending ?? []) : [],
     };
     const ownerId = owners.get(symbol);
     if (ownerId && ownerId !== me.id) {
@@ -119,7 +135,7 @@ export function useStockStanding(symbol: string, leagueParam?: string): StockSta
     }
     const taken = new Set([...owners].filter(([, t]) => t !== me.id).map(([s]) => s));
     return standingFor(symbol, setup, taken);
-  }, [team, app.publicTeam, view, phase, symbol]);
+  }, [team, app.publicTeam, app.seasons, view, phase, symbol]);
 }
 
 function standingFor(symbol: string, setup: TeamSetup, taken: ReadonlySet<string>): StockStanding {
@@ -130,7 +146,8 @@ function standingFor(symbol: string, setup: TeamSetup, taken: ReadonlySet<string
   );
   const sector = getStock(symbol).sector;
   const full = (sectorCounts(setup.roster).get(sector) ?? 0) >= setup.rules.sectorCaps[sector];
-  return { kind: 'open', setup, give, fullSector: full ? sector : undefined };
+  const free = checkTransaction(undefined, symbol, setup.roster, taken, setup.rules).ok;
+  return { kind: 'open', setup, free, give, fullSector: full ? sector : undefined };
 }
 
 /** A starter's replacement takes its place in the lineup, so it needs a starting spot too. */

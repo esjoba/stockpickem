@@ -15,6 +15,10 @@ export interface StockColumn<K extends string> {
   value: (symbol: string) => number;
   render: (symbol: string) => ReactNode;
   wide?: boolean;
+  /** Sort by this text, A to Z first, instead of `value`. */
+  text?: (symbol: string) => string;
+  /** A width other than the number columns', such as for names. */
+  width?: number;
 }
 
 export interface StockListProps<K extends string> {
@@ -40,6 +44,10 @@ export interface StockListProps<K extends string> {
   extraFilter?: ReactElement;
 }
 
+function colWidth(c: { wide?: boolean; width?: number }): number {
+  return c.width ?? (c.wide ? layout.wideNumberColumn : layout.numberColumn);
+}
+
 /** A searchable, filterable, sortable list of S&P 500 stocks. */
 export function StockList<K extends string>({
   columns,
@@ -59,7 +67,11 @@ export function StockList<K extends string>({
   const [sort, setSort] = useState<{ key: K | 'name'; dir: SortDir }>({ key: sorts[0].value, dir: 'desc' });
   const sortColumn = sort.key === 'name' ? undefined : columns.find((c) => c.key === sort.key);
   const pressHead = (key: K | 'name') =>
-    setSort((cur) => (cur.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'name' ? 'asc' : 'desc' }));
+    setSort((cur) =>
+      cur.key === key
+        ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: key === 'name' || columns.find((c) => c.key === key)?.text ? 'asc' : 'desc' },
+    );
   // On a phone there is room for one number: the one picked in the toggle.
   const [phoneColumn, setPhoneColumn] = useState<K>(sorts[0].value);
   const { width } = useWindowDimensions();
@@ -68,9 +80,10 @@ export function StockList<K extends string>({
 
   const data = useMemo(() => {
     const sign = sort.dir === 'asc' ? 1 : -1;
-    const by = sortColumn
-      ? (a: string, b: string) => sign * (sortColumn.value(a) - sortColumn.value(b))
-      : (a: string, b: string) => sign * getStock(a).name.localeCompare(getStock(b).name);
+    const text = sortColumn ? sortColumn.text : (s: string) => getStock(s).name;
+    const by = text
+      ? (a: string, b: string) => sign * text(a).localeCompare(text(b))
+      : (a: string, b: string) => sign * (sortColumn!.value(a) - sortColumn!.value(b));
     return STOCKS.map((s) => s.symbol)
       .filter((s) => (include ? include(s) : true) && matchesFilter(s, filter))
       .sort(by);
@@ -124,7 +137,7 @@ export function StockList<K extends string>({
               trailingWidth={trailing ? trailingWidth : 0}
               columns={shown.map((c) => ({
                 label: c.label,
-                width: c.wide ? layout.wideNumberColumn : layout.numberColumn,
+                width: colWidth(c),
                 onPress: () => pressHead(c.key),
                 sorted: sort.key === c.key ? sort.dir : undefined,
               }))}
@@ -145,7 +158,7 @@ export function StockList<K extends string>({
             right={
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
                 {shown.map((c) => (
-                  <Stack key={c.key} width={c.wide ? layout.wideNumberColumn : layout.numberColumn} align="end">
+                  <Stack key={c.key} width={colWidth(c)} align="end">
                     {c.render(item)}
                   </Stack>
                 ))}
