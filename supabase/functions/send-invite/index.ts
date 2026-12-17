@@ -6,6 +6,49 @@
 // reaches the app.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { inviteEmail, type InviteEmail } from '../_shared/emails.ts';
+
+/** The game's clock runs on Central European time. */
+const ZONE = 'Europe/Paris';
+
+/** e.g. "Sunday 27 December, 20:00 CET". */
+function cetMoment(ms: number): string {
+  const d = new Date(ms);
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+  const summer = new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, timeZoneName: 'longOffset' }).format(d).includes('+02');
+  return `${day}, ${time} ${summer ? 'CEST' : 'CET'}`;
+}
+
+/** Week 1's Monday: the first Monday on or after 1 January, or 1 February for a ten-month league. */
+function weekOne(season: number, format: string | undefined): string {
+  const d = new Date(Date.UTC(season, format === 'tenMonths' ? 1 : 0, 1));
+  while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+}
+
+interface StoredSettings {
+  teamCount?: number;
+  format?: string;
+  draftAt?: number;
+  playoffTeams?: number;
+}
+
+function leagueFacts(name: string, settings: StoredSettings, joined: number): NonNullable<InviteEmail['league']> {
+  const now = new Date();
+  const season = now.getUTCMonth() === 11 ? now.getUTCFullYear() + 1 : now.getUTCFullYear();
+  const top = settings.playoffTeams ?? 4;
+  const weeks = Math.ceil(Math.log2(top));
+  return {
+    name,
+    teamCount: settings.teamCount ?? 10,
+    joined,
+    draft: settings.draftAt && settings.draftAt > now.getTime() ? cetMoment(settings.draftAt) : undefined,
+    weekOne: weekOne(season, settings.format),
+    playoffs: `Top ${top}, over the last ${weeks === 1 ? 'week' : `${weeks} weeks`}`,
+  };
+}
+
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -33,11 +76,12 @@ Deno.serve(async (req) => {
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json({ error: 'Enter a valid email.' }, 400);
 
   const { data: profile } = await admin.from('profiles').select('team_name').eq('id', user.id).single();
-  let leagueName: string | undefined;
+  let league: InviteEmail['league'];
   if (league_id) {
-    const { data: league } = await admin.from('leagues').select('name, admin_id').eq('id', league_id).single();
-    if (!league || league.admin_id !== user.id) return json({ error: 'Only the league admin can invite to it.' }, 403);
-    leagueName = league.name;
+    const { data: row } = await admin.from('leagues').select('name, admin_id, settings').eq('id', league_id).single();
+    if (!row || row.admin_id !== user.id) return json({ error: 'Only the league admin can invite to it.' }, 403);
+    const { count } = await admin.from('league_members').select('user_id', { count: 'exact', head: true }).eq('league_id', league_id);
+    league = leagueFacts(row.name, (row.settings ?? {}) as StoredSettings, count ?? 1);
   }
 
   const invite = code();
@@ -48,15 +92,16 @@ Deno.serve(async (req) => {
   const resend = Deno.env.get('RESEND_API_KEY');
   let emailed = false;
   if (resend) {
-    const who = profile?.team_name ?? 'A friend';
+    const mail = inviteEmail({ inviter: profile?.team_name ?? 'A friend', link, code: invite, league });
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${resend}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: Deno.env.get('INVITE_FROM') ?? "Stock Pick'em <invites@example.com>",
         to: email,
-        subject: leagueName ? `${who} invited you to ${leagueName}` : `${who} invited you to Stock Pick'em`,
-        text: `${who} invited you to play Stock Pick'em${leagueName ? ` in ${leagueName}` : ''}: pick S&P 500 stocks each week and play your friends head to head.\n\nSign up here: ${link}`,
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text,
       }),
     });
     emailed = res.ok;

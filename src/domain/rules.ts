@@ -29,11 +29,29 @@ export interface LeagueSettings {
   joinPolicy?: JoinPolicy;
   /** Who may invite: admins only, or every member. Admins by default. */
   invitePolicy?: InvitePolicy;
+  /** How long a trade offer stands. Until the next week locks by default. */
+  tradeExpiry?: TradeExpiry;
   scoring: ScoringSettings;
 }
 
 export type JoinPolicy = 'approve' | 'open';
 export type InvitePolicy = 'admins' | 'members';
+/** How long a trade offer stands: until the next week locks, or a fixed number of days. */
+export type TradeExpiry = 'lock' | '1d' | '3d' | '7d';
+export const TRADE_EXPIRIES: readonly TradeExpiry[] = ['lock', '1d', '3d', '7d'];
+export const TRADE_EXPIRY_LABELS: Record<TradeExpiry, string> = { lock: 'Until lock', '1d': '1 day', '3d': '3 days', '7d': '7 days' };
+
+const EXPIRY_DAYS: Record<Exclude<TradeExpiry, 'lock'>, number> = { '1d': 1, '3d': 3, '7d': 7 };
+
+/**
+ * When a trade offer made at `proposedAt` lapses. `nextLock` is when the next
+ * week that has not locked locks: with 'lock' the offer ends there; otherwise
+ * it stands a fixed number of days, and if it is accepted after a lock it
+ * applies from the week after.
+ */
+export function tradeOfferExpiresAt(proposedAt: number, nextLock: number, expiry: TradeExpiry = 'lock'): number {
+  return expiry === 'lock' ? nextLock : proposedAt + EXPIRY_DAYS[expiry] * 86_400_000;
+}
 
 /** Draft pick clocks an admin can pick, in seconds. */
 export const PICK_SECONDS = [30, 60, 120, 300] as const;
