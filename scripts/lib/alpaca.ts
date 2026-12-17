@@ -8,6 +8,8 @@
 const BASE = 'https://data.alpaca.markets/v2/stocks/bars';
 const SNAPSHOTS = 'https://data.alpaca.markets/v2/stocks/snapshots';
 const PAGE_LIMIT = 10_000;
+/** The free plan only serves consolidated (SIP) data older than 15 minutes. */
+const SIP_DELAY_MS = 16 * 60_000;
 const MAX_RETRIES = 5;
 
 /**
@@ -76,6 +78,18 @@ async function getJson<T>(url: string): Promise<T> {
  */
 export type Adjustment = 'split' | 'split,spin-off';
 
+/**
+ * Alpaca reads a bare end date as the end of that day, which is in the future
+ * until midnight in New York, and the free plan refuses any SIP request that
+ * reaches into the last 15 minutes. So the end is sent as a time: the end of
+ * that date, or 16 minutes ago if that is earlier. A daily bar starts at
+ * midnight New York time, so the end date's bar is still included.
+ */
+export function sipEnd(end: string, now = Date.now()): string {
+  const endOfDay = Date.parse(`${end}T23:59:59Z`);
+  return new Date(Math.min(endOfDay, now - SIP_DELAY_MS)).toISOString();
+}
+
 export async function dailyBars(
   symbols: readonly string[],
   start: string,
@@ -89,7 +103,7 @@ export async function dailyBars(
       symbols: symbols.join(','),
       timeframe: '1Day',
       start,
-      end,
+      end: sipEnd(end),
       adjustment,
       feed: 'sip',
       limit: String(PAGE_LIMIT),
