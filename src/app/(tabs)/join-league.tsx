@@ -19,7 +19,7 @@ export default function JoinLeagueScreen() {
     const invite = await auth.lookupInvite(clean);
     setBusy(false);
     if (!invite) return setError("That code doesn't work. Check it with whoever invited you.");
-    if (!invite.leagueId) return setError("That code is an invite to Stock Pick'em, not to a league.");
+    if (!invite.leagueId) return setError("That code is an invite to Ticker League, not to a league.");
     router.push(`/invite/${encodeURIComponent(invite.code)}`);
   };
 

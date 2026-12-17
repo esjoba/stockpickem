@@ -22,7 +22,7 @@ test('invite emails name the league, the link and the code', () => {
   assert.ok(m.text.includes('Join Wall Street Wolves: https://app.test/invite/K7PM3QXA'));
 
   const game = inviteEmail({ inviter: 'Bull Run', link: 'https://app.test/invite/ABC', code: 'ABC' });
-  assert.equal(game.subject, "Bull Run invited you to Stock Pick'em");
+  assert.equal(game.subject, "Bull Run invited you to Ticker League");
   assert.ok(game.html.includes('Create your account'));
   assert.ok(!game.html.includes('Playoffs'));
 });

@@ -1,30 +1,30 @@
 {
   "expo": {
-    "name": "Stock Pick'em",
+    "name": "Ticker League",
     "slug": "stockpickem",
     "version": "0.1.0",
     "orientation": "portrait",
     "scheme": "stockpickem",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
-    "primaryColor": "#4B3CF0",
+    "primaryColor": "#283477",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#4B3CF0"
+        "backgroundColor": "#283477"
       }
     },
     "web": {
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/favicon.png",
-      "name": "Stock Pick'em",
-      "shortName": "Pick'em",
+      "name": "Ticker League",
+      "shortName": "Ticker League",
       "description": "Fantasy stocks with your friends: pick S&P 500 stocks each week and play head to head.",
-      "themeColor": "#4B3CF0",
+      "themeColor": "#283477",
       "backgroundColor": "#F6F7FB"
     },
     "plugins": [
@@ -36,7 +36,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#4B3CF0"
+          "backgroundColor": "#283477"
         }
       ]
     ],

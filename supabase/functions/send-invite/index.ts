@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
       method: 'POST',
       headers: { Authorization: `Bearer ${resend}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: Deno.env.get('INVITE_FROM') ?? "Stock Pick'em <invites@example.com>",
+        from: Deno.env.get('INVITE_FROM') ?? "Ticker League <invites@example.com>",
         to: email,
         subject: mail.subject,
         html: mail.html,

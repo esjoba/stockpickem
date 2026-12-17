@@ -89,6 +89,7 @@ export function StockActions({ symbol, leagueId }: { symbol: string; leagueId?: 
         <Button
           block
           tone="loss"
+          icon="sell"
           label="Sell"
           accessibilityLabel={`Sell ${symbol}`}
           onPress={() => router.push(`/swap?team=${setup.team.key}&drop=${symbol}`)}
@@ -138,6 +139,7 @@ export function StockActions({ symbol, leagueId }: { symbol: string; leagueId?: 
         <Button
           block
           tone="gain"
+          icon="buy"
           disabled={none || (mode === 'buy' && !give)}
           label={mode !== 'buy' ? 'Buy' : give ? `Buy ${symbol}, sell ${give}` : 'Pick a stock to sell'}
           accessibilityLabel={mode !== 'buy' ? `Buy ${symbol}` : undefined}
@@ -206,7 +208,7 @@ export function StockActions({ symbol, leagueId }: { symbol: string; leagueId?: 
       ) : null}
       <Button
         block
-        icon="swap"
+        icon="trade"
         disabled={none || (mode === 'trade' && !give)}
         label={mode !== 'trade' ? 'Suggest trade' : give ? `Offer ${give} for ${symbol}` : 'Pick a stock to offer'}
         onPress={mode === 'trade' ? offer : () => setMode('trade')}

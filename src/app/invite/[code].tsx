@@ -37,7 +37,7 @@ export default function InviteScreen() {
   return (
     <Screen header={header}>
       <Card gap="md">
-        <Text variant="title">{`${invite.from} invited you${invite.leagueName ? ` to ${invite.leagueName}` : " to Stock Pick'em"}`}</Text>
+        <Text variant="title">{`${invite.from} invited you${invite.leagueName ? ` to ${invite.leagueName}` : " to Ticker League"}`}</Text>
         <Text color="textMuted">
           {invite.leagueName
             ? 'Draft S&P 500 stocks in December, then play the league head to head every week of the season.'

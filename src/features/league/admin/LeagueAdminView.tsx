@@ -314,7 +314,7 @@ export function InviteCard({ view }: { view: LeagueView }) {
             onSubmit={sendEmail}
           />
           <Row>
-            <Button variant="secondary" size="sm" icon="message" label="Send invite" loading={busy} onPress={sendEmail} />
+            <Button variant="secondary" size="sm" icon="invite" label="Send invite" loading={busy} onPress={sendEmail} />
           </Row>
         </Stack>
       ) : null}

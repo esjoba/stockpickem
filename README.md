@@ -1,4 +1,4 @@
-# Stock Pick'em
+# Ticker League
 
 Fantasy football for the S&P 500. Draft fourteen stocks with friends in a December snake draft, start ten each week, and beat the manager across from you.
 

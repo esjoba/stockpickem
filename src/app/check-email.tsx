@@ -24,7 +24,7 @@ export default function CheckEmailScreen() {
         {signup ? (
           <Stack gap="xl">
             <Text>
-              Investing with your own or others money is not a game, and the excitement to win & compete cannot supercede respect for the risk that comes with it. Stock Pick'Em was built to focus solely on the excitement to win & compete without any of the risk. So you can finally own a stock for just one week to see if your intuition & analysis was better than your friends.
+              Investing with your own or others money is not a game, and the excitement to win & compete cannot supercede respect for the risk that comes with it. Ticker League was built to focus solely on the excitement to win & compete without any of the risk. So you can finally own a stock for just one week to see if your intuition & analysis was better than your friends.
             </Text>
             <Quote text="If you aren't willing to own a stock for 10 years, don't even think about owning it for 10 minutes." by="Warren Buffett" />
           </Stack>

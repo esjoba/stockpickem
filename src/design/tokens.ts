@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 /**
  * Design tokens: every colour, size and space the app uses.
  *
- * Brand: "Crown and Ticker", kept deliberately small. A light base, greys,
+ * Brand: Ticker League, kept deliberately small. A light base, greys,
  * one strong colour (royal indigo) with one muted version of it, and a muted
  * green and red that only ever mean a stock went up or down. Nothing else.
  * Colour sits in text, lines or a solid fill, never as dark text on a tint of
@@ -22,14 +22,14 @@ export const palette = {
   ink: '#10131C',
 
   /** The one strong colour. */
-  royal: '#4B3CF0',
+  royal: '#283477',
   /** Royal under the pointer or finger. */
-  royalDeep: '#3A2BD8',
+  royalDeep: '#1D2659',
   /** The muted royal: a light background for ink text, or quiet text on royal. */
-  royalMuted: '#EEECFE',
+  royalMuted: '#E9EBF5',
 
   /** Only in the logo mark and on the week's hero stock. */
-  gold: '#FFB800',
+  gold: '#D9A441',
 
   /** Muted, so returns read clearly without shouting. */
   gain: '#2B7350',
@@ -39,7 +39,7 @@ export const palette = {
   /** Behind a side panel, light enough to read the page under it. */
   scrimLight: 'rgba(16, 19, 28, 0.12)',
   /** The focus ring for keyboard users. */
-  focus: '#4B3CF0',
+  focus: '#283477',
 
   // Dark mode: the same roles at night. Greys with a cool cast, royal lifted so it reads on them.
   night: '#0D0F15',
@@ -49,8 +49,10 @@ export const palette = {
   nightInk: '#EEF0F5',
   nightSlate: '#B4B9C7',
   nightFog: '#959BAC',
-  royalLight: '#A29AFF',
-  royalNight: '#28234F',
+  royalLight: '#A3AEEB',
+  /** The royal fill at night, lifted so a button stands off the dark page. */
+  royalBright: '#3D4AA3',
+  royalNight: '#1F2547',
   gainNight: '#62BE90',
   lossNight: '#EE8590',
   nightScrim: 'rgba(0, 0, 0, 0.6)',

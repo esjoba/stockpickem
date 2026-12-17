@@ -1,5 +1,5 @@
 /**
- * The emails Stock Pick'em sends: league or game invite, welcome, trade
+ * The emails Ticker League sends: league or game invite, welcome, trade
  * proposal and its answer, and the lineup reminder. Each template takes plain,
  * already formatted values and returns a subject, an HTML body with inline
  * styles (as mail clients need) and a plain-text body.
@@ -22,8 +22,8 @@ const C = {
   ink: '#10131C',
   slate: '#4B5164',
   fog: '#5F6577',
-  royal: '#4B3CF0',
-  royalMuted: '#EEECFE',
+  royal: '#283477',
+  royalMuted: '#E9EBF5',
   gain: '#2B7350',
   gainMuted: '#E7F2EC',
   warn: '#8A6200',
@@ -74,7 +74,7 @@ function layout({ preheader, heading, body, foot }: Layout): string {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page};"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:${C.card};border:1px solid ${C.border};border-radius:12px;font-family:${FONT};">
-<tr><td style="padding:18px 28px;border-bottom:1px solid ${C.line};font-size:17px;font-weight:800;color:${C.ink};"><span style="display:inline-block;width:26px;height:26px;line-height:26px;border-radius:7px;background:${C.royal};color:#FFFFFF;font-size:13px;text-align:center;vertical-align:middle;margin-right:8px;">S</span>Stock Pick'em</td></tr>
+<tr><td style="padding:18px 28px;border-bottom:1px solid ${C.line};font-size:17px;font-weight:800;color:${C.ink};"><span style="display:inline-block;width:26px;height:26px;line-height:26px;border-radius:7px;background:${C.royal};color:#D9A441;font-size:14px;text-align:center;vertical-align:middle;margin-right:8px;">&#9733;</span>Ticker League</td></tr>
 <tr><td style="padding:28px;">
 <h1 style="margin:0 0 10px;font-size:24px;line-height:1.15;color:${C.ink};font-weight:800;">${esc(heading)}</h1>
 ${body}
@@ -109,11 +109,11 @@ export interface InviteEmail {
 export function inviteEmail(e: InviteEmail): Email {
   const { inviter, league } = e;
   const intro =
-    'Stock Pick\u2019em is fantasy sports for the S&P 500. Draft 14 stocks, start 10 each week and play a friend head to head on real prices. No money on the line.';
+    'Ticker League is fantasy sports for the S&P 500. Draft 14 stocks, start 10 each week and play a friend head to head on real prices. No money on the line.';
   const foot = `You got this email because ${esc(inviter)} invited this address. If you don't know them, you can ignore it.`;
-  const codeLine = `Or open Stock Pick'em and enter invite code ${e.code}. The invite only works for this email address.`;
+  const codeLine = `Or open Ticker League and enter invite code ${e.code}. The invite only works for this email address.`;
   if (!league) {
-    const heading = `${inviter} invited you to Stock Pick'em`;
+    const heading = `${inviter} invited you to Ticker League`;
     return {
       subject: heading,
       html: layout({

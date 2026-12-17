@@ -125,7 +125,7 @@ export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = mot
           <Text variant="caption" color="textMuted">
             {status}
           </Text>
-          {done && !loop && replayable ? <Button size="sm" variant="quiet" icon="play" label="Replay" onPress={() => setRun((r) => r + 1)} /> : null}
+          {done && !loop && replayable ? <Button size="sm" variant="quiet" icon="replay" label="Replay" onPress={() => setRun((r) => r + 1)} /> : null}
         </Row>
     </Card>
   );

@@ -9,11 +9,11 @@ import { actions } from '@/state/store';
 
 /** The routes that are tabs, in order, with their icons. Every other route is a detail screen. */
 export const NAV_TABS: ReadonlyArray<{ name: string; icon: IconName }> = [
-  { name: 'index', icon: 'users' },
-  { name: 'match', icon: 'bolt' },
-  { name: 'leagues', icon: 'trophy' },
-  { name: 'leaderboard', icon: 'list' },
-  { name: 'stocks', icon: 'chart' },
+  { name: 'index', icon: 'team' },
+  { name: 'match', icon: 'versus' },
+  { name: 'leagues', icon: 'league' },
+  { name: 'leaderboard', icon: 'ranking' },
+  { name: 'stocks', icon: 'stocks' },
 ];
 
 /** Under the teams in the picker: a new team, then the player's settings. */
@@ -54,7 +54,7 @@ export function NavBar({
   const picker = (
     <Menu
       trigger={<Avatar initials={active?.initials ?? '+'} color={active?.color ?? 'sky'} size="sm" ring />}
-      indicator="swap"
+      indicator="switch"
       accessibilityLabel={active ? `Team: ${active.name}. Switch team` : 'Pick or make a team'}
       value={active?.key}
       items={teams.map((t) => ({

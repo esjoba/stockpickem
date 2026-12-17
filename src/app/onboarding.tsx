@@ -40,7 +40,7 @@ export default function OnboardingScreen() {
         {step === 'team' ? <TeamStep onNext={() => go('leagues')} /> : null}
         {step === 'leagues' ? (
           <Tour
-            icon="trophy"
+            icon="league"
             title="Join a league"
             body="A league is you and up to nine friends. Leagues are invite only: open the link a friend sends you, and their league shows up in your team picker. You can play the public leaderboard and as many leagues as you like, with a separate team in each."
             visual={<LeagueVisual />}
@@ -48,7 +48,7 @@ export default function OnboardingScreen() {
         ) : null}
         {step === 'draft' ? (
           <Tour
-            icon="grid"
+            icon="draft"
             title="Draft in December"
             body="Every December each league holds a snake draft for the season ahead. Once a stock is taken, no one else in the league can have it. Each sector has spots in line with its share of the S&P 500, so the one utility you pick had better be a good one."
             visual={<DraftVisual />}
@@ -56,7 +56,7 @@ export default function OnboardingScreen() {
         ) : null}
         {step === 'matchups' ? (
           <Tour
-            icon="bolt"
+            icon="versus"
             title="Head to head, every week"
             body="Each week you face one team in your league. Lineups lock on Sunday at 23:59 CET, and the week ends at the New York close on Friday. Follow it live on the Match tab, and swap in free agents for next week from the Team tab."
             visual={<MatchVisual />}
@@ -86,7 +86,7 @@ function TeamStep({ onNext }: { onNext: () => void }) {
   return (
     <Stack gap="lg">
       <Tour
-        icon="users"
+        icon="team"
         title="Set your team for the week"
         body={`Your team is fourteen S&P 500 stocks, and ten start each week. It plays the public leaderboard against everyone, from ${weekLabel(start)}. Here's a team to start with. Swap any stock later on the Team tab.`}
       />

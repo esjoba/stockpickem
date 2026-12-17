@@ -88,13 +88,13 @@ export default function SignInScreen() {
       <Stack gap="md">
         <Row gap="xs" justify="center">
           <Text variant="label" color="textMuted">
-            New to Stock Pick'em?
+            New to Ticker League?
           </Text>
           <TextLink label="Sign up" onPress={() => (ownerOpen ? router.push('/signup') : setNewHere(true))} />
         </Row>
         {newHere ? (
           <Card tone="accent" padding="md" gap="sm">
-            <Text variant="heading">Stock Pick'em is invite only</Text>
+            <Text variant="heading">Ticker League is invite only</Text>
             <Text variant="small" color="textMuted">
               Ask a friend who already plays to invite you. They open Settings and choose Invite a friend, and your sign-up link arrives by email.
             </Text>

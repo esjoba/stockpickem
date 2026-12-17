@@ -49,8 +49,8 @@ export default function SettingsScreen() {
             <Text variant="heading">Account</Text>
             <KeyValue label="Email" value={profile.email} />
             <Row gap="sm" wrap>
-              <Button variant="secondary" size="sm" icon="users" label="Invite a friend" onPress={() => router.push('/send-invite')} />
-              <Button variant="quiet" size="sm" label="Sign out" onPress={() => setAsking('signOut')} />
+              <Button variant="secondary" size="sm" icon="invite" label="Invite a friend" onPress={() => router.push('/send-invite')} />
+              <Button variant="quiet" size="sm" icon="signOut" label="Sign out" onPress={() => setAsking('signOut')} />
             </Row>
           </Card>
         ) : null}

@@ -200,7 +200,7 @@ function StockCard({ title, rows, league }: { title: string; rows: StockInsight[
   );
 }
 
-export const AWARD_ICON: Record<Award['key'], IconName> = { trader: 'swap', earner: 'arrowUp', broke: 'arrowDown', bench: 'eye' };
+export const AWARD_ICON: Record<Award['key'], IconName> = { trader: 'awardTrader', earner: 'awardEarner', broke: 'awardBroke', bench: 'awardBench' };
 
 function awardLine(a: Award, league: League): string {
   if (a.value === undefined) return a.key === 'trader' ? 'No adds, drops or trades yet' : 'Nobody yet';
