@@ -242,16 +242,18 @@ export function startersFor(ctx: SeasonContext, teamId: string, week: number): s
     }
     return best ?? defaultStarters(roster, n, starterCaps(ctx.league.settings));
   }
+  // Computer managers start their favourites in order, within the starting spots like everyone.
+  const caps = starterCaps(ctx.league.settings);
   if (team.strategy === 'momentum' || team.strategy === 'contrarian') {
     const monday = ctx.weeks[week - 1]?.monday ?? ctx.market.asOf;
     const dir = team.strategy === 'momentum' ? -1 : 1;
-    return [...roster]
+    const ranked = [...roster]
       .map((s) => ({ s, r: trailingReturn(ctx.market, s, monday) }))
       .sort((a, b) => dir * (a.r - b.r))
-      .slice(0, n)
       .map((x) => x.s);
+    return defaultStarters(ranked, n, caps);
   }
-  return roster.slice(0, n);
+  return defaultStarters(roster, n, caps);
 }
 
 /** The stock whose points count double for a team in a week. */

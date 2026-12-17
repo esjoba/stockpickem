@@ -123,7 +123,12 @@ export function fieldPlayer(id: string): { id: string; name: string; manager: st
   return FIELD.find((p) => p.id === id);
 }
 
-/** A computer player's roster for a season. It starts the first ten every week. */
+/** A computer player's starters: the first ten of its roster that fit the starting spots. */
+export function fieldStarters(roster: readonly string[]): string[] {
+  return defaultStarters(roster, PUBLIC_RULES.starters, starterCaps(PUBLIC_RULES));
+}
+
+/** A computer player's roster for a season. It starts the first ten within the starting spots every week. */
 export function fieldRoster(market: MarketData, season: number, id: string): string[] {
   const p = FIELD.find((f) => f.id === id);
   if (!p) return [];
@@ -140,7 +145,7 @@ export function leaderboard(market: MarketData, season: number, now: Date, mine?
 
   const rows: LeaderboardRow[] = FIELD.map((p) => {
     const roster = fieldRoster(market, season, p.id);
-    const starters = roster.slice(0, PUBLIC_RULES.starters);
+    const starters = fieldStarters(roster);
     let total = 0;
     let lastWeek: number | null = null;
     for (const w of finals) {
@@ -217,7 +222,7 @@ export function weeklyOpponent(market: MarketData, key: number, avoid: readonly 
   const player = FIELD[Math.floor(rng() * FIELD.length)];
   const ranked = strategyRanking(draftBoard(market, season, PUBLIC_SCORING), player.strategy, `public-opponent:${key}:${player.id}`);
   const skip = new Set(avoid);
-  const starters = fillRoster(ranked.filter((s) => !skip.has(s))).slice(0, PUBLIC_RULES.starters);
+  const starters = fieldStarters(fillRoster(ranked.filter((s) => !skip.has(s))));
   return { name: player.name, manager: player.manager, starters };
 }
 
