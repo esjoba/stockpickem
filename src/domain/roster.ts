@@ -64,18 +64,18 @@ export function swapInLineup(lineup: readonly string[], drop: string, add: strin
   return lineup.map((s) => (s === drop ? add : s));
 }
 
+/** Bench stocks that could take a sold starter's spot in the lineup. */
+export function benchSubs(lineup: readonly string[], roster: readonly string[], drop: string, caps: Record<Sector, number>): string[] {
+  if (!lineup.includes(drop)) return [];
+  return roster.filter((s) => s !== drop && !lineup.includes(s) && canSwapStarter(drop, s, lineup, caps));
+}
+
 /**
- * The lineup after selling `drop` without a replacement: a starter sold makes
- * way for the first bench stock that can take its starting spot, if any.
+ * The lineup after selling `drop` without a replacement: `sub`, a bench stock
+ * the manager picked, takes its starting spot, or the spot stays open.
  */
-export function sellFromLineup(
-  lineup: readonly string[],
-  roster: readonly string[],
-  drop: string,
-  caps: Record<Sector, number>,
-): string[] {
+export function sellFromLineup(lineup: readonly string[], drop: string, sub?: string): string[] {
   if (!lineup.includes(drop)) return [...lineup];
-  const sub = roster.find((s) => s !== drop && !lineup.includes(s) && canSwapStarter(drop, s, lineup, caps));
   return sub ? swapInLineup(lineup, drop, sub) : lineup.filter((s) => s !== drop);
 }
 
@@ -115,8 +115,9 @@ export function recordTransaction(log: readonly Transaction[], tx: Transaction):
 }
 
 /**
- * A stock for a stock between the user's team and another team in a league,
- * from `week` on. The user gives `give` and gets `get`.
+ * Stocks between the user's team and another team in a league, from `week`
+ * on. The user gives `give` and gets `get`: one ticker each, or several
+ * joined with commas, so a trade can be two for one or three for two.
  */
 export interface Trade {
   week: number;
@@ -127,21 +128,102 @@ export interface Trade {
   at: number;
 }
 
+/** The tickers on one side of a trade. */
+export function tradeStocks(side: string | readonly string[]): string[] {
+  return typeof side === 'string' ? side.split(',').filter(Boolean) : [...side];
+}
+
+/** One side of a trade as stored: tickers joined with commas. */
+export function joinStocks(list: readonly string[]): string {
+  return list.join(',');
+}
+
+/** "AAPL", "AAPL and MSFT", "AAPL, MSFT and NVDA". */
+export function stockList(side: string | readonly string[]): string {
+  const list = tradeStocks(side);
+  return list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+}
+
 /**
- * Whether a trade keeps both rosters within their sector caps. `mine` and
- * `theirs` are the two rosters for the trade's week.
+ * A trade as the roster moves of the side that gives `give` and gets `get`:
+ * a swap for each pair, then a sale for each extra stock given and a buy for
+ * each extra stock got.
  */
-export function checkTrade(give: string, get: string, mine: readonly string[], theirs: readonly string[], rules: RosterRules): PickCheck {
-  if (!mine.includes(give)) return { ok: false, reason: `${give} is not on your team` };
-  if (!theirs.includes(get)) return { ok: false, reason: `${get} is not on their team` };
-  const none = new Set<string>();
-  const me = checkSwap(give, get, mine, none, rules);
+export function tradeMoves(give: string | readonly string[], get: string | readonly string[], week: number, at: number): Transaction[] {
+  const out = tradeStocks(give);
+  const into = tradeStocks(get);
+  const moves: Transaction[] = [];
+  for (let i = 0; i < Math.max(out.length, into.length); i++) {
+    const t: Transaction = { week, at };
+    if (out[i] !== undefined) t.drop = out[i];
+    if (into[i] !== undefined) t.add = into[i];
+    moves.push(t);
+  }
+  // Sales first, so a buy always finds the spot a sale freed.
+  return [...moves.filter((t) => t.drop !== undefined), ...moves.filter((t) => t.drop === undefined)];
+}
+
+/** A roster after a trade: `give` leaves, `get` arrives. */
+export function afterTrade(roster: readonly string[], give: readonly string[], get: readonly string[]): string[] {
+  return [...roster.filter((s) => !give.includes(s)), ...get];
+}
+
+/**
+ * Whether a trade keeps both rosters within their size and sector caps.
+ * `mine` and `theirs` are the two rosters for the trade's week.
+ */
+export function checkTrade(
+  give: string | readonly string[],
+  get: string | readonly string[],
+  mine: readonly string[],
+  theirs: readonly string[],
+  rules: RosterRules,
+): PickCheck {
+  const out = tradeStocks(give);
+  const into = tradeStocks(get);
+  if (!out.length) return { ok: false, reason: 'Pick at least one of your stocks to give' };
+  if (!into.length) return { ok: false, reason: 'Pick at least one of their stocks to get' };
+  const notMine = out.find((s) => !mine.includes(s));
+  if (notMine) return { ok: false, reason: `${notMine} is not on your team` };
+  const notTheirs = into.find((s) => !theirs.includes(s));
+  if (notTheirs) return { ok: false, reason: `${notTheirs} is not on their team` };
+  const me = fits(afterTrade(mine, out, into), rules, 'You have');
   if (!me.ok) return me;
-  const them = checkSwap(get, give, theirs, none, rules);
-  return them.ok ? them : { ok: false, reason: `Their team has no room: ${them.reason.replace(/^You have/, 'they have')}` };
+  const them = fits(afterTrade(theirs, into, out), rules, 'They have');
+  return them.ok ? them : { ok: false, reason: `Their team has no room: ${them.reason.charAt(0).toLowerCase()}${them.reason.slice(1)}` };
+}
+
+function fits(roster: readonly string[], rules: RosterRules, who: string): PickCheck {
+  if (roster.length > rules.rosterSize) return { ok: false, reason: `${who} ${roster.length} stocks, ${rules.rosterSize} at most` };
+  for (const [sector, n] of sectorCounts(roster)) {
+    const cap = rules.sectorCaps[sector];
+    if (n > cap) return { ok: false, reason: `${who} ${n} ${sector} stocks, ${cap} at most` };
+  }
+  return { ok: true };
+}
+
+/**
+ * The lineup after a trade: starters traded away leave, and the stocks that
+ * come in start in their place where a starting spot allows. The bench stays
+ * as it is: the manager picks who fills a spot still open.
+ */
+export function lineupAfterTrade(
+  lineup: readonly string[],
+  give: readonly string[],
+  get: readonly string[],
+  starters: number,
+  caps: Record<Sector, number>,
+): string[] {
+  const out = lineup.filter((s) => !give.includes(s));
+  const room = (s: string) => {
+    const sector = getStock(s).sector;
+    return out.length < starters && (sectorCounts(out).get(sector) ?? 0) < caps[sector];
+  };
+  for (const s of get) if (out.length < lineup.length && room(s)) out.push(s);
+  return out;
 }
 
 /** The other team's side of its trades, as the adds and drops `rosterAt` applies. */
 export function tradesFor(trades: readonly Trade[], team: string): Transaction[] {
-  return trades.filter((t) => t.team === team).map((t) => ({ week: t.week, drop: t.get, add: t.give, at: t.at }));
+  return trades.filter((t) => t.team === team).flatMap((t) => tradeMoves(t.get, t.give, t.week, t.at));
 }

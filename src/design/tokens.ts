@@ -201,6 +201,8 @@ export const layout = {
   hitTarget: 44,
   border: 1,
   borderStrong: 2,
+  /** A tick box. */
+  checkbox: 22,
   disabledOpacity: 0.4,
   /** Unselected text on the accent, still readable (AA) on royal. */
   quietOpacity: 0.75,

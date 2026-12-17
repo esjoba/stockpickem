@@ -1,21 +1,20 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { Button, Card, ConfirmDialog, Dialog, Divider, Icon, Row, Stack, Text, toast } from '@/design';
+import { Button, Card, Dialog, Divider, Icon, Row, Stack, Text, toast } from '@/design';
 import { getStock } from '@/data/universe';
 import { starterCaps } from '@/domain/lineup';
-import { buyIntoLineup, fromWeekKey, sellFromLineup, swapInLineup, type Transaction } from '@/domain/roster';
-import { useGameClock } from '@/game/clock';
+import { benchSubs, buyIntoLineup, fromWeekKey, sellFromLineup, stockList, swapInLineup, tradeStocks, type Transaction } from '@/domain/roster';
 import { PUBLIC_TEAM } from '@/game/myTeams';
-import { computerAnswer } from '@/game/trades';
-import { actions, useAppState, type PendingOrder } from '@/state/store';
-import { offerTrade } from '@/online/sync';
+import { actions, type PendingOrder } from '@/state/store';
 import { StockRow } from '@/features/StockRow';
 import { SECTOR_LABEL } from '@/features/SectorIcon';
 
 import { useStockStanding, type StockStanding, type TeamSetup } from './useStockStanding';
 
-type Open = 'buy' | 'sell' | 'trade' | null;
+export type { TeamSetup };
+
+type Open = 'buy' | 'sell' | null;
 
 /** Where a stock stands for the user's team, and which window is open to change that. */
 export interface StockTrade {
@@ -80,8 +79,18 @@ export function StockActionButton({ trade }: { trade: StockTrade }) {
       return <Button size="sm" tone="loss" icon="sell" label="Sell" accessibilityLabel={`Sell ${symbol}`} onPress={() => setOpen('sell')} />;
     case 'open':
       return <Button size="sm" tone="gain" icon="buy" label="Buy" accessibilityLabel={`Buy ${symbol}`} onPress={() => setOpen('buy')} />;
-    case 'owned':
-      return <Button size="sm" icon="trade" label="Trade" accessibilityLabel={`Trade for ${symbol}`} onPress={() => setOpen('trade')} />;
+    case 'owned': {
+      const { setup, owner } = standing;
+      return (
+        <Button
+          size="sm"
+          icon="trade"
+          label="Trade"
+          accessibilityLabel={`Trade for ${symbol}`}
+          onPress={() => router.push(`/trade?league=${setup.leagueId}&with=${owner.id}&get=${symbol}`)}
+        />
+      );
+    }
   }
 }
 
@@ -116,7 +125,6 @@ export function StockTradePanel({ trade }: { trade: StockTrade }) {
       {'setup' in standing ? <PendingNotes setup={standing.setup} symbol={symbol} /> : null}
       {standing.kind === 'mine' ? <SellDialog visible={trade.open === 'sell'} setup={standing.setup} symbol={symbol} onClose={close} /> : null}
       {standing.kind === 'open' ? <BuyDialog visible={trade.open === 'buy'} standing={standing} symbol={symbol} onClose={close} /> : null}
-      {standing.kind === 'owned' ? <TradeDialog visible={trade.open === 'trade'} standing={standing} symbol={symbol} onClose={close} /> : null}
     </>
   );
 }
@@ -133,7 +141,7 @@ function whenText(setup: TeamSetup): string {
 }
 
 /** Makes a buy, sale, swap or computer trade, or places it as an order while a week is played. */
-function place(setup: TeamSetup, order: PendingOrder) {
+export function place(setup: TeamSetup, order: PendingOrder) {
   if (setup.pending && setup.leagueId) {
     actions.queueOrder(setup.leagueId, setup.season, order);
     return;
@@ -152,30 +160,48 @@ function done(setup: TeamSetup, what: string) {
 }
 
 function SellDialog({ visible, setup, symbol, onClose }: { visible: boolean; setup: TeamSetup; symbol: string; onClose: () => void }) {
-  const starters = sellFromLineup(setup.starters, setup.roster, symbol, starterCaps(setup.rules));
-  const sub = setup.starters.includes(symbol) ? starters.find((s) => !setup.starters.includes(s)) : undefined;
-  const lineup = setup.starters.includes(symbol)
-    ? sub
-      ? ` ${sub} comes off the bench to take its starting spot.`
-      : ' No bench stock can take its starting spot, so you start one fewer until you buy one.'
-    : '';
+  const subs = benchSubs(setup.starters, setup.roster, symbol, starterCaps(setup.rules));
+  const [sub, setSub] = useState<string | null>(null);
+  useEffect(() => setSub(null), [visible]);
+  const starter = setup.starters.includes(symbol);
   const confirm = () => {
     const tx: Transaction = { week: setup.week, drop: symbol, at: Date.now() };
-    // A hero sold leaves the first starter as hero, as when none is picked.
-    place(setup, { tx, starters });
-    done(setup, `Sold ${symbol}.`);
+    const starters = sellFromLineup(setup.starters, symbol, sub ?? undefined);
+    // A hero sold hands the star to the stock that takes its spot; otherwise the first starter has it, as when none is picked.
+    place(setup, { tx, starters, hero: setup.hero === symbol && sub ? sub : undefined });
+    done(setup, sub ? `Sold ${symbol}. ${sub} starts in its place.` : `Sold ${symbol}.`);
     onClose();
   };
   return (
-    <ConfirmDialog
+    <Dialog
       visible={visible}
+      wide={starter && subs.length > 0}
       title={`Sell ${symbol}?`}
-      message={`${getStock(symbol).name} leaves ${setup.team.name}, which leaves an open spot you can fill by buying a stock.${lineup} ${whenText(setup)}`}
-      confirmLabel={`Sell ${symbol}`}
-      destructive
-      onConfirm={confirm}
-      onCancel={onClose}
-    />
+      onClose={onClose}
+      actions={
+        <>
+          <Button label="Cancel" variant="secondary" onPress={onClose} />
+          <Button label={sub ? `Sell ${symbol}, start ${sub}` : `Sell ${symbol}`} danger onPress={confirm} />
+        </>
+      }
+    >
+      <Text color="textMuted">{`${getStock(symbol).name} leaves ${setup.team.name}, which leaves an open roster spot you can fill by buying a stock. ${whenText(setup)}`}</Text>
+      {starter ? (
+        subs.length ? (
+          <GivePicker
+            note="It starts this week, so its starting spot opens too. Tick a bench stock to start in its place, or leave it empty and sell."
+            options={subs}
+            setup={setup}
+            choice={sub}
+            onChoice={setSub}
+          />
+        ) : (
+          <Text variant="small" color="textMuted">
+            It starts, and no bench stock can take its starting spot, so you start one fewer until you buy one.
+          </Text>
+        )
+      ) : null}
+    </Dialog>
   );
 }
 
@@ -245,110 +271,12 @@ function BuyDialog({
   );
 }
 
-function TradeDialog({
-  visible,
-  standing,
-  symbol,
-  onClose,
-}: {
-  visible: boolean;
-  standing: Extract<StockStanding, { kind: 'owned' }>;
-  symbol: string;
-  onClose: () => void;
-}) {
-  const { setup, owner, give: options } = standing;
-  const { market } = useGameClock();
-  const app = useAppState();
-  const [give, setGive] = useState<string | null>(null);
-  const [answer, setAnswer] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  useEffect(() => {
-    setGive(null);
-    setAnswer(null);
-  }, [visible]);
-  const league = setup.leagueId;
-  const pending = owner.human && league ? app.online[league]?.offers.find((o) => o.status === 'open' && o.toTeam === owner.id && o.get === symbol && o.season === setup.season) : undefined;
-
-  const offer = async () => {
-    if (!give) return;
-    // Another manager answers for themselves, in their own app.
-    if (owner.human && league) {
-      setSending(true);
-      const sent = await offerTrade(league, setup.season, setup.week, owner.id, give, symbol);
-      setSending(false);
-      if (!sent.ok) return setAnswer(sent.error);
-      toast(`Offer sent to ${owner.manager}: ${give} for ${symbol}. It counts once they accept.`);
-      onClose();
-      return;
-    }
-    const reply = computerAnswer(market, setup.season, setup.scoring, give, symbol);
-    if (!reply.accept) {
-      setAnswer(
-        `${owner.manager} said no. ${symbol} scored ${reply.asked.toFixed(1)} points a week last season, ${give} ${reply.offered.toFixed(1)}. Offer a stock that scored at least as much.`,
-      );
-      setGive(null);
-      return;
-    }
-    const starters = swapInLineup(setup.starters, give, symbol);
-    place(setup, { trade: { week: setup.week, team: owner.id, give, get: symbol, at: Date.now() }, starters, hero: setup.hero === give ? symbol : undefined });
-    done(setup, `${owner.manager} took the trade: ${symbol} for ${give}.`);
-    onClose();
-  };
-
-  return (
-    <Dialog
-      visible={visible}
-      wide
-      title={`Trade for ${symbol}`}
-      onClose={onClose}
-      actions={
-        <>
-          <Button label="Cancel" variant="secondary" onPress={onClose} />
-          <Button
-            icon="trade"
-            loading={sending}
-            disabled={!give}
-            label={give ? `Offer ${give} for ${symbol}` : 'Pick a stock to offer'}
-            onPress={offer}
-          />
-        </>
-      }
-    >
-      <Text color="textMuted">{`${owner.name}, managed by ${owner.manager}, owns ${symbol}. Offer one of ${setup.team.name}'s stocks for it.`}</Text>
-      {pending ? (
-        <Card tone="sunken" padding="md">
-          <Text variant="small">{`You offered ${pending.give} for ${symbol}. ${owner.manager} hasn't answered yet.`}</Text>
-        </Card>
-      ) : null}
-      {answer ? (
-        <Card tone="sunken" padding="md">
-          <Text variant="small">{answer}</Text>
-        </Card>
-      ) : null}
-      {options.length === 0 ? (
-        <Text color="textMuted">{`No stock of yours could go to ${owner.manager} for ${symbol} within both teams' sector limits.`}</Text>
-      ) : (
-        <GivePicker
-          note={`Only trades that keep both teams within their sector limits are listed. ${owner.human ? 'It goes through once they accept.' : whenText(setup)}`}
-          options={options}
-          setup={setup}
-          choice={give}
-          onChoice={(s) => {
-            setAnswer(null);
-            setGive(s);
-          }}
-        />
-      )}
-    </Dialog>
-  );
-}
-
 /** Orders for this stock waiting for the week under way, each with a way to take it back. */
 function PendingNotes({ setup, symbol }: { setup: TeamSetup; symbol: string }) {
   if (!setup.leagueId) return null;
   const mine = setup.orders
     .map((o, i) => ({ o, i }))
-    .filter(({ o }) => (o.trade ? [o.trade.give, o.trade.get] : [o.tx?.drop, o.tx?.add]).includes(symbol));
+    .filter(({ o }) => (o.trade ? [...tradeStocks(o.trade.give), ...tradeStocks(o.trade.get)] : [o.tx?.drop, o.tx?.add]).includes(symbol));
   if (!mine.length) return null;
   const league = setup.leagueId;
   return (
@@ -366,7 +294,7 @@ function PendingNotes({ setup, symbol }: { setup: TeamSetup; symbol: string }) {
 }
 
 function orderText(o: PendingOrder): string {
-  if (o.trade) return `Trade agreed: ${o.trade.give} for ${o.trade.get}.`;
+  if (o.trade) return `Trade agreed: ${stockList(o.trade.give)} for ${stockList(o.trade.get)}.`;
   const { drop, add } = o.tx ?? {};
   if (drop && add) return `Ordered: buy ${add}, sell ${drop}.`;
   return add ? `Ordered: buy ${add}.` : `Ordered: sell ${drop}.`;

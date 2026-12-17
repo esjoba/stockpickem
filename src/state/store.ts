@@ -11,7 +11,7 @@ import type { Pick } from '@/domain/draft';
 import { DEFAULT_NOTIFICATIONS, type NotificationPrefs, type Profile } from '@/auth/types';
 import type { League, LeagueEdits } from '@/game/league';
 import type { ScoringSettings } from '@/domain/points';
-import { recordTransaction, type Trade, type Transaction } from '@/domain/roster';
+import { recordTransaction, tradeMoves, tradeStocks, type Trade, type Transaction } from '@/domain/roster';
 
 export type ClockMode = 'live' | 'demo';
 /** Light or dark, or whatever the device is set to. */
@@ -66,13 +66,13 @@ export function withPending(save: SeasonSave): SeasonSave {
 
 function applyOrder(s: SeasonSave, o: PendingOrder): SeasonSave {
   const t = o.trade;
-  const tx: Transaction | undefined = t ? { week: t.week, drop: t.give, add: t.get, at: t.at } : o.tx;
-  if (!tx) return s;
-  const week = String(tx.week);
+  const moves: Transaction[] = t ? tradeMoves(t.give, t.get, t.week, t.at) : o.tx ? [o.tx] : [];
+  if (!moves.length) return s;
+  const week = String(moves[0].week);
   return {
     ...s,
     trades: t ? [...(s.trades ?? []), t] : s.trades,
-    transactions: recordTransaction(s.transactions ?? [], tx),
+    transactions: moves.reduce(recordTransaction, s.transactions ?? []),
     lineups: { ...s.lineups, [week]: o.starters },
     heroes: o.hero ? { ...s.heroes, [week]: o.hero } : s.heroes,
   };
@@ -300,12 +300,18 @@ export function withTrades(save: SeasonSave, teamId: string, accepted: readonly 
   for (const o of ours) {
     const drop = o.fromTeam === teamId ? o.give : o.get;
     const add = o.fromTeam === teamId ? o.get : o.give;
-    transactions.push({ week: o.week, drop, add, at: o.at });
+    const moves = tradeMoves(drop, add, o.week, o.at);
+    transactions.push(...moves);
     const weeks = Object.keys(lineups).map(Number);
     const before = Math.max(0, ...weeks.filter((w) => w <= o.week));
     if (before && !lineups[String(o.week)]) lineups[String(o.week)] = lineups[String(before)];
+    // A stock that came in for a starter starts in its place; one given away for nothing leaves the lineup.
+    const gone = new Set(tradeStocks(drop));
     for (const w of Object.keys(lineups)) {
-      if (Number(w) >= o.week) lineups[w] = lineups[w].map((x) => (x === drop ? add : x));
+      if (Number(w) < o.week) continue;
+      let lineup = lineups[w];
+      for (const m of moves) if (m.drop && m.add) lineup = lineup.map((x) => (x === m.drop ? m.add! : x));
+      lineups[w] = lineup.filter((x) => !gone.has(x));
     }
   }
   transactions.sort((a, b) => a.at - b.at);
@@ -384,7 +390,7 @@ export const actions = {
     updateSeason(leagueId, season, (s) => ({
       ...s,
       trades: [...(s.trades ?? []), trade],
-      transactions: recordTransaction(s.transactions ?? [], { week: trade.week, drop: trade.give, add: trade.get, at: trade.at }),
+      transactions: tradeMoves(trade.give, trade.get, trade.week, trade.at).reduce(recordTransaction, s.transactions ?? []),
       lineups: { ...s.lineups, [String(trade.week)]: starters },
     }));
   },
