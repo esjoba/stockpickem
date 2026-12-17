@@ -43,7 +43,8 @@ export function NavBar({
 
   const tabs = NAV_TABS.flatMap(({ name, icon }) => {
     const route = state.routes.find((r) => r.name === name);
-    return route ? [{ route, icon, label: descriptors[route.key]?.options.title ?? name }] : [];
+    const options = route ? descriptors[route.key]?.options : undefined;
+    return route ? [{ route, icon, label: options?.title ?? name, spoken: options?.tabBarAccessibilityLabel }] : [];
   });
 
   const press = (key: string) => {
@@ -69,7 +70,7 @@ export function NavBar({
     />
   );
 
-  const items = tabs.map(({ route, icon, label }) => {
+  const items = tabs.map(({ route, icon, label, spoken }) => {
     const focused = route.key === focusedKey;
     const tint = focused ? 'accentText' : 'textMuted';
     return (
@@ -79,7 +80,7 @@ export function NavBar({
         role="tab"
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
-        accessibilityLabel={label}
+        accessibilityLabel={spoken ?? label}
         style={({ pressed }) => ({
           flex: wide ? undefined : 1,
           flexShrink: 1,
