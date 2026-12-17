@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Pressable, View } from 'react-native';
+import { Animated, Easing, Pressable, View } from 'react-native';
 
 import {
   Divider,
@@ -111,6 +111,45 @@ function AppWindow({ title, when, children }: { title: string; when?: string; ch
 }
 
 /**
+ * The bar beside a step: an empty track for every step, and for the one
+ * showing a fill that runs from top to bottom while it plays.
+ */
+function StepBar({ on, ms, reduced }: { on: boolean; ms: number; reduced: boolean }) {
+  const fill = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    fill.stopAnimation();
+    if (!on) return fill.setValue(0);
+    if (reduced) return fill.setValue(1);
+    fill.setValue(0);
+    const run = Animated.timing(fill, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: false });
+    run.start();
+    return () => run.stop();
+  }, [on, ms, reduced, fill]);
+  return (
+    <View style={{ width: layout.borderStrong, alignSelf: 'stretch' }}>
+      <View
+        style={{
+          position: 'absolute',
+          top: 0,
+          bottom: 0,
+          left: 0,
+          right: 0,
+          backgroundColor: colors.onAccent,
+          opacity: layout.trackOpacity,
+        }}
+      />
+      <Animated.View
+        style={{
+          width: '100%',
+          height: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
+          backgroundColor: colors.onAccent,
+        }}
+      />
+    </View>
+  );
+}
+
+/**
  * The sign-in page's showcase: live pieces of the app in a plain window on the
  * brand colour, one feature at a time beside a list of the four steps. It moves
  * on by itself unless motion is reduced; choosing a step jumps to it.
@@ -171,13 +210,7 @@ export function AppShowcase({ compact }: { compact?: boolean }) {
               return (
                 <Pressable key={s.title} onPress={() => setIndex(i)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={s.title}>
                   <Row gap="lg" align="start">
-                    <View
-                      style={{
-                        width: layout.borderStrong,
-                        alignSelf: 'stretch',
-                        backgroundColor: on ? colors.onAccent : 'transparent',
-                      }}
-                    />
+                    <StepBar on={on} ms={s.ms} reduced={reduced} />
                     <View style={{ flex: 1, gap: space.xs, opacity: on ? 1 : layout.quietOpacity }}>
                       <Text variant="heading" color="onAccent">
                         {s.title}

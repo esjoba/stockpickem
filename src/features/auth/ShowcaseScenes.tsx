@@ -13,6 +13,7 @@ import {
   colors,
   layout,
   motion,
+  pts,
   radius,
   space,
   useReducedMotion,
@@ -37,17 +38,18 @@ const TEAMS = [BULL, SAM, INDEX, DIAMOND, BEAR];
 
 /**
  * Season points after weeks 5 to 11, in the order of TEAMS. Bull Run goes
- * 5th, 3rd, 4th, 2nd, 4th, 2nd and finally 1st.
+ * 5th, 3rd, 4th, 2nd, 4th, 2nd and finally 1st. Every team has a losing
+ * week or two along the way, as real portfolios do.
  */
 const FIRST_WEEK = 5;
 const TOTALS: number[][] = [
   [185, 210, 205, 198, 190],
   [247, 258, 252, 238, 210],
-  [275, 298, 282, 283, 245],
-  [335, 343, 320, 323, 275],
-  [355, 383, 362, 368, 313],
-  [413, 418, 402, 398, 351],
-  [465, 448, 440, 442, 391],
+  [239, 278, 254, 263, 196],
+  [294, 303, 269, 257, 226],
+  [282, 325, 287, 288, 264],
+  [340, 347, 308, 279, 306],
+  [381, 330, 314, 293, 295],
 ];
 
 /** Each team's place, from 0, in a week's table. */
@@ -119,7 +121,7 @@ export function LeagueClimb() {
                       {t.name}
                     </Text>
                     <Text variant="caption" color="textMuted" tabular>
-                      {gained === null ? 'Season so far' : `+${gained} this week`}
+                      {gained === null ? 'Season so far' : `${pts(gained)} this week`}
                     </Text>
                   </Stack>
                 </Row>

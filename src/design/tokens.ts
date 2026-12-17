@@ -204,6 +204,8 @@ export const layout = {
   disabledOpacity: 0.4,
   /** Unselected text on the accent, still readable (AA) on royal. */
   quietOpacity: 0.75,
+  /** The empty track of a progress bar on the accent, behind its fill. */
+  trackOpacity: 0.35,
   /** Sizes of team avatars. */
   avatar: { sm: 28, md: 40, lg: 56 },
   /** A sector's icon and short name, at the start of a sector meter. */

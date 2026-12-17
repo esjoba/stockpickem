@@ -12,10 +12,15 @@ export interface CompanyLogoProps {
   initials: string;
   /** Dimmed, for a stock that cannot be picked. */
   muted?: boolean;
+  /** The logo is drawn in white, so it sits on the accent instead of a white circle. */
+  lightMark?: boolean;
 }
 
-/** A company's logo in a white circle, like a stock list in a brokerage app. */
-export function CompanyLogo({ uri, initials, muted }: CompanyLogoProps) {
+/**
+ * A company's logo in a white circle, like a stock list in a brokerage app. A
+ * logo drawn in white sits on the accent instead, so it shows in light mode.
+ */
+export function CompanyLogo({ uri, initials, muted, lightMark }: CompanyLogoProps) {
   const [failed, setFailed] = useState(false);
   const size = layout.companyLogo;
   const showImage = !!uri && !failed;
@@ -29,7 +34,7 @@ export function CompanyLogo({ uri, initials, muted }: CompanyLogoProps) {
         borderRadius: size / 2,
         borderWidth: layout.border,
         borderColor: colors.line,
-        backgroundColor: showImage ? colors.surface : colors.sunken,
+        backgroundColor: !showImage ? colors.sunken : lightMark ? colors.accent : colors.surface,
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
