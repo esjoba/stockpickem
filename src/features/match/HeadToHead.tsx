@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import {
@@ -25,6 +26,8 @@ export interface HeadToHeadSide {
   name: string;
   /** Under the name: the manager, the record, or both. */
   detail: string;
+  /** Under the detail, in the same type: such as the win chance and projected score. */
+  outlook?: readonly string[];
   initials: string;
   color: AvatarColor;
   /** The signed-in user's team, ringed in the accent. */
@@ -37,11 +40,13 @@ type Part = LineupPoints['parts'][number];
 export interface HeadToHeadProps {
   left: HeadToHeadSide;
   right: HeadToHeadSide;
+  /** Shown between the team panels and the starters, such as the week so far. */
+  chart?: ReactNode;
   onStockPress?: (symbol: string) => void;
 }
 
 /** Two lineups side by side: team panels with VS between, then the starters paired row by row. */
-export function HeadToHead({ left, right, onStockPress }: HeadToHeadProps) {
+export function HeadToHead({ left, right, chart, onStockPress }: HeadToHeadProps) {
   const rows = pairBySector(left.score.parts, right.score.parts);
   return (
     <Stack gap="lg">
@@ -80,6 +85,8 @@ export function HeadToHead({ left, right, onStockPress }: HeadToHeadProps) {
           </View>
         </View>
       </View>
+
+      {chart}
 
       <Stack gap="sm">
         <Row justify="between" paddingX="xs">
@@ -126,6 +133,11 @@ function TeamPanel({ side, mirrored }: { side: HeadToHeadSide; mirrored?: boolea
           <Text variant="caption" color="textMuted" numberOfLines={1} align={align}>
             {side.detail}
           </Text>
+          {side.outlook?.map((line) => (
+            <Text key={line} variant="caption" color="textMuted" numberOfLines={1} align={align}>
+              {line}
+            </Text>
+          ))}
         </Stack>
         {mirrored ? <Avatar initials={side.initials} color={side.color} size="sm" ring={side.mine} /> : null}
       </Row>
