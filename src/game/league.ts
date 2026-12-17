@@ -70,6 +70,17 @@ export const DEMO_TEAM_ID = 'demo-team';
 /** The season the demo team plays: the last full one with real prices. */
 export const DEMO_SEASON = 2026;
 
+/** Emails of the accounts that may have the demo team, from EXPO_PUBLIC_DEMO_TEAM_EMAILS. */
+const DEMO_TEAM_EMAILS = (process.env.EXPO_PUBLIC_DEMO_TEAM_EMAILS ?? '')
+  .split(',')
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
+
+/** Whether the signed-in account may have the demo team. Only accounts named in the app's settings may. */
+export function canHaveDemoTeam(email: string | undefined): boolean {
+  return !!email && DEMO_TEAM_EMAILS.includes(email.trim().toLowerCase());
+}
+
 export const DEMO_TEAM_LEAGUE: League = {
   id: DEMO_TEAM_ID,
   name: 'Demo League',
@@ -85,7 +96,8 @@ export const LEAGUES: League[] = [DEMO_LEAGUE];
 /** Every league on this device: the built-in ones, the demo team's and the ones the user created. */
 export function allLeagues(): League[] {
   const { createdLeagues, leagueEdits, teamNames } = getState();
-  return [...LEAGUES, DEMO_TEAM_LEAGUE, ...createdLeagues.map(fromSave)].map((l) => withTeamName(withEdits(l, leagueEdits[l.id]), teamNames[l.id]));
+  const demo = canHaveDemoTeam(getState().profile?.email) ? [DEMO_TEAM_LEAGUE] : [];
+  return [...LEAGUES, ...demo, ...createdLeagues.map(fromSave)].map((l) => withTeamName(withEdits(l, leagueEdits[l.id]), teamNames[l.id]));
 }
 
 const migrated = new WeakMap<League, League>();

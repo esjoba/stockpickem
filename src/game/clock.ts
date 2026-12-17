@@ -13,7 +13,7 @@ import type { MarketData } from '@/data/market/types';
 import { lastClosedTradingDay, lastOpenedTradingDay, phaseAt, type SeasonPhase } from '@/domain/calendar';
 import { useAppState, type ClockMode } from '@/state/store';
 
-import { DEMO_TEAM_ID } from './league';
+import { DEMO_TEAM_ID, canHaveDemoTeam } from './league';
 
 export const DEMO_NOW = new Date('2026-06-10T21:30:00Z');
 
@@ -42,8 +42,8 @@ export function marketAt(now: Date): MarketData {
 
 /** The demo team's moment, while it is the picked team. */
 function useDemoAt(): number | undefined {
-  const { activeTeam, demoAt, leagues } = useAppState();
-  return activeTeam === DEMO_TEAM_ID && leagues.includes(DEMO_TEAM_ID) ? demoAt : undefined;
+  const { activeTeam, demoAt, leagues, profile } = useAppState();
+  return activeTeam === DEMO_TEAM_ID && leagues.includes(DEMO_TEAM_ID) && canHaveDemoTeam(profile?.email) ? demoAt : undefined;
 }
 
 function nowFor(mode: ClockMode, demoAt: number | undefined): Date {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 
 import { Button, Card, ConfirmDialog, KeyValue, Row, Screen, Segmented, Stack, Stepper, Text, TopBar, toast } from '@/design';
-import { DEMO_LEAGUE, DEMO_SEASON, DEMO_TEAM_ID } from '@/game/league';
+import { DEMO_LEAGUE, DEMO_SEASON, DEMO_TEAM_ID, canHaveDemoTeam } from '@/game/league';
 import { demoStages } from '@/game/demoTeam';
 import { actions, getState, useAppState, type Appearance } from '@/state/store';
 import { auth } from '@/auth';
@@ -72,6 +72,7 @@ export default function SettingsScreen() {
           />
         </Card>
 
+        {canHaveDemoTeam(profile?.email) ? (
         <Card>
           <Text variant="heading">Demo team</Text>
           <Text variant="small" color="textMuted">
@@ -96,6 +97,7 @@ export default function SettingsScreen() {
             />
           )}
         </Card>
+        ) : null}
 
         <Card>
           <Text variant="heading">Notifications</Text>

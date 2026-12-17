@@ -11,7 +11,7 @@ import { weekKey } from '@/domain/roster';
 import { addDays, centralEuropeTime, newYorkTime } from '@/domain/time';
 import { useAppState, type PublicTeamSave } from '@/state/store';
 
-import { DEMO_SEASON, DEMO_TEAM_ID, userTeam } from './league';
+import { DEMO_SEASON, DEMO_TEAM_ID, canHaveDemoTeam, userTeam } from './league';
 import type { SeasonContext } from './season';
 import { useLeague } from './useLeague';
 
@@ -89,7 +89,7 @@ export function demoPublicTeam(ctx: SeasonContext): PublicTeamSave | undefined {
  */
 export function usePublicEntry(): PublicTeamSave | undefined {
   const app = useAppState();
-  const demo = app.activeTeam === DEMO_TEAM_ID && app.leagues.includes(DEMO_TEAM_ID);
+  const demo = app.activeTeam === DEMO_TEAM_ID && app.leagues.includes(DEMO_TEAM_ID) && canHaveDemoTeam(app.profile?.email);
   const view = useLeague(demo ? DEMO_TEAM_ID : '');
   return useMemo(() => {
     if (!demo) return app.publicTeam;
