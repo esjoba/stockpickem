@@ -61,8 +61,8 @@ function placesAt(week: number): number[] {
   return places;
 }
 
-/** How long the league table takes to play through its weeks and rest on the last. */
-export const CLIMB_MS = TOTALS.length * motion.showcaseStepMs + motion.showcaseSlideMs / 2;
+/** How long the league table takes to play through its weeks, up to the last move. */
+export const CLIMB_MS = (TOTALS.length - 1) * motion.showcaseStepMs + motion.slowMs;
 
 /**
  * A league table over several weeks, each team sliding to its new place as the
@@ -160,48 +160,79 @@ const AWARDS: Array<{ key: Award['key']; title: string; team: ShowTeam }> = [
   { key: 'broke', title: 'Putting the broke in brokerage', team: BEAR },
 ];
 
-/** The semifinals, the final, then each award: one at a time. */
-const REVEALS = MATCHES.length + AWARDS.length;
+/** When each part of the playoffs happens, in ms from the slide showing. */
+const FILL_AT = motion.showcaseStepMs;
+const SEMIS_AT = FILL_AT + motion.showcaseStepMs;
+const ADVANCE_AT = SEMIS_AT + motion.showcaseGameMs + motion.showcaseStepMs / 2;
+const FINAL_AT = ADVANCE_AT + motion.showcaseStepMs;
+const CROWN_AT = FINAL_AT + motion.showcaseGameMs;
 
-export const CROWN_MS = (REVEALS + 1) * motion.showcaseStepMs + motion.showcaseSlideMs / 2;
+/** How long the playoffs take, from the empty bracket to the crown and awards. */
+export const CROWN_MS = CROWN_AT + motion.slowMs;
 
-/** The season's end: a playoff decided match by match, then the four awards handed out. */
+/** Milliseconds since the scene showed, ticking each frame until `until`. */
+function useElapsed(until: number, reduced: boolean): number {
+  const [elapsed, setElapsed] = useState(reduced ? until : 0);
+  useEffect(() => {
+    if (reduced) return setElapsed(until);
+    const start = Date.now();
+    let frame = 0;
+    const tick = () => {
+      const t = Math.min(until, Date.now() - start);
+      setElapsed(t);
+      if (t < until) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [until, reduced]);
+  return elapsed;
+}
+
+/**
+ * A match's score as it plays out, from 0 to `final` at `p` = 1. The loser
+ * starts quicker and the winner comes back, so the lead changes hands.
+ */
+function liveScore(final: number, p: number, won: boolean): number {
+  const swing = won ? -0.15 : 0.15;
+  return final * (p + swing * Math.sin(Math.PI * p));
+}
+
+/**
+ * The season's end: an empty bracket, the four semifinalists, the semifinals
+ * played out, the winners into the final, the final played out, then the
+ * champion's crown and all four awards at once.
+ */
 export function PlayoffCrown() {
   const reduced = useReducedMotion();
-  const [shown, setShown] = useState(reduced ? REVEALS : 0);
-
-  useEffect(() => {
-    if (reduced || shown >= REVEALS) return;
-    const t = setTimeout(() => setShown((n) => n + 1), motion.showcaseStepMs);
-    return () => clearTimeout(t);
-  }, [shown, reduced]);
+  const t = useElapsed(CROWN_AT, reduced);
+  const played = (from: number) => Math.max(0, Math.min(1, (t - from) / motion.showcaseGameMs));
 
   return (
     <Stack gap="md">
       <Row gap="none" align="stretch">
         <Stack flex gap="sm">
-          <Reveal on={shown > 0}>
-            <MatchBox match={MATCHES[0]} />
-          </Reveal>
-          <Reveal on={shown > 1}>
-            <MatchBox match={MATCHES[1]} />
-          </Reveal>
+          <MatchBox match={MATCHES[0]} entered={t >= FILL_AT} started={t >= SEMIS_AT} progress={played(SEMIS_AT)} />
+          <MatchBox match={MATCHES[1]} entered={t >= FILL_AT} started={t >= SEMIS_AT} progress={played(SEMIS_AT)} />
         </Stack>
-        <BracketLines on={shown > 2} />
+        <BracketLines on={t >= ADVANCE_AT} />
         <Stack flex justify="center">
-          <Reveal on={shown > 2}>
-            <MatchBox match={MATCHES[2]} champion />
-          </Reveal>
+          <MatchBox
+            match={MATCHES[2]}
+            entered={t >= ADVANCE_AT}
+            started={t >= FINAL_AT}
+            progress={played(FINAL_AT)}
+            crowned={t >= CROWN_AT}
+          />
         </Stack>
       </Row>
-      <Card padding="md" gap="sm">
-        <Text variant="heading">Season awards</Text>
-        {AWARDS.map((a, i) => (
-          <Reveal key={a.key} on={shown > MATCHES.length + i}>
-            <AwardLine award={a} />
-          </Reveal>
-        ))}
-      </Card>
+      <Reveal on={t >= CROWN_AT}>
+        <Card padding="md" gap="sm">
+          <Text variant="heading">Season awards</Text>
+          {AWARDS.map((a) => (
+            <AwardLine key={a.key} award={a} />
+          ))}
+        </Card>
+      </Reveal>
     </Stack>
   );
 }
@@ -269,29 +300,65 @@ function Reveal({ on, children }: { on: boolean; children: ReactNode }) {
   return <Animated.View style={{ opacity }}>{children}</Animated.View>;
 }
 
-/** One playoff match: both teams and scores, the winner in full and the loser faded. */
-function MatchBox({ match, champion }: { match: PlayoffMatch; champion?: boolean }) {
+/**
+ * One playoff match: two team spots, empty until the teams enter, with scores
+ * that count up while it plays. Once over, the winner stays in full and the
+ * loser fades; the champion of the final gets the crown.
+ */
+function MatchBox({
+  match,
+  entered,
+  started,
+  progress,
+  crowned,
+}: {
+  match: PlayoffMatch;
+  entered: boolean;
+  started: boolean;
+  progress: number;
+  crowned?: boolean;
+}) {
   const aWon = match.scores[0] > match.scores[1];
-  const line = (t: ShowTeam, score: number, won: boolean) => (
-    <Row gap="sm" justify="between">
-      <Row gap="xs" flex>
-        <Text variant="small" weight={won ? 'bold' : undefined} color={won ? 'text' : 'textMuted'} numberOfLines={1}>
-          {t.name}
-        </Text>
-        {won && champion ? <Icon name="crown" size="sm" color="crown" /> : null}
-      </Row>
-      <Text variant="small" weight={won ? 'bold' : undefined} color={won ? 'text' : 'textMuted'} tabular>
-        {score.toFixed(1)}
-      </Text>
-    </Row>
-  );
+  const over = progress >= 1;
   return (
     <Card padding="sm" gap="xs">
       <Text variant="caption" color="textMuted">
         {match.round}
       </Text>
-      {line(match.a, match.scores[0], aWon)}
-      {line(match.b, match.scores[1], !aWon)}
+      <TeamSpot team={entered ? match.a : undefined} score={started ? liveScore(match.scores[0], progress, aWon) : undefined} won={over && aWon} lost={over && !aWon} crowned={crowned && aWon} />
+      <TeamSpot team={entered ? match.b : undefined} score={started ? liveScore(match.scores[1], progress, !aWon) : undefined} won={over && !aWon} lost={over && aWon} crowned={crowned && !aWon} />
     </Card>
+  );
+}
+
+/** A team's spot in the bracket, as a pill: empty, then the team and its score. */
+function TeamSpot({ team, score, won, lost, crowned }: { team?: ShowTeam; score?: number; won: boolean; lost: boolean; crowned?: boolean }) {
+  const tone = lost ? 'textMuted' : 'text';
+  return (
+    <View
+      style={{
+        height: layout.showcasePill,
+        borderRadius: radius.full,
+        paddingHorizontal: space.sm,
+        justifyContent: 'center',
+        backgroundColor: colors.sunken,
+      }}
+    >
+      {team ? (
+        <Row gap="sm" justify="between">
+          <Row gap="xs" flex>
+            <Text variant="small" weight={won ? 'bold' : undefined} color={tone} numberOfLines={1}>
+              {team.name}
+            </Text>
+            {crowned ? <Icon name="crown" size="sm" color="crown" /> : null}
+          </Row>
+          {score !== undefined ? (
+            <Text variant="small" weight={won ? 'bold' : undefined} color={tone} tabular>
+              {score.toFixed(1)}
+            </Text>
+          ) : null}
+        </Row>
+      ) : null}
+    </View>
   );
 }

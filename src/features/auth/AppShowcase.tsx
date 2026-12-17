@@ -17,7 +17,7 @@ import {
 } from '@/design';
 import { MatchReplay } from '@/features/match/MatchReplay';
 import { CLIMB_MS, CROWN_MS, LeagueClimb, PlayoffCrown } from './ShowcaseScenes';
-import { PickScene } from './SignupShowcase';
+import { PICK_SCENE_MS, PickScene } from './SignupShowcase';
 
 const MINE = [1.4, -0.9, 6.8, 3.2, 12.6];
 const THEIRS = [3.1, 2.2, 4.5, 8.1, 9.4];
@@ -31,7 +31,7 @@ interface Slide {
   screenName: string;
   /** Beside the screen's name, such as the week it shows. */
   when?: string;
-  /** How long the slide stays when playing. */
+  /** How long the slide's own animation runs; it moves on a short rest after. */
   ms: number;
   screen: () => ReactNode;
 }
@@ -42,7 +42,7 @@ const SLIDES: Slide[] = [
     body: 'Fill your roster with S&P 500 stocks, with spots for every sector, and start ten each week.',
     screenName: 'Lineup',
     when: 'Week 11',
-    ms: motion.showcaseSlideMs,
+    ms: PICK_SCENE_MS,
     screen: () => <PickScene name="Bull Run" />,
   },
   {
@@ -50,7 +50,7 @@ const SLIDES: Slide[] = [
     body: "Lineups lock Sunday at 23:59 CET. Every price move until Friday's close swings the lead.",
     screenName: 'Matchup',
     when: 'Week 11',
-    ms: (DAYS.length + 2) * DAY_MS + motion.showcaseSlideMs / 2,
+    ms: DAYS.length * DAY_MS,
     screen: () => (
       <MatchReplay
         me={{ name: 'Bull Run', initials: 'BR', color: 'sky', daily: MINE }}
@@ -162,7 +162,7 @@ export function AppShowcase({ compact }: { compact?: boolean }) {
 
   useEffect(() => {
     if (reduced) return;
-    const t = setTimeout(() => setIndex((i) => (i + 1) % SLIDES.length), slide.ms);
+    const t = setTimeout(() => setIndex((i) => (i + 1) % SLIDES.length), slide.ms + motion.showcaseRestMs);
     return () => clearTimeout(t);
   }, [index, reduced, slide.ms]);
 
