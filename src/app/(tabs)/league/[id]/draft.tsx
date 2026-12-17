@@ -26,7 +26,7 @@ import {
 } from '@/design';
 import { SECTORS, type Sector } from '@/data/universe';
 import { checkPick, pickPosition, sectorCounts } from '@/domain/draft';
-import { teamById, userTeam } from '@/game/league';
+import { isAdmin, teamById, userTeam } from '@/game/league';
 import { draftBoard } from '@/game/rankings';
 import { useLeague } from '@/game/useLeague';
 import { DraftBoard } from '@/features/draft/DraftBoard';
@@ -34,7 +34,7 @@ import { useDraftRunner } from '@/features/draft/useDraftRunner';
 import { SectorIcon } from '@/features/SectorIcon';
 import { StockList, type StockColumn } from '@/features/StockList';
 import { StockRow } from '@/features/StockRow';
-import { actions, getSeason, useAppState } from '@/state/store';
+import { actions, getSeason, isOnline, useAppState } from '@/state/store';
 import { openStock } from '@/features/stock/openStock';
 
 type Tab = 'stocks' | 'board' | 'team' | 'queue';
@@ -146,7 +146,13 @@ function DraftRoom({
             {`You pick ${draft.order.indexOf(me.id) + 1} of ${draft.order.length} in round 1, then the order snakes back.`}
           </Text>
         </Stack>
-        <Button label="Start draft" icon="draft" onPress={() => actions.startDraft(league.id, draft.season, Date.now())} />
+        {!isOnline(league.id) || isAdmin(league) ? (
+          <Button label="Start draft" icon="draft" onPress={() => actions.startDraft(league.id, draft.season, Date.now())} />
+        ) : (
+          <Text variant="small" color="textMuted">
+            The draft starts when the league's admin starts it. Stay on this page and your first pick comes to you.
+          </Text>
+        )}
       </Card>
     ) : draft.status === 'complete' ? (
       <Card tone="accent">

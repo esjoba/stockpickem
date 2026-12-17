@@ -15,14 +15,14 @@ as $$
   )::timestamp at time zone 'UTC';
 $$;
 
-create table public.profiles (
+create table if not exists public.profiles (
   id uuid primary key references auth.users on delete cascade,
   email text not null,
   team_name text not null check (char_length(trim(team_name)) between 2 and 24),
   created_at timestamptz not null default now()
 );
 
-create table public.leagues (
+create table if not exists public.leagues (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(trim(name)) between 2 and 40),
   admin_id uuid not null references public.profiles on delete restrict,
@@ -31,7 +31,7 @@ create table public.leagues (
   created_at timestamptz not null default now()
 );
 
-create table public.league_members (
+create table if not exists public.league_members (
   league_id uuid not null references public.leagues on delete cascade,
   user_id uuid not null references public.profiles on delete cascade,
   team_name text not null check (char_length(trim(team_name)) between 2 and 24),
@@ -39,7 +39,7 @@ create table public.league_members (
   primary key (league_id, user_id)
 );
 
-create table public.invites (
+create table if not exists public.invites (
   code text primary key,
   inviter_id uuid not null references public.profiles on delete cascade,
   email text,
@@ -50,7 +50,7 @@ create table public.invites (
 );
 
 -- One public team a player, playing on from season to season.
-create table public.public_teams (
+create table if not exists public.public_teams (
   user_id uuid primary key references public.profiles on delete cascade,
   name text not null check (char_length(trim(name)) between 2 and 24),
   start_week int not null,
@@ -59,7 +59,7 @@ create table public.public_teams (
 );
 
 -- A team is 'public' or a league's id.
-create table public.lineups (
+create table if not exists public.lineups (
   user_id uuid not null references public.profiles on delete cascade,
   team text not null,
   week_key int not null,
@@ -68,7 +68,7 @@ create table public.lineups (
   primary key (user_id, team, week_key)
 );
 
-create table public.transactions (
+create table if not exists public.transactions (
   id bigint generated always as identity primary key,
   user_id uuid not null references public.profiles on delete cascade,
   team text not null,
@@ -78,7 +78,7 @@ create table public.transactions (
   made_at timestamptz not null default now()
 );
 
-create table public.draft_picks (
+create table if not exists public.draft_picks (
   league_id uuid not null references public.leagues on delete cascade,
   season int not null,
   overall int not null check (overall > 0),
@@ -90,8 +90,8 @@ create table public.draft_picks (
   unique (league_id, season, symbol)
 );
 
-create index on public.lineups (team, week_key);
-create index on public.transactions (team, week_key);
+create index if not exists lineups_team_week on public.lineups (team, week_key);
+create index if not exists transactions_team_week on public.transactions (team, week_key);
 
 -- Membership check used by the policies. Security definer so it can read
 -- league_members without recursing into its own policy.
@@ -122,34 +122,51 @@ alter table public.transactions enable row level security;
 alter table public.draft_picks enable row level security;
 
 -- Profiles: anyone signed in can read team names (for leaderboards); only you change yours.
+drop policy if exists "profiles readable" on public.profiles;
 create policy "profiles readable" on public.profiles for select to authenticated using (true);
+drop policy if exists "own profile" on public.profiles;
 create policy "own profile" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
 
+drop policy if exists "members read leagues" on public.leagues;
 create policy "members read leagues" on public.leagues for select to authenticated using (is_member(id));
+drop policy if exists "anyone starts a league" on public.leagues;
 create policy "anyone starts a league" on public.leagues for insert to authenticated with check (admin_id = auth.uid());
+drop policy if exists "admin edits league" on public.leagues;
 create policy "admin edits league" on public.leagues for update to authenticated using (admin_id = auth.uid()) with check (admin_id = auth.uid());
 
+drop policy if exists "members read members" on public.league_members;
 create policy "members read members" on public.league_members for select to authenticated using (is_member(league_id));
+drop policy if exists "admin joins own league" on public.league_members;
 create policy "admin joins own league" on public.league_members for insert to authenticated
   with check (user_id = auth.uid() and exists (select 1 from leagues l where l.id = league_id and l.admin_id = auth.uid()));
+drop policy if exists "leave a league" on public.league_members;
 create policy "leave a league" on public.league_members for delete to authenticated using (user_id = auth.uid());
 
 -- Invites are made by the send-invite function; players see the ones they sent.
+drop policy if exists "own invites" on public.invites;
 create policy "own invites" on public.invites for select to authenticated using (inviter_id = auth.uid());
 
+drop policy if exists "public teams readable" on public.public_teams;
 create policy "public teams readable" on public.public_teams for select to authenticated using (true);
+drop policy if exists "own public team" on public.public_teams;
 create policy "own public team" on public.public_teams for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+drop policy if exists "read lineups" on public.lineups;
 create policy "read lineups" on public.lineups for select to authenticated using (can_see_team(team, user_id));
+drop policy if exists "write own lineups" on public.lineups;
 create policy "write own lineups" on public.lineups for all to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid() and (team = 'public' or is_member(team::uuid)));
 
+drop policy if exists "read transactions" on public.transactions;
 create policy "read transactions" on public.transactions for select to authenticated using (can_see_team(team, user_id));
+drop policy if exists "make own transactions" on public.transactions;
 create policy "make own transactions" on public.transactions for insert to authenticated
   with check (user_id = auth.uid() and (team = 'public' or is_member(team::uuid)));
 
+drop policy if exists "members read picks" on public.draft_picks;
 create policy "members read picks" on public.draft_picks for select to authenticated using (is_member(league_id));
+drop policy if exists "members pick for themselves" on public.draft_picks;
 create policy "members pick for themselves" on public.draft_picks for insert to authenticated
   with check (user_id = auth.uid() and is_member(league_id));
 
@@ -166,8 +183,10 @@ begin
 end;
 $$;
 
+drop trigger if exists lineups_unlocked on public.lineups;
 create trigger lineups_unlocked before insert or update on public.lineups
   for each row execute function reject_locked_week();
+drop trigger if exists transactions_unlocked on public.transactions;
 create trigger transactions_unlocked before insert on public.transactions
   for each row execute function reject_locked_week();
 
@@ -204,6 +223,7 @@ begin
 end;
 $$;
 
+drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 

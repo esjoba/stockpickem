@@ -7,7 +7,8 @@ import { swapInLineup } from '@/domain/roster';
 import { useGameClock } from '@/game/clock';
 import { PUBLIC_TEAM, type MyTeam } from '@/game/myTeams';
 import { computerAnswer } from '@/game/trades';
-import { actions } from '@/state/store';
+import { actions, useAppState } from '@/state/store';
+import { offerTrade } from '@/online/sync';
 import { StockRow } from '@/features/StockRow';
 import { SECTOR_LABEL } from '@/features/SectorIcon';
 
@@ -26,6 +27,8 @@ export function StockActions({ symbol, leagueId }: { symbol: string; leagueId?: 
   const [mode, setMode] = useState<Mode>(null);
   const [give, setGive] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const app = useAppState();
 
   // A different stock or team starts over.
   const teamKey = 'setup' in standing ? standing.setup.team.key : 'team' in standing ? standing.team.key : '';
@@ -152,8 +155,21 @@ export function StockActions({ symbol, leagueId }: { symbol: string; leagueId?: 
 
   // Owned by another team in the league.
   const { owner } = standing;
-  const offer = () => {
+  const offerLeague = setup.leagueId;
+  const pending = owner.human && offerLeague ? app.online[offerLeague]?.offers.find((o) => o.status === 'open' && o.toTeam === owner.id && o.get === symbol && o.season === setup.season) : undefined;
+  const offer = async () => {
     if (!give) return;
+    // Another manager answers for themselves, in their own app.
+    if (owner.human && offerLeague) {
+      setSending(true);
+      const sent = await offerTrade(offerLeague, setup.season, setup.week, owner.id, give, symbol);
+      setSending(false);
+      if (!sent.ok) return setAnswer(sent.error);
+      toast(`Offer sent to ${owner.manager}: ${give} for ${symbol}. It counts once they accept.`);
+      setAnswer(null);
+      cancel();
+      return;
+    }
     const reply = computerAnswer(market, setup.season, setup.scoring, give, symbol);
     if (!reply.accept) {
       setAnswer(
@@ -206,9 +222,15 @@ export function StockActions({ symbol, leagueId }: { symbol: string; leagueId?: 
           <Text variant="small">{answer}</Text>
         </Card>
       ) : null}
+      {pending ? (
+        <Card tone="sunken" padding="md">
+          <Text variant="small">{`You offered ${pending.give} for ${symbol}. ${owner.manager} hasn't answered yet.`}</Text>
+        </Card>
+      ) : null}
       <Button
         block
         icon="trade"
+        loading={sending}
         disabled={none || (mode === 'trade' && !give)}
         label={mode !== 'trade' ? 'Suggest trade' : give ? `Offer ${give} for ${symbol}` : 'Pick a stock to offer'}
         onPress={mode === 'trade' ? offer : () => setMode('trade')}

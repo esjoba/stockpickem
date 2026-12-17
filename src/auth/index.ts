@@ -1,5 +1,5 @@
 import { localAuth } from './local';
-import { supabaseAuth } from './supabase';
+import { supabase, supabaseAuth } from './supabase';
 import type { AuthClient } from './types';
 
 export * from './types';
@@ -15,3 +15,6 @@ const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || process.env.EXPO_PU
  * EXPO_PUBLIC_SUPABASE_ANON_KEY (or EXPO_PUBLIC_SUPABASE_KEY) are set, the local dev version until then.
  */
 export const auth: AuthClient = url && anonKey ? supabaseAuth(url, anonKey) : localAuth;
+
+/** The Supabase client, when accounts live there. Leagues are played online with it. */
+export const db = url && anonKey ? supabase(url, anonKey) : undefined;

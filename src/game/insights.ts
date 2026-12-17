@@ -5,7 +5,7 @@
  */
 import { stockPoints, weekBoard } from '@/domain/points';
 
-import { rosterFor, weekMatchups, weekStatus, type SeasonContext } from './season';
+import { allTrades, rosterFor, teamSave, weekMatchups, weekStatus, type SeasonContext } from './season';
 
 /** One team's score in one week, with who it played. */
 export interface TeamWeekScore {
@@ -80,16 +80,16 @@ function cacheKey(ctx: SeasonContext, now: Date): string {
     weeks.length,
     live,
     ctx.draft.picks.length,
-    JSON.stringify([ctx.save.lineups, ctx.save.heroes ?? {}, ctx.save.transactions ?? [], ctx.save.trades ?? [], ctx.league.settings.scoring]),
+    JSON.stringify([ctx.save.lineups, ctx.save.heroes ?? {}, ctx.save.transactions ?? [], ctx.save.trades ?? [], ctx.save.others ?? {}, ctx.league.settings.scoring]),
   ].join(':');
 }
 
 /** How many adds, drops and trades a team made this season. */
 export function movesFor(ctx: SeasonContext, teamId: string): number {
-  const team = ctx.league.teams.find((t) => t.id === teamId);
-  // The user's side of a trade is in its transactions too; other teams change only by trading with the user.
-  if (team?.isUser) return (ctx.save.transactions ?? []).length;
-  return (ctx.save.trades ?? []).filter((t) => t.team === teamId).length;
+  // A person's side of a trade is in their transactions too; computer managers change only by trading with people.
+  const own = teamSave(ctx, teamId);
+  if (own) return (own.transactions ?? []).length;
+  return allTrades(ctx.save).filter((t) => t.team === teamId).length;
 }
 
 /**

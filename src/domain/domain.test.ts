@@ -4,11 +4,11 @@ import { test } from 'node:test';
 
 import { SimulatedMarket } from '@/data/market/simulated';
 import { getStock } from '@/data/universe';
-import { DEMO_LEAGUE, DRAFT_ROOM_OPENS_MS, OPEN_SPOT, applyEdits, draftRoomOpensAt, isAdmin, leagueInviteCode, makeLeague, removeProblem, toggleAdmin } from '@/game/league';
+import { DEMO_LEAGUE, DRAFT_ROOM_OPENS_MS, OPEN_SPOT, applyEdits, draftRoomOpensAt, fromOnline, isAdmin, leagueInviteCode, makeLeague, removeProblem, teamById, toggleAdmin, userTeam } from '@/game/league';
 import { benchPointsIn, playedWeeks, rangeWeeks, seasonAwards, stockRanking, teamInsights } from '@/game/insights';
 import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
-import { completeDraft, draftOrder, editableWeek, matchupFor, ownersAt, practiceFor, practiceMondayNow, rosterFor, seasonContext, standings, weekMatchups } from '@/game/season';
-import { EMPTY_SEASON } from '@/state/store';
+import { completeDraft, draftOrder, editableWeek, matchupFor, ownersAt, practiceFor, practiceMondayNow, rosterFor, seasonContext, standings, startersFor, weekMatchups } from '@/game/season';
+import { EMPTY_SEASON, withTrades, type OnlineLeague, type SeasonSave, type TradeOffer } from '@/state/store';
 
 import { gameWeekMonday, isTradingDay, lastClosedTradingDay, lastOpenedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
 import { checkPick, checkSwap, sectorCounts, snakeOrder } from './draft';
@@ -170,6 +170,71 @@ test('a finished season has a full table and a champion bracket', () => {
   const final = weekMatchups(ctx, ctx.weeks.length, now);
   assert.equal(final.length, 2);
   assert.equal(final[0].kind, 'final');
+});
+
+test('a league played online shows each manager on their own team', () => {
+  const online: OnlineLeague = {
+    league: DEMO_LEAGUE,
+    inviteCode: 'K7QX2M',
+    members: [
+      { userId: 'u1', teamId: 'you', teamName: 'Bull Run', manager: 'Esben' },
+      { userId: 'u2', teamId: 'maya', teamName: 'Moonshots', manager: 'Friend' },
+    ],
+    drafts: {},
+    seasons: {},
+    offers: [],
+  };
+  const asFriend = fromOnline(online, 'u2');
+  assert.equal(userTeam(asFriend).id, 'maya');
+  assert.equal(userTeam(asFriend).name, 'Moonshots');
+  assert.equal(teamById(asFriend, 'you').isUser, false);
+  assert.equal(teamById(asFriend, 'you').human, true);
+  assert.equal(teamById(asFriend, 'you').manager, 'Esben');
+  assert.equal(teamById(asFriend, 'jonas').human, false);
+  assert.equal(leagueInviteCode(asFriend), 'K7QX2M');
+  // The league's maker stays its admin; the friend is not one.
+  assert.equal(isAdmin(asFriend), false);
+  assert.equal(isAdmin(fromOnline(online, 'u1')), true);
+  // A removed manager's team shows as an open spot only once nobody manages it.
+  assert.equal(teamById(applyEdits(asFriend, { removed: ['you', 'jonas'] }), 'you').name, 'Bull Run');
+  assert.equal(teamById(applyEdits(asFriend, { removed: ['you', 'jonas'] }), 'jonas').name, OPEN_SPOT);
+});
+
+test("a league played online plays the other managers' lineups and their trades", () => {
+  const now = new Date('2026-12-15T12:00:00Z');
+  const market = new SimulatedMarket(lastClosedTradingDay(now));
+  const online: OnlineLeague = {
+    league: DEMO_LEAGUE,
+    inviteCode: 'K7QX2M',
+    members: [
+      { userId: 'u1', teamId: 'you', teamName: 'Bull Run', manager: 'Esben' },
+      { userId: 'u2', teamId: 'maya', teamName: 'Moonshots', manager: 'Friend' },
+    ],
+    drafts: {},
+    seasons: {},
+    offers: [],
+  };
+  const league = fromOnline(online, 'u2');
+  const plain = seasonContext(league, 2026, phaseAt(now), EMPTY_SEASON, market);
+  const esben = rosterFor(plain, 'you', 10);
+  const lineup = esben.slice(4, 14);
+  const his: SeasonSave = { ...EMPTY_SEASON, lineups: { '10': lineup } };
+  const ctx = seasonContext(league, 2026, phaseAt(now), { ...EMPTY_SEASON, others: { you: his } }, market);
+  assert.deepEqual(startersFor(ctx, 'you', 12), lineup);
+
+  const mine = rosterFor(ctx, 'maya', 20);
+  const offer: TradeOffer = { id: 1, season: 2026, week: 20, fromTeam: 'you', toTeam: 'maya', give: esben[5], get: mine[0], status: 'accepted', at: 1 };
+  const traded = seasonContext(league, 2026, phaseAt(now), { ...withTrades(EMPTY_SEASON, 'maya', [offer]), others: { you: withTrades(his, 'you', [offer]) } }, market);
+  assert.ok(rosterFor(traded, 'you', 20).includes(mine[0]));
+  assert.ok(!rosterFor(traded, 'you', 20).includes(esben[5]));
+  assert.ok(rosterFor(traded, 'maya', 20).includes(esben[5]));
+  assert.deepEqual(rosterFor(traded, 'you', 19), esben);
+  // The stock he got starts where the one he gave did.
+  assert.ok(startersFor(traded, 'you', 20).includes(mine[0]));
+  // Each stock still has one owner.
+  const owners = ownersAt(traded, 20);
+  assert.equal(owners.get(mine[0]), 'you');
+  assert.equal(owners.get(esben[5]), 'maya');
 });
 
 test('real price files read into a market and clip to a day', async () => {

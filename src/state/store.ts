@@ -1,7 +1,8 @@
 /**
  * App state: what the manager has done (draft picks, lineups, queue) and the
  * clock setting. Everything else (rosters, scores, standings) is derived.
- * Saved to the device with AsyncStorage.
+ * Saved to the device with AsyncStorage. Leagues played online also live in
+ * `online`, which src/online keeps in step with Supabase.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
@@ -32,6 +33,46 @@ export interface SeasonSave {
   transactions?: Transaction[];
   /** Trades the user made with other teams. The user's side is also in `transactions`. */
   trades?: Trade[];
+  /** In a league played online: the seasons of the other managers' teams, by team id. */
+  others?: Record<string, SeasonSave>;
+}
+
+/** A person managing a team in a league played online. */
+export interface OnlineMember {
+  userId: string;
+  teamId: string;
+  teamName: string;
+  /** What other managers call them. */
+  manager: string;
+}
+
+/** A trade one manager offered another in a league played online. */
+export interface TradeOffer {
+  id: number;
+  season: number;
+  /** The week it counts from. */
+  week: number;
+  fromTeam: string;
+  toTeam: string;
+  /** What the offering team gives, and what it gets. */
+  give: string;
+  get: string;
+  status: 'open' | 'accepted' | 'declined' | 'withdrawn';
+  at: number;
+}
+
+/** A league played online, as Supabase has it. */
+export interface OnlineLeague {
+  /** The league as made, before its admins' edits; its teams are the spots managers take. */
+  league: League;
+  inviteCode: string;
+  members: OnlineMember[];
+  /** Drafts that have started, by season. */
+  drafts: Record<string, { startedAt: number; lastPickAt?: number; picks: Pick[] }>;
+  /** Every manager's season, by `${teamId}:${season}`. */
+  seasons: Record<string, SeasonSave>;
+  /** Trades between managers, newest last. */
+  offers: TradeOffer[];
 }
 
 /**
@@ -76,11 +117,13 @@ export interface AppState {
   notifications: NotificationPrefs;
   /** Where the demo team's clock stands, in ms. Set while the demo team exists. */
   demoAt?: number;
+  /** Leagues played online, by id. Loaded from Supabase after sign-in, never kept on the device. */
+  online: Record<string, OnlineLeague>;
 }
 
 const STORAGE_KEY = 'stockpickem:v1';
 
-let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagueEdits: {}, teamNames: {}, leagues: [], createdLeagues: [], onboarded: false, appearance: 'system', notifications: DEFAULT_NOTIFICATIONS };
+let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagueEdits: {}, teamNames: {}, leagues: [], createdLeagues: [], onboarded: false, appearance: 'system', notifications: DEFAULT_NOTIFICATIONS, online: {} };
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -91,15 +134,46 @@ function emit() {
 function persist() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const { hydrated: _h, ...rest } = state;
+    const { hydrated: _h, online: _o, ...rest } = state;
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(rest)).catch(() => {});
   }, 300);
 }
 
+type ChangeListener = (prev: AppState, next: AppState) => void;
+const changeListeners = new Set<ChangeListener>();
+
+/** Hears every change the player makes, but not changes loaded from the server. */
+export function onLocalChange(l: ChangeListener) {
+  changeListeners.add(l);
+  return () => changeListeners.delete(l);
+}
+
 function update(fn: (s: AppState) => AppState) {
+  const prev = state;
   state = fn(state);
+  if (state === prev) return;
   emit();
   persist();
+  for (const l of changeListeners) l(prev, state);
+}
+
+/** Applies what the server has, without sending it back. */
+export function applyRemote(fn: (s: AppState) => AppState) {
+  const prev = state;
+  state = fn(state);
+  if (state === prev) return;
+  emit();
+  persist();
+}
+
+/** What the draft does in a league played online: set by src/online. */
+export interface OnlineDraft {
+  start(leagueId: string, season: number): void;
+  pick(leagueId: string, season: number, pick: Pick): void;
+}
+let onlineDraft: OnlineDraft | undefined;
+export function setOnlineDraft(d: OnlineDraft) {
+  onlineDraft = d;
 }
 
 export async function hydrate() {
@@ -118,6 +192,7 @@ export async function hydrate() {
       appearance: saved.appearance ?? 'system',
       notifications: { ...DEFAULT_NOTIFICATIONS, ...saved.notifications },
       demoAt: saved.demoAt,
+      online: {},
     };
   } catch {
     state = { ...state, hydrated: true };
@@ -144,8 +219,60 @@ export function seasonKey(leagueId: string, season: number): string {
 
 export const EMPTY_SEASON: SeasonSave = { lineups: {}, queue: [], autopick: false };
 
+const overlays = new Map<string, { own: SeasonSave; online: OnlineLeague; me: string | undefined; save: SeasonSave }>();
+
+/**
+ * The player's season in a league. In a league played online it carries the
+ * draft from the server and the other managers' seasons in `others`.
+ */
 export function getSeason(s: AppState, leagueId: string, season: number): SeasonSave {
-  return s.seasons[seasonKey(leagueId, season)] ?? EMPTY_SEASON;
+  const key = seasonKey(leagueId, season);
+  const own = s.seasons[key] ?? EMPTY_SEASON;
+  const online = s.online[leagueId];
+  if (!online) return own;
+  const me = s.profile?.id;
+  const hit = overlays.get(key);
+  if (hit && hit.own === own && hit.online === online && hit.me === me) return hit.save;
+  const draft = online.drafts[String(season)];
+  const accepted = online.offers.filter((o) => o.status === 'accepted' && o.season === season);
+  const others: Record<string, SeasonSave> = {};
+  let myTeam: string | undefined;
+  for (const m of online.members) {
+    if (m.userId === me) myTeam = m.teamId;
+    else others[m.teamId] = withTrades(online.seasons[`${m.teamId}:${season}`] ?? EMPTY_SEASON, m.teamId, accepted);
+  }
+  const mine = myTeam ? withTrades(own, myTeam, accepted) : own;
+  const save: SeasonSave = { ...mine, picks: draft?.picks, draftStartedAt: draft?.startedAt, lastPickAt: draft?.lastPickAt ?? draft?.startedAt, others };
+  overlays.set(key, { own, online, me, save });
+  return save;
+}
+
+/**
+ * A team's season with the trades it agreed with other managers: each is a
+ * swap from its week on, and the new stock starts where the old one did.
+ */
+export function withTrades(save: SeasonSave, teamId: string, accepted: readonly TradeOffer[]): SeasonSave {
+  const ours = accepted.filter((o) => o.fromTeam === teamId || o.toTeam === teamId);
+  if (!ours.length) return save;
+  const transactions = [...(save.transactions ?? [])];
+  const lineups = { ...save.lineups };
+  for (const o of ours) {
+    const drop = o.fromTeam === teamId ? o.give : o.get;
+    const add = o.fromTeam === teamId ? o.get : o.give;
+    transactions.push({ week: o.week, drop, add, at: o.at });
+    const weeks = Object.keys(lineups).map(Number);
+    const before = Math.max(0, ...weeks.filter((w) => w <= o.week));
+    if (before && !lineups[String(o.week)]) lineups[String(o.week)] = lineups[String(before)];
+    for (const w of Object.keys(lineups)) {
+      if (Number(w) >= o.week) lineups[w] = lineups[w].map((x) => (x === drop ? add : x));
+    }
+  }
+  transactions.sort((a, b) => a.at - b.at);
+  return { ...save, transactions, lineups };
+}
+
+export function isOnline(leagueId: string): boolean {
+  return !!state.online[leagueId];
 }
 
 function updateSeason(leagueId: string, season: number, fn: (s: SeasonSave) => SeasonSave) {
@@ -160,9 +287,14 @@ export const actions = {
     update((s) => ({ ...s, clock }));
   },
   startDraft(leagueId: string, season: number, now: number) {
+    if (isOnline(leagueId)) return onlineDraft?.start(leagueId, season);
     updateSeason(leagueId, season, (s) => ({ ...s, picks: [], draftStartedAt: now, lastPickAt: now }));
   },
   addPick(leagueId: string, season: number, pick: Pick, now: number) {
+    if (isOnline(leagueId)) {
+      updateSeason(leagueId, season, (s) => (s.queue.includes(pick.symbol) ? { ...s, queue: s.queue.filter((q) => q !== pick.symbol) } : s));
+      return onlineDraft?.pick(leagueId, season, pick);
+    }
     updateSeason(leagueId, season, (s) => {
       const picks = s.picks ?? [];
       if (picks.length + 1 !== pick.overall) return s;
@@ -229,7 +361,11 @@ export const actions = {
   },
   /** Signing out leaves this device's game data for the next sign-in. */
   signedOut() {
-    update((s) => ({ ...s, profile: undefined }));
+    update((s) => ({ ...s, profile: undefined, online: {}, leagues: s.leagues.filter((id) => !s.online[id]) }));
+  },
+  /** Puts a league made online in the list and picks the player's team there. */
+  createdOnline(id: string, online: OnlineLeague) {
+    applyRemote((s) => ({ ...s, online: { ...s.online, [id]: online }, leagues: s.leagues.includes(id) ? s.leagues : [...s.leagues, id], activeTeam: id }));
   },
   /** Saves a league the player made, puts them in it and picks their team there. */
   createLeague(league: League) {

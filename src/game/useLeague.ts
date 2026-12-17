@@ -29,7 +29,7 @@ export function useLeague(leagueId: string, tickMs?: number): LeagueView | undef
   const clock = useGameClock(tickMs);
   const app = useAppState();
   // Leagues are rebuilt with their edits on each read, so only re-read when those change.
-  const base = useMemo(() => getLeague(leagueId), [leagueId, app.createdLeagues, app.leagueEdits, app.teamNames, app.profile]);
+  const base = useMemo(() => getLeague(leagueId), [leagueId, app.createdLeagues, app.leagueEdits, app.teamNames, app.profile, app.online]);
   const scoring = app.leagueScoring[leagueId];
   const league = useMemo(() => (base ? withScoring(base, scoring) : undefined), [base, scoring]);
   const { phase, market } = clock;
