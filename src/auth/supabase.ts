@@ -134,6 +134,14 @@ export function supabaseAuth(url: string, anonKey: string): AuthClient {
       return error ? { ok: false, error: friendly(error.message) } : { ok: true, value: undefined };
     },
 
+    async demoTeamAccess() {
+      const { data } = await db.auth.getUser();
+      if (!data.user) return false;
+      // Row level security only shows the player's own row, if the owner added it.
+      const { data: row, error } = await db.from('demo_team_access').select('user_id').eq('user_id', data.user.id).maybeSingle();
+      return !error && !!row;
+    },
+
     async signOut() {
       await db.auth.signOut();
     },

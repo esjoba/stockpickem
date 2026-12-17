@@ -37,7 +37,8 @@ function OnOffToggle({ on, onChange, label }: { on: boolean; onChange: (on: bool
 }
 
 export default function SettingsScreen() {
-  const { profile, appearance, notifications: n, leagues, activeTeam } = useAppState();
+  const app = useAppState();
+  const { profile, appearance, notifications: n, leagues, activeTeam } = app;
   const hasDemo = leagues.includes(DEMO_TEAM_ID);
   const s = DEMO_LEAGUE.settings;
   const [asking, setAsking] = useState<'signOut' | 'reset' | 'removeDemo' | null>(null);
@@ -72,7 +73,7 @@ export default function SettingsScreen() {
           />
         </Card>
 
-        {canHaveDemoTeam(profile?.email) ? (
+        {canHaveDemoTeam(app) ? (
         <Card>
           <Text variant="heading">Demo team</Text>
           <Text variant="small" color="textMuted">

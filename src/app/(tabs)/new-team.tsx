@@ -8,8 +8,9 @@ import { actions, useAppState } from '@/state/store';
 
 /** Where the team picker's "Create a new team" leads: a public team, or a team in a new or existing league. */
 export default function NewTeamScreen() {
-  const { publicTeam, profile, leagues } = useAppState();
-  const offerDemo = canHaveDemoTeam(profile?.email) && !leagues.includes(DEMO_TEAM_ID);
+  const app = useAppState();
+  const { publicTeam, leagues } = app;
+  const offerDemo = canHaveDemoTeam(app) && !leagues.includes(DEMO_TEAM_ID);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   return (

@@ -42,8 +42,9 @@ export function marketAt(now: Date): MarketData {
 
 /** The demo team's moment, while it is the picked team. */
 function useDemoAt(): number | undefined {
-  const { activeTeam, demoAt, leagues, profile } = useAppState();
-  return activeTeam === DEMO_TEAM_ID && leagues.includes(DEMO_TEAM_ID) && canHaveDemoTeam(profile?.email) ? demoAt : undefined;
+  const app = useAppState();
+  const { activeTeam, demoAt, leagues } = app;
+  return activeTeam === DEMO_TEAM_ID && leagues.includes(DEMO_TEAM_ID) && canHaveDemoTeam(app) ? demoAt : undefined;
 }
 
 function nowFor(mode: ClockMode, demoAt: number | undefined): Date {

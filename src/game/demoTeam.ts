@@ -89,7 +89,7 @@ export function demoPublicTeam(ctx: SeasonContext): PublicTeamSave | undefined {
  */
 export function usePublicEntry(): PublicTeamSave | undefined {
   const app = useAppState();
-  const demo = app.activeTeam === DEMO_TEAM_ID && app.leagues.includes(DEMO_TEAM_ID) && canHaveDemoTeam(app.profile?.email);
+  const demo = app.activeTeam === DEMO_TEAM_ID && app.leagues.includes(DEMO_TEAM_ID) && canHaveDemoTeam(app);
   const view = useLeague(demo ? DEMO_TEAM_ID : '');
   return useMemo(() => {
     if (!demo) return app.publicTeam;

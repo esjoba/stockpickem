@@ -65,6 +65,8 @@ export interface AuthClient {
   /** Invites someone by email, to the game or to a league. */
   /** Saves which emails the player wants. Local accounts keep them on the device only. */
   saveNotifications(prefs: NotificationPrefs): Promise<AuthResult>;
+  /** Whether the signed-in account may have the demo team. Decided on the server, by an account list in the database. */
+  demoTeamAccess(): Promise<boolean>;
   createInvite(input: { from: Profile; email: string; leagueId?: string; leagueName?: string }): Promise<AuthResult<{ code: string; link: string }>>;
 }
 

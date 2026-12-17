@@ -74,15 +74,9 @@ export const DEMO_TEAM_ID = 'demo-team';
 /** The season the demo team plays: the last full one with real prices. */
 export const DEMO_SEASON = 2026;
 
-/** Emails of the accounts that may have the demo team, from EXPO_PUBLIC_DEMO_TEAM_EMAILS. */
-const DEMO_TEAM_EMAILS = (process.env.EXPO_PUBLIC_DEMO_TEAM_EMAILS ?? '')
-  .split(',')
-  .map((e) => e.trim().toLowerCase())
-  .filter(Boolean);
-
-/** Whether the signed-in account may have the demo team. Only accounts named in the app's settings may. */
-export function canHaveDemoTeam(email: string | undefined): boolean {
-  return !!email && DEMO_TEAM_EMAILS.includes(email.trim().toLowerCase());
+/** Whether the signed-in account may have the demo team: the server says so (`auth.demoTeamAccess`). */
+export function canHaveDemoTeam(app: { profile?: unknown; demoAccess?: boolean }): boolean {
+  return !!app.profile && !!app.demoAccess;
 }
 
 export const DEMO_TEAM_LEAGUE: League = {
@@ -100,7 +94,7 @@ export const LEAGUES: League[] = [DEMO_LEAGUE];
 /** Every league the user can see: the built-in ones, the demo team's, the ones created on this device and the ones played online. */
 export function allLeagues(): League[] {
   const { createdLeagues, leagueEdits, teamNames, online, profile } = getState();
-  const demo = canHaveDemoTeam(profile?.email) ? [DEMO_TEAM_LEAGUE] : [];
+  const demo = canHaveDemoTeam(getState()) ? [DEMO_TEAM_LEAGUE] : [];
   const onlineLeagues = Object.values(online).map((o) => fromOnline(o, profile?.id));
   return [...LEAGUES, ...demo, ...createdLeagues.map(fromSave), ...onlineLeagues].map((l) => withTeamName(withEdits(l, leagueEdits[l.id]), teamNames[l.id]));
 }
