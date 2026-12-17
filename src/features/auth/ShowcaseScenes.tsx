@@ -176,7 +176,7 @@ export function PlayoffCrown() {
 
   return (
     <Stack gap="md">
-      <Row gap="sm" align="center">
+      <Row gap="none" align="stretch">
         <Stack flex gap="sm">
           <Reveal on={shown > 0}>
             <MatchBox match={MATCHES[0]} />
@@ -185,7 +185,8 @@ export function PlayoffCrown() {
             <MatchBox match={MATCHES[1]} />
           </Reveal>
         </Stack>
-        <Stack flex>
+        <BracketLines on={shown > 2} />
+        <Stack flex justify="center">
           <Reveal on={shown > 2}>
             <MatchBox match={MATCHES[2]} champion />
           </Reveal>
@@ -193,16 +194,10 @@ export function PlayoffCrown() {
       </Row>
       <Card padding="md" gap="sm">
         <Text variant="heading">Season awards</Text>
-        {[0, 2].map((r) => (
-          <Row key={r} gap="md" align="start">
-            {AWARDS.slice(r, r + 2).map((a, j) => (
-              <Stack key={a.key} flex>
-                <Reveal on={shown > MATCHES.length + r + j}>
-                  <AwardLine award={a} />
-                </Reveal>
-              </Stack>
-            ))}
-          </Row>
+        {AWARDS.map((a, i) => (
+          <Reveal key={a.key} on={shown > MATCHES.length + i}>
+            <AwardLine award={a} />
+          </Reveal>
         ))}
       </Card>
     </Stack>
@@ -212,7 +207,7 @@ export function PlayoffCrown() {
 /** One award: its medal, its name and the team that won it. */
 function AwardLine({ award }: { award: (typeof AWARDS)[number] }) {
   return (
-    <Row gap="sm" align="start">
+    <Row gap="sm">
       <View
         style={{
           width: layout.avatar.sm,
@@ -226,7 +221,7 @@ function AwardLine({ award }: { award: (typeof AWARDS)[number] }) {
         <Icon name={AWARD_ICON[award.key]} size="sm" color="onAccent" />
       </View>
       <Stack flex shrink gap="none">
-        <Text variant="small" weight="bold" numberOfLines={2}>
+        <Text variant="small" weight="bold" numberOfLines={1}>
           {award.title}
         </Text>
         <Text variant="caption" color="textMuted" numberOfLines={1}>
@@ -234,6 +229,30 @@ function AwardLine({ award }: { award: (typeof AWARDS)[number] }) {
         </Text>
       </Stack>
     </Row>
+  );
+}
+
+/**
+ * The bracket between the semifinals and the final: a line out of the middle
+ * of each semifinal, joined, and one line on into the final.
+ */
+function BracketLines({ on }: { on: boolean }) {
+  const line = { borderColor: on ? colors.textMuted : colors.line };
+  const half = space.sm / 2;
+  return (
+    <View style={{ flexDirection: 'row', width: space.xl }}>
+      <Stack flex gap="sm">
+        <View style={{ flex: 1 }}>
+          <View style={[{ position: 'absolute', left: 0, right: 0, top: '50%', bottom: -half, borderTopWidth: layout.border, borderRightWidth: layout.border }, line]} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <View style={[{ position: 'absolute', left: 0, right: 0, top: -half, bottom: '50%', borderBottomWidth: layout.border, borderRightWidth: layout.border }, line]} />
+        </View>
+      </Stack>
+      <Stack flex justify="center">
+        <View style={[{ borderTopWidth: layout.border }, line]} />
+      </Stack>
+    </View>
   );
 }
 
