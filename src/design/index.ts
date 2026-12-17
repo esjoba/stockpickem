@@ -41,7 +41,7 @@ export { ColumnChart, type ColumnChartProps, type ColumnBar } from './components
 export { Quote, type QuoteProps } from './components/Quote';
 export { Logo, LOGO_PATHS, type LogoProps } from './components/Logo';
 export { SidePanel, useSidePanel, type SidePanelProps } from './components/SidePanel';
-export { ConfirmDialog, type ConfirmDialogProps } from './components/ConfirmDialog';
+export { ConfirmDialog, Dialog, type ConfirmDialogProps, type DialogProps } from './components/ConfirmDialog';
 export { Toaster, toast, type ToastTone } from './components/Toast';
 export { useReducedMotion } from './reducedMotion';
 export { haptic, type HapticKind } from './haptics';

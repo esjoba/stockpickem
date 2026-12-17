@@ -39,7 +39,7 @@ import { universeGrades } from '@/game/research';
 import { ownersAt, rosterWeek } from '@/game/season';
 import { useLeague } from '@/game/useLeague';
 import { useAppState } from '@/state/store';
-import { StockActions } from '@/features/stock/StockActions';
+import { StockActionButton, StockOwnerLine, StockTradePanel, useStockTrade } from '@/features/stock/StockActions';
 
 type Range = '1M' | '6M' | 'YTD' | '1Y' | '5Y';
 
@@ -116,6 +116,9 @@ function StockDetail({ symbol, leagueId, onBack, panel }: { symbol: string; leag
   const grades = useMemo(() => universeGrades(market).get(symbol), [market, symbol]);
   const latestYear = Number(market.asOf.slice(0, 4));
   const gameLog = useMemo(() => weeklyReturns(series, latestYear), [series, latestYear]);
+  // A league the user doesn't play in only says who owns the stock there.
+  const visiting = !!leagueId && !app.leagues.includes(leagueId);
+  const trade = useStockTrade(symbol, visiting ? undefined : leagueId);
 
   if (!last) {
     return (
@@ -136,12 +139,14 @@ function StockDetail({ symbol, leagueId, onBack, panel }: { symbol: string; leag
         <Stack gap="md">
           <Row gap="md">
             <TickerBadge symbol={symbol} />
-            <Stack shrink gap="xxs">
+            <Stack flex shrink gap="xxs">
               <Text variant="title">{symbol}</Text>
               <Text variant="small" color="textMuted" numberOfLines={1}>
                 {stock.name}
               </Text>
+              {visiting ? <Ownership leagueId={leagueId} symbol={symbol} /> : <StockOwnerLine trade={trade} />}
             </Stack>
+            {visiting ? null : <StockActionButton trade={trade} />}
           </Row>
           <Row gap="xs" wrap>
             <Badge label={stock.sector.toUpperCase()} size="md" />
@@ -153,6 +158,7 @@ function StockDetail({ symbol, leagueId, onBack, panel }: { symbol: string; leag
             {stock.founded ? <Fact label="Founded" value={stock.founded} /> : null}
             {stock.addedToIndex ? <Fact label="In the S&P 500" value={timeInIndex(stock.addedToIndex, market.asOf)} /> : null}
           </Row>
+          {visiting ? null : <StockTradePanel trade={trade} />}
         </Stack>
 
         <Stack gap="xs">
@@ -195,7 +201,6 @@ function StockDetail({ symbol, leagueId, onBack, panel }: { symbol: string; leag
           </Row>
         </Stack>
 
-        {leagueId && !app.leagues.includes(leagueId) ? <Ownership leagueId={leagueId} symbol={symbol} /> : <StockActions symbol={symbol} leagueId={leagueId} />}
 
         {grades ? (
           <Stack gap="xs">
@@ -353,9 +358,9 @@ function Ownership({ leagueId, symbol }: { leagueId: string; symbol: string }) {
       ? `Drafted by ${teamById(league, draftPick.teamId).name} with pick ${draftPick.overall}.`
       : `Still available in the ${view.openDraft?.season} draft.`;
   return (
-    <Card tone="sunken">
-      <Text variant="label">{text}</Text>
-    </Card>
+    <Text variant="small" color="textMuted" numberOfLines={2}>
+      {text}
+    </Text>
   );
 }
 

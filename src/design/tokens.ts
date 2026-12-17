@@ -219,6 +219,8 @@ export const layout = {
   /** Fixed numeric columns in tables. */
   numberColumn: 72,
   wideNumberColumn: 88,
+  /** A column of team names, such as who owns each stock. */
+  nameColumn: 132,
   /** A round icon-only button in a row; its touch area is still the hit target. */
   iconButton: 36,
   /** The grip at the start of a row that can be dragged. */
@@ -273,6 +275,10 @@ export const layout = {
   sidePanelMaxWidth: 760,
   /** The confirm dialog. */
   dialogWidth: 380,
+  /** A dialog that holds a list to pick from, such as the stock to trade. */
+  wideDialogWidth: 520,
+  /** How much of the window's height a dialog may take before its body scrolls. */
+  dialogMaxHeight: 0.85,
   /** A week chip in the week picker. */
   weekChip: 52,
   /** The middle column of a head-to-head: the VS disc and each row's sector. */

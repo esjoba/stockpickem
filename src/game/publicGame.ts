@@ -64,7 +64,7 @@ export function publicStarters(team: PublicTeamSave, key: number): string[] {
   let bestKey = 0;
   for (const [k, lineup] of Object.entries(team.lineups)) {
     const w = Number(k);
-    if (w <= key && w > bestKey && lineup.length === n && lineup.every((s) => roster.includes(s))) {
+    if (w <= key && w > bestKey && lineup.length > 0 && lineup.length <= n && lineup.every((s) => roster.includes(s))) {
       best = lineup;
       bestKey = w;
     }

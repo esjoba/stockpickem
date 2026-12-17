@@ -35,6 +35,47 @@ export interface SeasonSave {
   trades?: Trade[];
   /** In a league played online: the seasons of the other managers' teams, by team id. */
   others?: Record<string, SeasonSave>;
+  /**
+   * Buys, sales and trades placed while a December week is being played. They
+   * go through when it ends, since a week under way can't change.
+   */
+  pending?: PendingOrder[];
+}
+
+/** A roster change waiting for the week under way to end. */
+export interface PendingOrder {
+  /** A buy, a sale or a swap. Absent for a trade, whose swap is in `trade`. */
+  tx?: Transaction;
+  /** A trade a computer manager accepted. */
+  trade?: Trade;
+  /** The lineup for the order's week once it goes through. */
+  starters: string[];
+  /** The hero for that week, when the order replaced it. */
+  hero?: string;
+}
+
+/** A season with its pending orders gone through, in the order they were placed. */
+export function withPending(save: SeasonSave): SeasonSave {
+  const others = save.others ? Object.fromEntries(Object.entries(save.others).map(([k, v]) => [k, withPending(v)])) : undefined;
+  const pending = save.pending ?? [];
+  if (!pending.length && !others) return save;
+  let out: SeasonSave = { ...save, pending: undefined, ...(others ? { others } : {}) };
+  for (const o of pending) out = applyOrder(out, o);
+  return out;
+}
+
+function applyOrder(s: SeasonSave, o: PendingOrder): SeasonSave {
+  const t = o.trade;
+  const tx: Transaction | undefined = t ? { week: t.week, drop: t.give, add: t.get, at: t.at } : o.tx;
+  if (!tx) return s;
+  const week = String(tx.week);
+  return {
+    ...s,
+    trades: t ? [...(s.trades ?? []), t] : s.trades,
+    transactions: recordTransaction(s.transactions ?? [], tx),
+    lineups: { ...s.lineups, [week]: o.starters },
+    heroes: o.hero ? { ...s.heroes, [week]: o.hero } : s.heroes,
+  };
 }
 
 /** A person managing a team in a league played online. */
@@ -320,6 +361,23 @@ export const actions = {
       transactions: recordTransaction(s.transactions ?? [], tx),
       lineups: { ...s.lineups, [String(tx.week)]: starters },
     }));
+  },
+  /** Places a buy, sale or trade to go through once the week being played ends. */
+  queueOrder(leagueId: string, season: number, order: PendingOrder) {
+    updateSeason(leagueId, season, (s) => ({ ...s, pending: [...(s.pending ?? []), order] }));
+  },
+  /** Takes back a pending order. */
+  cancelOrder(leagueId: string, season: number, index: number) {
+    updateSeason(leagueId, season, (s) => ({ ...s, pending: (s.pending ?? []).filter((_, i) => i !== index) }));
+  },
+  /** Puts pending orders through, once the week they waited for has ended. */
+  settleOrders(leagueId: string, season: number) {
+    updateSeason(leagueId, season, (s) => {
+      if (!s.pending?.length) return s;
+      let out: SeasonSave = { ...s, pending: undefined };
+      for (const o of s.pending) out = applyOrder(out, o);
+      return out;
+    });
   },
   /** A trade both sides agreed: the user's side swaps like any add and drop. */
   trade(leagueId: string, season: number, trade: Trade, starters: string[]) {

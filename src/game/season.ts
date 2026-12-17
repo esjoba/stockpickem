@@ -235,7 +235,7 @@ export function startersFor(ctx: SeasonContext, teamId: string, week: number): s
     let bestWeek = 0;
     for (const [k, lineup] of Object.entries(own.lineups ?? {})) {
       const w = Number(k);
-      if (w <= week && w > bestWeek && lineup.length === n && lineup.every((s) => roster.includes(s))) {
+      if (w <= week && w > bestWeek && lineup.length > 0 && lineup.length <= n && lineup.every((s) => roster.includes(s))) {
         best = lineup;
         bestWeek = w;
       }
