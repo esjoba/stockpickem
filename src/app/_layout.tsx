@@ -14,6 +14,7 @@ import { loadPrices } from '@/data/market/source';
 import { actions, hydrate, useAppState } from '@/state/store';
 import { documentTitle } from '@/features/pageTitles';
 import { startOnlineSync } from '@/online/sync';
+import { auth } from '@/auth';
 
 export { ErrorBoundary } from '@/features/ErrorScreen';
 
@@ -50,6 +51,15 @@ export default function RootLayout() {
   }, []);
   // Leagues played online load once a player is signed in, and stay fresh while the app is open.
   useEffect(() => (hydrated && profile ? startOnlineSync() : undefined), [hydrated, profile?.id]);
+  // Whether this account may have the demo team is asked of the server, never decided in the app.
+  useEffect(() => {
+    if (!hydrated || !profile) return;
+    let live = true;
+    auth.demoTeamAccess().then((ok) => live && actions.setDemoAccess(ok)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [hydrated, profile?.id]);
   const pathname = usePathname();
   useEffect(() => {
     if (typeof document !== 'undefined') document.title = documentTitle(pathname);

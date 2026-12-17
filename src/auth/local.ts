@@ -167,6 +167,11 @@ export const localAuth: AuthClient = {
     return { ok: true, value: undefined };
   },
 
+  // Device accounts have no server to ask, so none of them gets the demo team.
+  async demoTeamAccess() {
+    return false;
+  },
+
   lookupInvite: findInvite,
 
   async ownerSignupOpen() {

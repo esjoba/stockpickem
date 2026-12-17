@@ -115,6 +115,8 @@ export interface AppState {
   appearance: Appearance;
   /** Which emails the player wants. */
   notifications: NotificationPrefs;
+  /** Whether the server lets this account have the demo team. */
+  demoAccess: boolean;
   /** Where the demo team's clock stands, in ms. Set while the demo team exists. */
   demoAt?: number;
   /** Leagues played online, by id. Loaded from Supabase after sign-in, never kept on the device. */
@@ -123,7 +125,7 @@ export interface AppState {
 
 const STORAGE_KEY = 'stockpickem:v1';
 
-let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagueEdits: {}, teamNames: {}, leagues: [], createdLeagues: [], onboarded: false, appearance: 'system', notifications: DEFAULT_NOTIFICATIONS, online: {} };
+let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagueEdits: {}, teamNames: {}, leagues: [], createdLeagues: [], onboarded: false, appearance: 'system', notifications: DEFAULT_NOTIFICATIONS, online: {}, demoAccess: false };
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -192,6 +194,7 @@ export async function hydrate() {
       appearance: saved.appearance ?? 'system',
       notifications: { ...DEFAULT_NOTIFICATIONS, ...saved.notifications },
       demoAt: saved.demoAt,
+      demoAccess: saved.demoAccess ?? false,
       online: {},
     };
   } catch {
@@ -361,7 +364,7 @@ export const actions = {
   },
   /** Signing out leaves this device's game data for the next sign-in. */
   signedOut() {
-    update((s) => ({ ...s, profile: undefined, online: {}, leagues: s.leagues.filter((id) => !s.online[id]) }));
+    update((s) => ({ ...s, profile: undefined, online: {}, demoAccess: false, leagues: s.leagues.filter((id) => !s.online[id]) }));
   },
   /** Puts a league made online in the list and picks the player's team there. */
   createdOnline(id: string, online: OnlineLeague) {
@@ -387,6 +390,9 @@ export const actions = {
       demoAt: undefined,
       seasons: Object.fromEntries(Object.entries(s.seasons).filter(([k]) => !k.startsWith(`${leagueId}:`))),
     }));
+  },
+  setDemoAccess(demoAccess: boolean) {
+    update((s) => (s.demoAccess === demoAccess ? s : { ...s, demoAccess }));
   },
   setDemoAt(at: number) {
     update((s) => ({ ...s, demoAt: at }));

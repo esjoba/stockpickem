@@ -1,12 +1,16 @@
 import { router } from 'expo-router';
 
 import { Card, Icon, Row, Screen, Stack, Text, TopBar, type IconName } from '@/design';
+import { DEMO_TEAM_ID, canHaveDemoTeam } from '@/game/league';
+import { demoStages } from '@/game/demoTeam';
 import { PUBLIC_TEAM } from '@/game/myTeams';
 import { actions, useAppState } from '@/state/store';
 
 /** Where the team picker's "Create a new team" leads: a public team, or a team in a new or existing league. */
 export default function NewTeamScreen() {
-  const { publicTeam } = useAppState();
+  const app = useAppState();
+  const { publicTeam, leagues } = app;
+  const offerDemo = canHaveDemoTeam(app) && !leagues.includes(DEMO_TEAM_ID);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   return (
@@ -36,6 +40,17 @@ export default function NewTeamScreen() {
           detail="Use the invite code a league's admin sent you, then draft your team with them."
           onPress={() => router.push('/join-league')}
         />
+        {offerDemo ? (
+          <Choice
+            icon="play"
+            title="Demo team"
+            detail="A league team on its own clock in the 2026 season. Step from draft day through every week, then start over."
+            onPress={() => {
+              actions.addDemoTeam(DEMO_TEAM_ID, demoStages()[0].at);
+              router.navigate('/');
+            }}
+          />
+        ) : null}
         {publicTeam ? (
           <Text variant="small" color="textMuted">
             {`You already have a public team, ${publicTeam.name}.`}
