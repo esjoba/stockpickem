@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import type { Pick } from '@/domain/draft';
-import type { Profile } from '@/auth/types';
+import { DEFAULT_NOTIFICATIONS, type NotificationPrefs, type Profile } from '@/auth/types';
 import type { League, LeagueEdits } from '@/game/league';
 import type { ScoringSettings } from '@/domain/points';
 import { recordTransaction, type Trade, type Transaction } from '@/domain/roster';
@@ -72,13 +72,15 @@ export interface AppState {
   /** Whether the first-run tour is done. */
   onboarded: boolean;
   appearance: Appearance;
+  /** Which emails the player wants. */
+  notifications: NotificationPrefs;
   /** Where the demo team's clock stands, in ms. Set while the demo team exists. */
   demoAt?: number;
 }
 
 const STORAGE_KEY = 'stockpickem:v1';
 
-let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagueEdits: {}, teamNames: {}, leagues: [], createdLeagues: [], onboarded: false, appearance: 'system' };
+let state: AppState = { hydrated: false, clock: 'live', seasons: {}, leagueScoring: {}, leagueEdits: {}, teamNames: {}, leagues: [], createdLeagues: [], onboarded: false, appearance: 'system', notifications: DEFAULT_NOTIFICATIONS };
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -114,6 +116,7 @@ export async function hydrate() {
       createdLeagues: saved.createdLeagues ?? [],
       onboarded: saved.onboarded ?? false,
       appearance: saved.appearance ?? 'system',
+      notifications: { ...DEFAULT_NOTIFICATIONS, ...saved.notifications },
       demoAt: saved.demoAt,
     };
   } catch {
@@ -262,6 +265,9 @@ export const actions = {
   },
   setAppearance(appearance: Appearance) {
     update((s) => ({ ...s, appearance }));
+  },
+  setNotifications(patch: Partial<NotificationPrefs>) {
+    update((s) => ({ ...s, notifications: { ...s.notifications, ...patch } }));
   },
   setOnboarded(onboarded: boolean) {
     update((s) => ({ ...s, onboarded }));

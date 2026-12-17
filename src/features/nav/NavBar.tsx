@@ -16,10 +16,13 @@ export const NAV_TABS: ReadonlyArray<{ name: string; icon: IconName }> = [
   { name: 'leagues', icon: 'trophy' },
   { name: 'leaderboard', icon: 'list' },
   { name: 'stocks', icon: 'chart' },
-  { name: 'settings', icon: 'settings' },
 ];
 
-const NEW_TEAM = { key: 'new', label: 'Create a new team', detail: 'A public team or a league team' };
+/** Under the teams in the picker: a new team, then the player's settings. */
+const PICKER_FOOTER = [
+  { key: 'new', label: 'Create a new team', detail: 'A public team or a league team', leading: <Icon name="plus" color="textMuted" /> },
+  { key: 'settings', label: 'Settings', detail: 'Account, notifications and appearance', leading: <Icon name="settings" color="textMuted" /> },
+];
 
 /**
  * The one navigation bar: the team picker, then the tabs, named for the picked team.
@@ -63,8 +66,8 @@ export function NavBar({
         leading: <Avatar initials={t.initials} color={t.color} size="sm" />,
       }))}
       onSelect={actions.setActiveTeam}
-      footer={NEW_TEAM}
-      onFooter={() => router.push('/new-team')}
+      footer={PICKER_FOOTER}
+      onFooter={(key) => router.push(key === 'settings' ? '/settings' : '/new-team')}
     />
   );
 

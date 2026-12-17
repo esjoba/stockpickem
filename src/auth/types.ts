@@ -14,6 +14,20 @@ export interface Profile {
   teamName: string;
 }
 
+/** Which emails a player wants. Times are Central European, the lineup lock's time zone. */
+export interface NotificationPrefs {
+  /** An email when another manager proposes a trade. */
+  trades: boolean;
+  /** An email before lineups lock, if any starter could still change. */
+  lineupReminder: boolean;
+  /** The reminder's day before the lock. */
+  reminderDay: 'saturday' | 'sunday';
+  /** The reminder's time, in minutes after midnight. */
+  reminderMinute: number;
+}
+
+export const DEFAULT_NOTIFICATIONS: NotificationPrefs = { trades: true, lineupReminder: true, reminderDay: 'sunday', reminderMinute: 18 * 60 };
+
 export interface Invite {
   code: string;
   /** The team name of the player who sent it. */
@@ -49,6 +63,8 @@ export interface AuthClient {
   /** True while no account exists: the first player signs up without an invite and becomes the owner who invites everyone else. */
   ownerSignupOpen(): Promise<boolean>;
   /** Invites someone by email, to the game or to a league. */
+  /** Saves which emails the player wants. Local accounts keep them on the device only. */
+  saveNotifications(prefs: NotificationPrefs): Promise<AuthResult>;
   createInvite(input: { from: Profile; email: string; leagueId?: string; leagueName?: string }): Promise<AuthResult<{ code: string; link: string }>>;
 }
 
