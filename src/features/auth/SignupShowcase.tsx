@@ -97,6 +97,9 @@ export function SignupShowcase({ teamName }: { teamName: string }) {
   );
 }
 
+/** How long the roster takes to fill, from the first spot to the last. */
+export const PICK_SCENE_MS = PICKS.length * PICK_MS;
+
 export function PickScene({ name }: { name: string }) {
   const [count, setCount] = useState(0);
   useEffect(() => {

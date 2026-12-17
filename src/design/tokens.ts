@@ -288,9 +288,11 @@ export const layout = {
   /** An award's medal disc. */
   awardBadge: 44,
   /** The app window in the sign-in showcase. */
-  showcaseWindow: { width: 380, height: 456 },
+  showcaseWindow: { width: 380, height: 500 },
   /** One team's row in the sign-in showcase's moving league table. */
   showcaseTableRow: 52,
+  /** A team's spot in the sign-in showcase's playoff bracket. */
+  showcasePill: 28,
   /** A roster spot in the sign-in showcase, two to a row. */
   showcaseSlot: 52,
 } as const;
@@ -339,6 +341,10 @@ export const motion = {
   toastMs: 3200,
   /** How long each slide of the sign-in showcase stays. */
   showcaseSlideMs: 4200,
+  /** The pause after a showcase slide's animation ends, before the next slide. */
+  showcaseRestMs: 200,
+  /** A playoff match of the sign-in showcase played out, its scores counting up. */
+  showcaseGameMs: 1600,
   /** One step inside a showcase slide, such as a week of the league table. */
   showcaseStepMs: 900,
 } as const;
