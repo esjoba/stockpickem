@@ -16,3 +16,14 @@ export function logoUrl(symbol: string): string | undefined {
 export function logoInitials(symbol: string): string {
   return symbol.replace(/[^A-Z]/g, '').slice(0, 2);
 }
+
+/**
+ * Symbols whose logo at the default source is drawn in white, so it needs a
+ * dark circle to show in light mode. Visa's is a white wordmark.
+ */
+const LIGHT_MARKS = new Set(['V']);
+
+/** Whether a company's logo is drawn in white and needs a dark backdrop. */
+export function logoIsLight(symbol: string): boolean {
+  return !process.env.EXPO_PUBLIC_LOGO_URL && LIGHT_MARKS.has(symbol);
+}

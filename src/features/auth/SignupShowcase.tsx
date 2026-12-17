@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 
 import { Badge, Card, CompanyLogo, Points, Row, Stack, Text, colors, layout, radius, space, useReducedMotion } from '@/design';
-import { logoInitials, logoUrl } from '@/data/logos';
+import { logoInitials, logoIsLight, logoUrl } from '@/data/logos';
 import { getStock } from '@/data/universe';
 import { initialsOf } from '@/game/myTeams';
 import { SectorIcon } from '@/features/SectorIcon';
@@ -146,7 +146,7 @@ function RosterSpot({ symbol, points, filled }: { symbol: string; points: number
     >
       {filled ? (
         <Row gap="sm">
-          <CompanyLogo uri={logoUrl(symbol)} initials={logoInitials(symbol)} />
+          <CompanyLogo uri={logoUrl(symbol)} initials={logoInitials(symbol)} lightMark={logoIsLight(symbol)} />
           <Stack flex shrink gap="none">
             <Text variant="small" weight="bold" numberOfLines={1}>
               {SHORT_NAME[symbol] ?? stock.name}

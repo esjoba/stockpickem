@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { CompanyLogo, Row, Stack, Text, colors, layout, motion, radius, space } from '@/design';
-import { logoInitials, logoUrl } from '@/data/logos';
+import { logoInitials, logoIsLight, logoUrl } from '@/data/logos';
 import { getStock } from '@/data/universe';
 import { SectorIcon } from './SectorIcon';
 
@@ -37,7 +37,7 @@ export function StockRow({ symbol, detail, right, onPress, muted, leading, hero,
       >
         <Row gap="md">
           {leading}
-          <CompanyLogo uri={logoUrl(symbol)} initials={logoInitials(symbol)} muted={muted} />
+          <CompanyLogo uri={logoUrl(symbol)} initials={logoInitials(symbol)} lightMark={logoIsLight(symbol)} muted={muted} />
           <Stack shrink flex gap="xxs">
             <Text variant="label" numberOfLines={1} color={muted ? 'textFaint' : 'text'}>
               {stock.name}
