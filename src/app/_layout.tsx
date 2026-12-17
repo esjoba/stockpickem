@@ -11,7 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { applyScheme, colors, currentScheme, DataLoading, Toaster } from '@/design';
 import { usePriceStatus } from '@/data/market/source';
 import { loadPrices } from '@/data/market/source';
-import { hydrate, useAppState } from '@/state/store';
+import { actions, hydrate, useAppState } from '@/state/store';
 import { documentTitle } from '@/features/pageTitles';
 
 export { ErrorBoundary } from '@/features/ErrorScreen';
@@ -40,7 +40,11 @@ export default function RootLayout() {
   const signedIn = !!profile;
 
   useEffect(() => {
-    hydrate();
+    // Builders turn the demo clock on and off with ?clock=demo or ?clock=live on the web. It is saved, like any setting.
+    hydrate().then(() => {
+      const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('clock') : null;
+      if (asked === 'demo' || asked === 'live') actions.setClock(asked);
+    });
     loadPrices();
   }, []);
   const pathname = usePathname();

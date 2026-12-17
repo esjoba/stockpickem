@@ -124,6 +124,16 @@ export function supabaseAuth(url: string, anonKey: string): AuthClient {
       return { ok: true, value: { profile, isNew } };
     },
 
+    async saveNotifications(prefs) {
+      const { data } = await db.auth.getUser();
+      if (!data.user) return { ok: false, error: 'Sign in again to save your notifications.' };
+      const { error } = await db
+        .from('profiles')
+        .update({ notify_trades: prefs.trades, notify_lineup: prefs.lineupReminder, lineup_reminder_day: prefs.reminderDay, lineup_reminder_minute: prefs.reminderMinute })
+        .eq('id', data.user.id);
+      return error ? { ok: false, error: friendly(error.message) } : { ok: true, value: undefined };
+    },
+
     async signOut() {
       await db.auth.signOut();
     },

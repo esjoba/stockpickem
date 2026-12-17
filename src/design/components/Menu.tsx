@@ -20,9 +20,9 @@ export interface MenuProps {
   items: readonly MenuItem[];
   value?: string;
   onSelect: (key: string) => void;
-  /** An extra row at the bottom, such as "Make a public team". */
-  footer?: MenuItem;
-  onFooter?: () => void;
+  /** Extra rows at the bottom, under a line, such as "Create a new team" or "Settings". */
+  footer?: MenuItem | readonly MenuItem[];
+  onFooter?: (key: string) => void;
   accessibilityLabel: string;
   /** The icon after the trigger. A chevron by default. */
   indicator?: IconName;
@@ -44,6 +44,7 @@ export function Menu({ trigger, items, value, onSelect, footer, onFooter, access
       setOpen(true);
     });
   };
+  const footers: readonly MenuItem[] = footer ? ('key' in footer ? [footer as MenuItem] : footer) : [];
   const choose = (fn: () => void) => () => {
     setOpen(false);
     fn();
@@ -112,10 +113,10 @@ export function Menu({ trigger, items, value, onSelect, footer, onFooter, access
             }}
           >
             {items.map((item) => row(item, item.key === value, choose(() => onSelect(item.key))))}
-            {footer && onFooter ? (
+            {footers.length && onFooter ? (
               <>
-                <View style={{ height: layout.border, backgroundColor: colors.line, marginVertical: space.xs }} />
-                {row(footer, false, choose(onFooter))}
+                {items.length ? <View style={{ height: layout.border, backgroundColor: colors.line, marginVertical: space.xs }} /> : null}
+                {footers.map((item) => row(item, false, choose(() => onFooter(item.key))))}
               </>
             ) : null}
           </View>
