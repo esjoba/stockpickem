@@ -49,11 +49,20 @@ function lastViewable(view: LeagueView): number {
   return Math.min(ctx.weeks.length, Math.max(ctx.firstWeek, phase.week.week + (phase.kind === 'live' ? 1 : 0)));
 }
 
-export function MatchupView({ view }: { view: LeagueView }) {
+export interface MatchupViewProps {
+  view: LeagueView;
+  /** The team whose game to show, on the left. The manager's own team when left out. */
+  teamId?: string;
+  /** The week to open on, and its season. This week when left out. */
+  start?: WeekRef;
+}
+
+/** A team's head-to-head for a week of the league, with a picker for other weeks and seasons. */
+export function MatchupView({ view, teamId, start }: MatchupViewProps) {
   const { ctx, results, phase, now, openDraft, league, market } = view;
   const app = useAppState();
-  const [pick, setPick] = useState<WeekRef>(() => ({ season: ctx.season, week: defaultWeek(view) }));
-  const me = userTeam(league);
+  const [pick, setPick] = useState<WeekRef>(() => start ?? { season: ctx.season, week: defaultWeek(view) });
+  const me = teamId ? teamById(league, teamId) : userTeam(league);
 
   // Seasons from the first one with a full year of prices before it, so its draft has data.
   const options = useMemo(() => {
@@ -76,7 +85,7 @@ export function MatchupView({ view }: { view: LeagueView }) {
   );
 
   // Offseason before the redraft is done: recap last season and point to the draft.
-  const recap = openDraft && openDraft.status !== 'complete' && ctx === results;
+  const recap = !teamId && openDraft && openDraft.status !== 'complete' && ctx === results;
   const week = Math.min(pick.week, shown.weeks.length);
   const w = shown.weeks[week - 1];
   const m = matchupFor(shown, me.id, week, now);
@@ -110,7 +119,7 @@ export function MatchupView({ view }: { view: LeagueView }) {
       />
 
       {m ? (
-        <MatchupCard view={view} ctx={shown} matchup={m} />
+        <MatchupCard view={view} ctx={shown} matchup={m} teamId={me.id} />
       ) : (
         <Card tone="sunken">
           <Text variant="heading">{week > shown.regularWeeks ? 'Playoffs' : 'No matchup'}</Text>
@@ -149,10 +158,10 @@ function baseStatusLine(view: LeagueView, w: SeasonWeek, m: Matchup): string | n
   return null;
 }
 
-function MatchupCard({ view, ctx, matchup: m }: { view: LeagueView; ctx: SeasonContext; matchup: Matchup }) {
+function MatchupCard({ view, ctx, matchup: m, teamId }: { view: LeagueView; ctx: SeasonContext; matchup: Matchup; teamId: string }) {
   const { league, now } = view;
   const line = statusLine(view, ctx, m);
-  const me = userTeam(league);
+  const me = teamById(league, teamId);
   const mine = m.home.teamId === me.id ? m.home : m.away;
   const theirs = m.home.teamId === me.id ? m.away : m.home;
   const opp = teamById(league, theirs.teamId);
@@ -189,15 +198,29 @@ function MatchupCard({ view, ctx, matchup: m }: { view: LeagueView; ctx: SeasonC
       </Stack>
 
       <HeadToHead
-        left={{ name: me.name, detail: rec(me.id), initials: me.initials, color: me.color, mine: true, score: mine.score }}
-        right={{ name: opp.name, detail: `${opp.manager}, ${rec(opp.id)}`, initials: opp.initials, color: opp.color, score: theirs.score }}
+        left={{
+          name: me.name,
+          detail: me.isUser ? rec(me.id) : `${me.manager}, ${rec(me.id)}`,
+          initials: me.initials,
+          color: me.color,
+          mine: me.isUser,
+          score: mine.score,
+        }}
+        right={{
+          name: opp.name,
+          detail: opp.isUser ? rec(opp.id) : `${opp.manager}, ${rec(opp.id)}`,
+          initials: opp.initials,
+          color: opp.color,
+          mine: opp.isUser,
+          score: theirs.score,
+        }}
         onStockPress={(s) => openStock(s, `league=${league.id}`)}
       />
 
       {bench.length > 0 ? (
         <Card padding="md" gap="sm" tone="sunken">
           <Text variant="caption" color="textFaint">
-            Your bench, not scoring
+            {me.isUser ? 'Your bench, not scoring' : `Bench of ${me.name}, not scoring`}
           </Text>
           <Row gap="sm" wrap>
             {bench.map((s) => (
