@@ -94,7 +94,7 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
           })}
         </Card>
         <Text variant="caption" color="textMuted">
-          {`Avg is points per week. Score weighs wins ${Math.round((s.scoring.winWeight ?? 0.5) * 100)}% and average points ${100 - Math.round((s.scoring.winWeight ?? 0.5) * 100)}%, and sets the order. Total points break a tie. Tap a team to see how it scored, or a game to see the matchup.`}
+          {`Ranked by Score, which counts ${Math.round((s.scoring.winWeight ?? 0.5) * 100)}% for wins and ${100 - Math.round((s.scoring.winWeight ?? 0.5) * 100)}% for Avg, the average points per week. Ties go to the most total points.`}
         </Text>
       </Stack>
 

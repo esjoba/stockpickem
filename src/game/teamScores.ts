@@ -11,7 +11,7 @@ import type { PublicTeamSave } from '@/state/store';
 
 import { teamById } from './league';
 import { initialsOf } from './myTeams';
-import { PUBLIC_RULES, PUBLIC_SCORING, fieldPlayer, fieldRoster, leaderboardSeason, publicHero, publicStarters } from './publicGame';
+import { PUBLIC_SCORING, fieldPlayer, fieldRoster, fieldStarters, leaderboardSeason, publicHero, publicStarters } from './publicGame';
 import { heroOf, startersFor, weekStatus, type SeasonContext } from './season';
 
 export interface ScoredTeam {
@@ -64,7 +64,7 @@ export function publicScoredTeam(
   }
   const p = fieldPlayer(id);
   if (!p) return undefined;
-  const starters = fieldRoster(market, season, id).slice(0, PUBLIC_RULES.starters);
+  const starters = fieldStarters(fieldRoster(market, season, id));
   return { ...base, name: p.name, manager: p.manager, initials: initialsOf(p.name), color: 'indigo', isUser: false, startersIn: () => starters, heroIn: () => starters[0] };
 }
 
