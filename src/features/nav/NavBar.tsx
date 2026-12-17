@@ -11,11 +11,11 @@ import { DemoBar } from './DemoBar';
 
 /** The routes that are tabs, in order, with their icons. Every other route is a detail screen. */
 export const NAV_TABS: ReadonlyArray<{ name: string; icon: IconName }> = [
-  { name: 'index', icon: 'users' },
-  { name: 'match', icon: 'bolt' },
-  { name: 'leagues', icon: 'trophy' },
-  { name: 'leaderboard', icon: 'list' },
-  { name: 'stocks', icon: 'chart' },
+  { name: 'index', icon: 'team' },
+  { name: 'match', icon: 'versus' },
+  { name: 'leagues', icon: 'league' },
+  { name: 'leaderboard', icon: 'ranking' },
+  { name: 'stocks', icon: 'stocks' },
 ];
 
 /** Under the teams in the picker: a new team, then the player's settings. */
@@ -45,7 +45,8 @@ export function NavBar({
 
   const tabs = NAV_TABS.flatMap(({ name, icon }) => {
     const route = state.routes.find((r) => r.name === name);
-    return route ? [{ route, icon, label: descriptors[route.key]?.options.title ?? name }] : [];
+    const options = route ? descriptors[route.key]?.options : undefined;
+    return route ? [{ route, icon, label: options?.title ?? name, spoken: options?.tabBarAccessibilityLabel }] : [];
   });
 
   const press = (key: string) => {
@@ -56,7 +57,7 @@ export function NavBar({
   const picker = (
     <Menu
       trigger={<Avatar initials={active?.initials ?? '+'} color={active?.color ?? 'sky'} size="sm" ring />}
-      indicator="swap"
+      indicator="switch"
       accessibilityLabel={active ? `Team: ${active.name}. Switch team` : 'Pick or make a team'}
       value={active?.key}
       items={teams.map((t) => ({
@@ -71,7 +72,7 @@ export function NavBar({
     />
   );
 
-  const items = tabs.map(({ route, icon, label }) => {
+  const items = tabs.map(({ route, icon, label, spoken }) => {
     const focused = route.key === focusedKey;
     const tint = focused ? 'accentText' : 'textMuted';
     return (
@@ -81,7 +82,7 @@ export function NavBar({
         role="tab"
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
-        accessibilityLabel={label}
+        accessibilityLabel={spoken ?? label}
         style={({ pressed }) => ({
           flex: wide ? undefined : 1,
           flexShrink: 1,

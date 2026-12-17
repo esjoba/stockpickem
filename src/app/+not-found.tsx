@@ -7,7 +7,7 @@ export default function NotFound() {
   return (
     <Screen>
       <Head>
-        <title>Page not found | Stock Pick'em</title>
+        <title>Page not found | Ticker League</title>
       </Head>
       <Stack gap="lg" align="center">
         <Icon name="search" size="lg" color="textFaint" />

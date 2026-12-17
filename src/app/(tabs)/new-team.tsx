@@ -15,7 +15,7 @@ export default function NewTeamScreen() {
         <Text color="textMuted">You can have one public team, and one team in each league you play in.</Text>
         {publicTeam ? null : (
           <Choice
-            icon="list"
+            icon="ranking"
             title="Public team"
             detail="Any fourteen S&P 500 stocks, ranked against everyone on the public leaderboard, with a heads-up match each week."
             onPress={() => {
@@ -25,13 +25,13 @@ export default function NewTeamScreen() {
           />
         )}
         <Choice
-          icon="trophy"
+          icon="league"
           title="Create a league"
           detail="Start a league, invite your friends and draft your team in December."
           onPress={() => router.push('/create-league')}
         />
         <Choice
-          icon="users"
+          icon="invite"
           title="Join a league"
           detail="Use the invite code a league's admin sent you, then draft your team with them."
           onPress={() => router.push('/join-league')}

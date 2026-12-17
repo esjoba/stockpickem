@@ -1,4 +1,4 @@
-# Working on Stock Pick'em
+# Working on Ticker League
 
 A fantasy-sports style game for S&P 500 stocks, in the spirit of Sleeper. Expo SDK 58 (iOS, Android, web).
 

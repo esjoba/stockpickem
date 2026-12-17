@@ -49,7 +49,7 @@ export default function TabLayout() {
       }}
     >
       {NAV_TABS.map(({ name }) => (
-        <Tabs.Screen key={name} name={name} options={{ title: titles[name] }} />
+        <Tabs.Screen key={name} name={name} options={{ title: titles[name], tabBarAccessibilityLabel: name === 'match' ? nav.matchLabel : undefined }} />
       ))}
       {/* Detail screens: no tab of their own, but the bar stays. */}
       {DETAILS.map((name) => (

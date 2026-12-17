@@ -146,7 +146,7 @@ function DraftRoom({
             {`You pick ${draft.order.indexOf(me.id) + 1} of ${draft.order.length} in round 1, then the order snakes back.`}
           </Text>
         </Stack>
-        <Button label="Start draft" icon="bolt" onPress={() => actions.startDraft(league.id, draft.season, Date.now())} />
+        <Button label="Start draft" icon="draft" onPress={() => actions.startDraft(league.id, draft.season, Date.now())} />
       </Card>
     ) : draft.status === 'complete' ? (
       <Card tone="accent">

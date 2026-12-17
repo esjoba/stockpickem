@@ -37,12 +37,12 @@ export default function SendInviteScreen() {
   return (
     <Screen header={<TopBar title="Invite a friend" onBack={back} />}>
       <Stack gap="lg">
-        <Text color="textMuted">Stock Pick'em is invite only. Your friend gets an email with a link to sign up and pick a team name.</Text>
+        <Text color="textMuted">Ticker League is invite only. Your friend gets an email with a link to sign up and pick a team name.</Text>
         {league ? (
           <Segmented<To>
             block
             options={[
-              { value: 'game', label: "To Stock Pick'em" },
+              { value: 'game', label: "To Ticker League" },
               { value: 'league', label: `To ${league.name}` },
             ]}
             value={to}

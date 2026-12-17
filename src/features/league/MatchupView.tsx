@@ -259,7 +259,7 @@ function SeasonRecap({ view }: { view: LeagueView }) {
     <Stack gap="lg">
       <Card padding="xl" tone="highlight">
         <Row gap="sm">
-          <Icon name="trophy" color="highlight" />
+          <Icon name="league" color="highlight" />
           <Text variant="heading">{`${results.season} champion`}</Text>
         </Row>
         {champ ? (

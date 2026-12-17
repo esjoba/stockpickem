@@ -11,7 +11,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
     <Screen>
       <Head>
-        <title>Something went wrong | Stock Pick'em</title>
+        <title>Something went wrong | Ticker League</title>
       </Head>
       <Stack gap="lg" align="center">
         <Icon name="alert" size="lg" color="loss" />

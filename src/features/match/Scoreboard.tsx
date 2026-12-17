@@ -109,14 +109,14 @@ export function Scoreboard({ where, onWhere, week, status, me, them, days, note,
           style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? motion.pressedOpacity : 1 })}
         >
           <Row gap="xxs">
-            <Icon name="trophy" size="sm" color="textMuted" />
+            <Icon name="league" size="sm" color="textMuted" />
             <Text variant="small" color="textMuted" numberOfLines={1}>
               {where}
             </Text>
           </Row>
         </Pressable>
         <Row gap="xxs">
-          <Icon name={status === 'final' ? 'check' : status === 'live' ? 'bolt' : 'clock'} size="sm" color={status === 'live' ? 'accentText' : 'textMuted'} />
+          <Icon name={status === 'final' ? 'check' : status === 'live' ? 'live' : 'clock'} size="sm" color={status === 'live' ? 'accentText' : 'textMuted'} />
           <Text variant="label" color={status === 'live' ? 'accentText' : 'textMuted'}>
             {statusLabel}
           </Text>

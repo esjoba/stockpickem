@@ -15,8 +15,10 @@ export interface NavLabels {
   teams: MyTeam[];
   /** The team's name, or "Team" before there is one. */
   team: string;
-  /** "vs. <opponent>" for this week's match, or "Match". */
+  /** This week's opponent, or "Match". The tab's VS icon says the rest. */
   match: string;
+  /** "Match against <opponent>", for screen readers. */
+  matchLabel: string;
   /** The picked team's league, or "Leagues" for the public team. */
   league: string;
   /** The league the League tab shows, if the picked team plays in one. */
@@ -50,7 +52,8 @@ export function useNavLabels(): NavLabels {
     active: isPublic ? teams.find((t) => t.key === PUBLIC_TEAM) : active,
     teams,
     team: teamName ?? 'Team',
-    match: opponent ? `vs. ${opponent}` : 'Match',
+    match: opponent ?? 'Match',
+    matchLabel: opponent ? `Match against ${opponent}` : 'Match',
     league: view ? view.league.name : 'Leagues',
     leagueId: view ? leagueId : undefined,
   };

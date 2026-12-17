@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
-import { Button, Card, Row, Screen, Stack, Text, TextField, colors, layout, radius, space } from '@/design';
+import { Button, Card, Logo, Row, Screen, Stack, Text, TextField, colors, layout, radius, space } from '@/design';
 import { auth, isEmail, passwordProblem, teamNameProblem, type Invite } from '@/auth';
 import { actions } from '@/state/store';
 import { TextLink } from '@/features/auth/TextLink';
@@ -43,7 +43,7 @@ export default function SignUpScreen() {
       teamNameProblem(teamName) ??
       (!isEmail(email) ? 'Enter the email your invite went to.' : undefined) ??
       passwordProblem(password) ??
-      (!invite && !owner ? "Stock Pick'em is invite only. Add the code from your invite." : undefined);
+      (!invite && !owner ? "Ticker League is invite only. Add the code from your invite." : undefined);
     if (problem) return setError(problem);
     setBusy(true);
     setError(null);
@@ -61,8 +61,8 @@ export default function SignUpScreen() {
 
   const form = (
     <Stack gap="lg">
-      <Stack gap="xs">
-        <Text variant="hero">Stock Pick'em</Text>
+      <Stack gap="lg">
+        <Logo wordmark />
         <Text color="textMuted">Fantasy stocks with your friends. Pick ten S&P 500 stocks a week, play them head to head, and find out who really reads the market best.</Text>
       </Stack>
       {owner ? (

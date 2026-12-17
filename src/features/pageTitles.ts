@@ -1,4 +1,4 @@
-/** Browser tab titles by path, so tabs and history read "Sign in | Stock Pick'em". */
+/** Browser tab titles by path, so tabs and history read "Sign in | Ticker League". */
 const TITLES: Array<[RegExp, string]> = [
   [/^\/$/, 'Team'],
   [/^\/match/, 'Match'],
@@ -25,8 +25,8 @@ const TITLES: Array<[RegExp, string]> = [
 ];
 
 export function documentTitle(pathname: string): string {
-  if (pathname.startsWith('/stock/')) return `${decodeURIComponent(pathname.slice(7))} | Stock Pick'em`;
-  if (pathname.startsWith('/stock-panel/')) return `${decodeURIComponent(pathname.slice(13))} | Stock Pick'em`;
+  if (pathname.startsWith('/stock/')) return `${decodeURIComponent(pathname.slice(7))} | Ticker League`;
+  if (pathname.startsWith('/stock-panel/')) return `${decodeURIComponent(pathname.slice(13))} | Ticker League`;
   const page = TITLES.find(([re]) => re.test(pathname))?.[1];
-  return page ? `${page} | Stock Pick'em` : "Stock Pick'em";
+  return page ? `${page} | Ticker League` : "Ticker League";
 }
