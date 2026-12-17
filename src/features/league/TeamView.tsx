@@ -9,6 +9,7 @@ import type { LeagueView } from '@/game/useLeague';
 import { actions } from '@/state/store';
 import { LineupEditor } from '@/features/team/LineupEditor';
 import { TeamHeader } from '@/features/team/TeamHeader';
+import { TradeOffers } from './TradeOffers';
 
 /** The manager's team in a league: lineup, swaps with free agents, and where it stands. */
 export function TeamView({ view, showHeader = true }: { view: LeagueView; showHeader?: boolean }) {
@@ -43,6 +44,7 @@ export function TeamView({ view, showHeader = true }: { view: LeagueView; showHe
   return (
     <Stack gap="lg">
       {showHeader ? <LeagueTeamHeader view={view} /> : null}
+      <TradeOffers view={view} />
       <LineupEditor
         roster={roster}
         starters={starters}

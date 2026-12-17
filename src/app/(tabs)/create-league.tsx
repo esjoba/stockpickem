@@ -9,6 +9,7 @@ import { formatLine, leagueNameProblem, makeLeague, nextDraftSeason, playoffLine
 import { actions, useAppState } from '@/state/store';
 import { ScoringSummary } from '@/features/ScoringSummary';
 import { ScoringEditor } from '@/features/league/ScoringEditor';
+import { createOnlineLeague, newLeagueId, playsOnline } from '@/online/sync';
 
 type Scoring = 'default' | 'custom';
 
@@ -23,6 +24,8 @@ export default function CreateLeagueScreen() {
   const [playoffs, setPlayoffs] = useState(4);
   const [scoringMode, setScoringMode] = useState<Scoring>('default');
   const [scoring, setScoring] = useState<ScoringSettings>(DEFAULT_SCORING);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
   const back = () => (router.canGoBack() ? router.back() : router.replace('/leagues'));
 
   const playoffOptions = PLAYOFF_SIZES.filter((p) => p <= size);
@@ -31,22 +34,41 @@ export default function CreateLeagueScreen() {
     if (playoffs > n) setPlayoffs(Math.max(...PLAYOFF_SIZES.filter((p) => p <= n)));
   };
 
-  const create = () => {
+  const create = async () => {
     const problem = leagueNameProblem(name);
     if (problem) return setNameError(problem);
-    const id = `league-${Date.now().toString(36)}`;
+    // Online, the league lives on the server so friends on other devices can join it.
+    const id = playsOnline ? newLeagueId() : `league-${Date.now().toString(36)}`;
     const league = makeLeague(
       { name, teamCount: size, format, playoffTeams: playoffs, scoring: scoringMode === 'custom' ? scoring : undefined },
       id,
       profile?.teamName ?? '',
       nextDraftSeason(phase),
     );
-    actions.createLeague(league);
+    if (playsOnline) {
+      setBusy(true);
+      setError(undefined);
+      const result = await createOnlineLeague(league, profile?.teamName ?? '');
+      setBusy(false);
+      if (!result.ok) return setError(result.error);
+    } else {
+      actions.createLeague(league);
+    }
     router.replace('/leagues');
   };
 
   return (
-    <Screen header={<TopBar title="Create a league" onBack={back} />} footer={<Button block label="Create league" onPress={create} />}>
+    <Screen header={<TopBar title="Create a league" onBack={back} />} footer={
+        <Stack gap="sm">
+          {error ? (
+            <Text variant="small" color="loss">
+              {error}
+            </Text>
+          ) : null}
+          <Button block label="Create league" loading={busy} onPress={create} />
+        </Stack>
+      }
+    >
       <Stack gap="lg">
         <Text color="textMuted">You run the league you create: you invite your friends and can change its scoring later.</Text>
         <TextField

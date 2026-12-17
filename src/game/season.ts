@@ -10,7 +10,7 @@ import { bestAvailable, pickPosition, rosters, snakeOrder, type Pick } from '@/d
 import { firstLeagueWeek, playoffWeeks } from '@/domain/rules';
 import { bracketSeeds, regularSeasonPairs } from '@/domain/schedule';
 import { leagueScore, lineupPoints, outcome, type LineupPoints } from '@/domain/points';
-import { rosterAt, tradesFor } from '@/domain/roster';
+import { rosterAt, tradesFor, type Trade } from '@/domain/roster';
 import { defaultStarters, heroFor, starterCaps } from '@/domain/lineup';
 import { addDays, type DateStr } from '@/domain/time';
 import type { SeasonSave } from '@/state/store';
@@ -185,13 +185,36 @@ function trailingReturn(market: MarketData, symbol: string, before: DateStr, day
   return bars[i].c / bars[i - days].c - 1;
 }
 
+/**
+ * The season of a team a person manages: the user's own, or another
+ * manager's in a league played online. Undefined for a computer manager.
+ */
+export function teamSave(ctx: SeasonContext, teamId: string): SeasonSave | undefined {
+  const team = ctx.league.teams.find((t) => t.id === teamId);
+  if (team?.isUser) return ctx.save;
+  return ctx.save.others?.[teamId];
+}
+
+const tradeLists = new WeakMap<SeasonSave, Trade[]>();
+
+/** Every trade people made with computer managers this season: the user's and, online, everyone's. */
+export function allTrades(save: SeasonSave): Trade[] {
+  if (!save.others) return save.trades ?? [];
+  const hit = tradeLists.get(save);
+  if (hit) return hit;
+  const list = [...(save.trades ?? []), ...Object.values(save.others).flatMap((o) => o.trades ?? [])];
+  tradeLists.set(save, list);
+  return list;
+}
+
 /** A team's roster in a week: its draft with every swap made before that week locked. */
 export function rosterFor(ctx: SeasonContext, teamId: string, week: number): string[] {
   const drafted = ctx.draftRosters.get(teamId) ?? [];
-  const team = ctx.league.teams.find((t) => t.id === teamId);
-  if (team?.isUser) return rosterAt(drafted, ctx.save.transactions ?? [], week);
-  // Other teams change only by trading with the user.
-  return ctx.save.trades?.length ? rosterAt(drafted, tradesFor(ctx.save.trades, teamId), week) : drafted;
+  const own = teamSave(ctx, teamId);
+  if (own) return rosterAt(drafted, own.transactions ?? [], week);
+  // Computer managers change only by trading with people.
+  const trades = allTrades(ctx.save);
+  return trades.length ? rosterAt(drafted, tradesFor(trades, teamId), week) : drafted;
 }
 
 /** Who owns each stock in a week. */
@@ -206,10 +229,11 @@ export function startersFor(ctx: SeasonContext, teamId: string, week: number): s
   const roster = rosterFor(ctx, teamId, week);
   const n = ctx.league.settings.starters;
   const team = ctx.league.teams.find((t) => t.id === teamId)!;
-  if (team.isUser) {
+  const own = teamSave(ctx, teamId);
+  if (own) {
     let best: string[] | undefined;
     let bestWeek = 0;
-    for (const [k, lineup] of Object.entries(ctx.save.lineups)) {
+    for (const [k, lineup] of Object.entries(own.lineups ?? {})) {
       const w = Number(k);
       if (w <= week && w > bestWeek && lineup.length === n && lineup.every((s) => roster.includes(s))) {
         best = lineup;
@@ -232,8 +256,7 @@ export function startersFor(ctx: SeasonContext, teamId: string, week: number): s
 
 /** The stock whose points count double for a team in a week. */
 export function heroOf(ctx: SeasonContext, teamId: string, week: number, starters: readonly string[] = startersFor(ctx, teamId, week)): string | undefined {
-  const team = ctx.league.teams.find((t) => t.id === teamId);
-  return heroFor(starters, team?.isUser ? ctx.save.heroes : undefined, week);
+  return heroFor(starters, teamSave(ctx, teamId)?.heroes, week);
 }
 
 export type WeekStatus = 'upcoming' | 'live' | 'final';
@@ -302,7 +325,7 @@ export interface StandingRow {
 const standingsCache = new Map<string, StandingRow[]>();
 
 function lineupKey(ctx: SeasonContext): string {
-  return JSON.stringify([ctx.save.lineups, ctx.save.heroes ?? {}, ctx.save.transactions ?? []]);
+  return JSON.stringify([ctx.save.lineups, ctx.save.heroes ?? {}, ctx.save.transactions ?? [], ctx.save.trades ?? [], ctx.save.others ?? {}]);
 }
 
 /** Regular-season standings from every final week up to `now`. */

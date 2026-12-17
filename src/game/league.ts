@@ -7,7 +7,7 @@
 import type { AvatarColor } from '@/design/tokens';
 import { DEFAULT_SCORING, type ScoringSettings } from '@/domain/points';
 import { DEFAULT_SETTINGS, type InvitePolicy, type JoinPolicy, type LeagueFormat, type LeagueSettings, type TradeExpiry } from '@/domain/rules';
-import { getState } from '@/state/store';
+import { getState, type OnlineLeague } from '@/state/store';
 
 /**
  * How a computer manager drafts and sets a lineup.
@@ -25,6 +25,8 @@ export interface Team {
   initials: string;
   color: AvatarColor;
   isUser: boolean;
+  /** Managed by a person, in a league played online. The user's own team has `isUser` too. */
+  human?: boolean;
   strategy: Strategy;
 }
 
@@ -37,6 +39,8 @@ export interface League {
   /** The first season a created league plays. Absent for leagues with seasons before. */
   firstSeason?: number;
   teams: Team[];
+  /** The code that joins a league played online. */
+  inviteCode?: string;
 }
 
 export const STRATEGY_LABEL: Record<Strategy, string> = {
@@ -93,11 +97,37 @@ export const DEMO_TEAM_LEAGUE: League = {
 /** Leagues every player can join with an invite. */
 export const LEAGUES: League[] = [DEMO_LEAGUE];
 
-/** Every league on this device: the built-in ones, the demo team's and the ones the user created. */
+/** Every league the user can see: the built-in ones, the demo team's, the ones created on this device and the ones played online. */
 export function allLeagues(): League[] {
-  const { createdLeagues, leagueEdits, teamNames } = getState();
-  const demo = canHaveDemoTeam(getState().profile?.email) ? [DEMO_TEAM_LEAGUE] : [];
-  return [...LEAGUES, ...demo, ...createdLeagues.map(fromSave)].map((l) => withTeamName(withEdits(l, leagueEdits[l.id]), teamNames[l.id]));
+  const { createdLeagues, leagueEdits, teamNames, online, profile } = getState();
+  const demo = canHaveDemoTeam(profile?.email) ? [DEMO_TEAM_LEAGUE] : [];
+  const onlineLeagues = Object.values(online).map((o) => fromOnline(o, profile?.id));
+  return [...LEAGUES, ...demo, ...createdLeagues.map(fromSave), ...onlineLeagues].map((l) => withTeamName(withEdits(l, leagueEdits[l.id]), teamNames[l.id]));
+}
+
+const builtOnline = new WeakMap<OnlineLeague, { me: string | undefined; league: League }>();
+
+/**
+ * A league played online as the user sees it: each member on the team they
+ * manage, the user's own marked `isUser`, computer managers on the rest.
+ */
+export function fromOnline(o: OnlineLeague, me: string | undefined): League {
+  const hit = builtOnline.get(o);
+  if (hit && hit.me === me) return hit.league;
+  const byTeam = new Map(o.members.map((m) => [m.teamId, m]));
+  const base = fromSave(o.league);
+  const league: League = {
+    ...base,
+    inviteCode: o.inviteCode,
+    teams: base.teams.map((t) => {
+      const m = byTeam.get(t.id);
+      if (!m) return { ...t, isUser: false, human: false, manager: t.isUser ? 'Computer' : t.manager };
+      const mine = m.userId === me;
+      return { ...t, name: m.teamName, initials: initialsOf(m.teamName), manager: mine ? 'You' : m.manager, isUser: mine, human: true };
+    }),
+  };
+  builtOnline.set(o, { me, league });
+  return league;
 }
 
 const migrated = new WeakMap<League, League>();
@@ -227,9 +257,11 @@ export function draftStartsAt(league: League): number | undefined {
 
 /**
  * The code that joins this league. The demo league's is DEMO, which works on
- * every device; others come from the league id until invites live on a server.
+ * every device; a league played online has its own from the server; others
+ * come from the league id and work on this device only.
  */
 export function leagueInviteCode(league: League): string {
+  if (league.inviteCode) return league.inviteCode;
   if (league.id === DEMO_LEAGUE.id) return 'DEMO';
   let h = 0;
   for (const c of league.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -291,7 +323,7 @@ export function applyEdits(league: League, edits: LeagueEdits | undefined): Leag
     adminTeamIds: (edits.adminTeamIds ?? league.adminTeamIds).filter((id) => !removed.has(id)),
     settings,
     teams: league.teams.map((t) =>
-      removed.has(t.id) && !t.isUser ? { ...t, name: OPEN_SPOT, manager: 'Computer', initials: 'OS' } : t,
+      removed.has(t.id) && !t.isUser && !t.human ? { ...t, name: OPEN_SPOT, manager: 'Computer', initials: 'OS' } : t,
     ),
   };
 }

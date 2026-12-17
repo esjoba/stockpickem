@@ -13,6 +13,7 @@ import { usePriceStatus } from '@/data/market/source';
 import { loadPrices } from '@/data/market/source';
 import { actions, hydrate, useAppState } from '@/state/store';
 import { documentTitle } from '@/features/pageTitles';
+import { startOnlineSync } from '@/online/sync';
 
 export { ErrorBoundary } from '@/features/ErrorScreen';
 
@@ -47,6 +48,8 @@ export default function RootLayout() {
     });
     loadPrices();
   }, []);
+  // Leagues played online load once a player is signed in, and stay fresh while the app is open.
+  useEffect(() => (hydrated && profile ? startOnlineSync() : undefined), [hydrated, profile?.id]);
   const pathname = usePathname();
   useEffect(() => {
     if (typeof document !== 'undefined') document.title = documentTitle(pathname);

@@ -12,7 +12,8 @@
     "test": "tsx --test src/domain/domain.test.ts src/design/contrast.test.ts supabase/functions/_shared/emails.test.ts",
     "data:universe": "tsx scripts/build-universe.ts",
     "data:prices": "tsx scripts/sync-prices.ts",
-    "icons": "tsx scripts/build-icons.ts"
+    "icons": "tsx scripts/build-icons.ts",
+    "db:setup": "tsx scripts/build-setup-sql.ts"
   },
   "dependencies": {
     "@expo-google-fonts/bricolage-grotesque": "^0.4.2",
