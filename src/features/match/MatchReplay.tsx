@@ -20,6 +20,8 @@ export interface MatchReplayProps {
   /** Play again from the start once it ends, for a showcase. */
   loop?: boolean;
   dayMs?: number;
+  /** Offer a Replay button once it ends. Off in the sign-in showcase, where it reads as replaying the tour. */
+  replayable?: boolean;
   onFinish?: () => void;
 }
 
@@ -36,7 +38,7 @@ export function leadChanges(a: readonly number[], b: readonly number[]): number 
 }
 
 /** A heads-up week played back day by day, Monday's open to Friday's close. */
-export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = motion.replayDayMs, onFinish }: MatchReplayProps) {
+export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = motion.replayDayMs, replayable = true, onFinish }: MatchReplayProps) {
   // The line starts at zero at Monday's open; each day is marked at its close.
   const labels = ['', ...days];
   const a = [0, ...me.daily];
@@ -123,7 +125,7 @@ export function MatchReplay({ me, them, days, autoplay = true, loop, dayMs = mot
           <Text variant="caption" color="textMuted">
             {status}
           </Text>
-          {done && !loop ? <Button size="sm" variant="quiet" icon="play" label="Replay" onPress={() => setRun((r) => r + 1)} /> : null}
+          {done && !loop && replayable ? <Button size="sm" variant="quiet" icon="play" label="Replay" onPress={() => setRun((r) => r + 1)} /> : null}
         </Row>
     </Card>
   );

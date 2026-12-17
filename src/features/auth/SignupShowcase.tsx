@@ -1,13 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable } from 'react-native';
+import { Animated, Pressable, View } from 'react-native';
 
-import { Badge, Card, Divider, Points, Row, Stack, Text, TickerBadge, useReducedMotion } from '@/design';
+import { Badge, Card, CompanyLogo, Points, Row, Stack, Text, colors, layout, radius, space, useReducedMotion } from '@/design';
+import { logoInitials, logoUrl } from '@/data/logos';
+import { getStock } from '@/data/universe';
 import { initialsOf } from '@/game/myTeams';
-import { StockRow } from '@/features/StockRow';
+import { SectorIcon } from '@/features/SectorIcon';
 import { MatchReplay, ReplayResult } from '@/features/match/MatchReplay';
 
-/** Ten names everyone knows, legal within the sector spots. */
-const PICKS = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'TSLA', 'GOOGL', 'JPM', 'V', 'LLY', 'COST'];
+/** Ten names everyone knows, each with a logo, legal within the default starting spots by sector. */
+const PICKS = ['AAPL', 'MSFT', 'AMZN', 'META', 'JPM', 'V', 'LLY', 'GE', 'WMT', 'XOM'];
+/** Names that fit a small roster spot. */
+const SHORT_NAME: Record<string, string> = {
+  AAPL: 'Apple',
+  MSFT: 'Microsoft',
+  AMZN: 'Amazon',
+  META: 'Meta',
+  JPM: 'JPMorgan',
+  V: 'Visa',
+  LLY: 'Eli Lilly',
+  GE: 'GE Aerospace',
+  WMT: 'Walmart',
+  XOM: 'ExxonMobil',
+};
 const PICK_POINTS = [4.2, 1.8, 9.6, -1.1, 6.3, 2.4, 0.7, 1.2, -2.5, 3.1];
 /** A made-up week where the lead swaps back and forth. */
 const MINE = [1.4, -0.9, 6.8, 3.2, 12.6];
@@ -71,6 +86,7 @@ export function SignupShowcase({ teamName }: { teamName: string }) {
             them={{ name: RIVAL, initials: 'SS', color: 'coral', daily: THEIRS }}
             days={DAYS}
             dayMs={DAY_MS}
+            replayable={false}
           />
         ) : null}
         {scene === 'crown' ? (
@@ -88,28 +104,61 @@ export function PickScene({ name }: { name: string }) {
     const t = setTimeout(() => setCount((c) => c + 1), PICK_MS);
     return () => clearTimeout(t);
   }, [count]);
-  const shown = PICKS.slice(0, count);
+  const full = count === PICKS.length;
+  const rows = [0, 2, 4, 6, 8];
   return (
-    <Card padding="md" gap="sm">
+    <Card padding="md" gap="md">
       <Row justify="between">
         <Text variant="heading">{name}</Text>
-        <Text variant="label" color={count === PICKS.length ? 'accentText' : 'textMuted'} tabular>
+        <Text variant="label" color={full ? 'accentText' : 'textMuted'} tabular>
           {`${count}/${PICKS.length} starters`}
         </Text>
       </Row>
-      <Row gap="xs" wrap>
-        {PICKS.map((s, i) => (
-          <TickerBadge key={s} symbol={s} muted={i >= count} />
-        ))}
-      </Row>
-      <Stack gap="none">
-        {shown.slice(-4).map((s, i) => (
-          <Stack key={s}>
-            {i > 0 ? <Divider /> : null}
-            <StockRow symbol={s} right={<Points value={PICK_POINTS[PICKS.indexOf(s)]} />} />
-          </Stack>
+      <Stack gap="sm">
+        {rows.map((r) => (
+          <Row key={r} gap="sm">
+            <RosterSpot symbol={PICKS[r]} points={PICK_POINTS[r]} filled={r < count} />
+            <RosterSpot symbol={PICKS[r + 1]} points={PICK_POINTS[r + 1]} filled={r + 1 < count} />
+          </Row>
         ))}
       </Stack>
     </Card>
+  );
+}
+
+/** One spot on the roster: the sector it is for while open, then the stock that fills it. */
+function RosterSpot({ symbol, points, filled }: { symbol: string; points: number; filled: boolean }) {
+  const stock = getStock(symbol);
+  return (
+    <View
+      style={{
+        flex: 1,
+        minWidth: 0,
+        height: layout.showcaseSlot,
+        borderRadius: radius.md,
+        borderWidth: layout.border,
+        borderStyle: filled ? 'solid' : 'dashed',
+        borderColor: filled ? colors.line : colors.textFaint,
+        backgroundColor: filled ? colors.surface : colors.sunken,
+        paddingHorizontal: space.sm,
+        justifyContent: 'center',
+      }}
+    >
+      {filled ? (
+        <Row gap="sm">
+          <CompanyLogo uri={logoUrl(symbol)} initials={logoInitials(symbol)} />
+          <Stack flex shrink gap="none">
+            <Text variant="small" weight="bold" numberOfLines={1}>
+              {SHORT_NAME[symbol] ?? stock.name}
+            </Text>
+            <Points value={points} variant="caption" />
+          </Stack>
+        </Row>
+      ) : (
+        <Row gap="sm" justify="center">
+          <SectorIcon sector={stock.sector} label />
+        </Row>
+      )}
+    </View>
   );
 }
