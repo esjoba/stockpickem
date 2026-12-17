@@ -11,6 +11,7 @@ const DETAILS = [
   'stock/[symbol]',
   'league/[id]/index',
   'league/[id]/draft',
+  'league/[id]/match',
   'league/[id]/scoring',
   'league/[id]/settings',
   'swap',
