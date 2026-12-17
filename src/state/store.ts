@@ -72,6 +72,8 @@ export interface AppState {
   /** Whether the first-run tour is done. */
   onboarded: boolean;
   appearance: Appearance;
+  /** Where the demo team's clock stands, in ms. Set while the demo team exists. */
+  demoAt?: number;
 }
 
 const STORAGE_KEY = 'stockpickem:v1';
@@ -112,6 +114,7 @@ export async function hydrate() {
       createdLeagues: saved.createdLeagues ?? [],
       onboarded: saved.onboarded ?? false,
       appearance: saved.appearance ?? 'system',
+      demoAt: saved.demoAt,
     };
   } catch {
     state = { ...state, hydrated: true };
@@ -232,6 +235,30 @@ export const actions = {
   /** Joins a league and picks the player's team there. */
   joinLeague(leagueId: string) {
     update((s) => ({ ...s, leagues: s.leagues.includes(leagueId) ? s.leagues : [...s.leagues, leagueId], activeTeam: leagueId }));
+  },
+  /** Adds the demo team, picks it and sets its clock. */
+  addDemoTeam(leagueId: string, at: number) {
+    update((s) => ({ ...s, leagues: s.leagues.includes(leagueId) ? s.leagues : [...s.leagues, leagueId], activeTeam: leagueId, demoAt: at }));
+  },
+  removeDemoTeam(leagueId: string) {
+    update((s) => ({
+      ...s,
+      leagues: s.leagues.filter((l) => l !== leagueId),
+      activeTeam: s.activeTeam === leagueId ? undefined : s.activeTeam,
+      demoAt: undefined,
+      seasons: Object.fromEntries(Object.entries(s.seasons).filter(([k]) => !k.startsWith(`${leagueId}:`))),
+    }));
+  },
+  setDemoAt(at: number) {
+    update((s) => ({ ...s, demoAt: at }));
+  },
+  /** Back to draft day with nothing picked, so the demo can be shown again. */
+  restartDemo(leagueId: string, at: number) {
+    update((s) => ({
+      ...s,
+      demoAt: at,
+      seasons: Object.fromEntries(Object.entries(s.seasons).filter(([k]) => !k.startsWith(`${leagueId}:`))),
+    }));
   },
   setAppearance(appearance: Appearance) {
     update((s) => ({ ...s, appearance }));

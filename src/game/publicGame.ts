@@ -112,6 +112,8 @@ export interface LeaderboardRow {
   lastWeek: number | null;
   weeksPlayed: number;
   rank: number;
+  /** Places gained (positive) or lost since the week before. Zero before the second week. */
+  move: number;
 }
 
 const boards = new Map<string, LeaderboardRow[]>();
@@ -145,7 +147,7 @@ export function leaderboard(market: MarketData, season: number, now: Date, mine?
       lastWeek = lineupPoints(market, starters, w.days, PUBLIC_SCORING, starters[0]).total ?? 0;
       total += lastWeek;
     }
-    return { id: p.id, name: p.name, manager: p.manager, isUser: false, total, lastWeek, weeksPlayed: finals.length, rank: 0 };
+    return { id: p.id, name: p.name, manager: p.manager, isUser: false, total, lastWeek, weeksPlayed: finals.length, rank: 0, move: 0 };
   });
 
   if (mine) {
@@ -154,17 +156,29 @@ export function leaderboard(market: MarketData, season: number, now: Date, mine?
     let played = 0;
     for (const w of finals) {
       const k = weekKey(season, w.week);
+      // Only the latest final week counts as last week.
+      lastWeek = null;
       if (k < mine.startWeek) continue;
       const starters = publicStarters(mine, k);
       lastWeek = lineupPoints(market, starters, w.days, PUBLIC_SCORING, publicHero(mine, k, starters)).total ?? 0;
       total += lastWeek;
       played++;
     }
-    rows.push({ id: 'me', name: mine.name, manager: 'You', isUser: true, total, lastWeek, weeksPlayed: played, rank: 0 });
+    rows.push({ id: 'me', name: mine.name, manager: 'You', isUser: true, total, lastWeek, weeksPlayed: played, rank: 0, move: 0 });
   }
 
-  rows.sort((a, b) => b.total - a.total);
-  rows.forEach((r, i) => (r.rank = i + 1));
+  if (finals.length >= 2) {
+    const before = [...rows].sort((a, b) => b.total - (b.lastWeek ?? 0) - (a.total - (a.lastWeek ?? 0)));
+    const was = new Map(before.map((r, i) => [r.id, i + 1]));
+    rows.sort((a, b) => b.total - a.total);
+    rows.forEach((r, i) => {
+      r.rank = i + 1;
+      r.move = (was.get(r.id) ?? r.rank) - r.rank;
+    });
+  } else {
+    rows.sort((a, b) => b.total - a.total);
+    rows.forEach((r, i) => (r.rank = i + 1));
+  }
   boards.set(key, rows);
   return rows;
 }

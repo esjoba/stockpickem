@@ -65,13 +65,27 @@ export const DEMO_LEAGUE: League = {
   ],
 };
 
+/** The league the demo team plays in. Its clock is the demo's own, so the 2026 season can be played again and again. */
+export const DEMO_TEAM_ID = 'demo-team';
+/** The season the demo team plays: the last full one with real prices. */
+export const DEMO_SEASON = 2026;
+
+export const DEMO_TEAM_LEAGUE: League = {
+  id: DEMO_TEAM_ID,
+  name: 'Demo League',
+  adminTeamIds: ['you'],
+  settings: DEFAULT_SETTINGS,
+  firstSeason: DEMO_SEASON,
+  teams: DEMO_LEAGUE.teams.map((t) => (t.isUser ? { ...t, name: 'Demo Team', initials: 'DT' } : t)),
+};
+
 /** Leagues every player can join with an invite. */
 export const LEAGUES: League[] = [DEMO_LEAGUE];
 
-/** Every league on this device: the built-in ones and the ones the user created. */
+/** Every league on this device: the built-in ones, the demo team's and the ones the user created. */
 export function allLeagues(): League[] {
   const { createdLeagues, leagueEdits, teamNames } = getState();
-  return [...LEAGUES, ...createdLeagues.map(fromSave)].map((l) => withTeamName(withEdits(l, leagueEdits[l.id]), teamNames[l.id]));
+  return [...LEAGUES, DEMO_TEAM_LEAGUE, ...createdLeagues.map(fromSave)].map((l) => withTeamName(withEdits(l, leagueEdits[l.id]), teamNames[l.id]));
 }
 
 const migrated = new WeakMap<League, League>();

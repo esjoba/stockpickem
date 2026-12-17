@@ -7,6 +7,8 @@ import { useGameClock } from '@/game/clock';
 import type { MyTeam } from '@/game/myTeams';
 import { actions } from '@/state/store';
 
+import { DemoBar } from './DemoBar';
+
 /** The routes that are tabs, in order, with their icons. Every other route is a detail screen. */
 export const NAV_TABS: ReadonlyArray<{ name: string; icon: IconName }> = [
   { name: 'index', icon: 'users' },
@@ -35,7 +37,7 @@ export function NavBar({
 }: BottomTabBarProps & { teams: MyTeam[]; active: MyTeam | undefined; onHeight: (height: number) => void }) {
   const { width } = useWindowDimensions();
   const wide = width >= layout.splitBreakpoint;
-  const { mode } = useGameClock();
+  const { mode, demoTeam } = useGameClock();
   const focusedKey = state.routes[state.index]?.key;
 
   const tabs = NAV_TABS.flatMap(({ name, icon }) => {
@@ -101,6 +103,23 @@ export function NavBar({
     );
   });
 
+  // The demo team's clock controls: under the tabs on a wide screen, above them on a phone.
+  const demoRow = (
+    <View
+      style={{
+        width: '100%',
+        maxWidth: wide ? layout.maxWideWidth : undefined,
+        alignSelf: 'center',
+        paddingHorizontal: wide ? layout.gutter : space.sm,
+        borderColor: colors.line,
+        borderTopWidth: wide ? layout.border : 0,
+        borderBottomWidth: wide ? 0 : layout.border,
+      }}
+    >
+      <DemoBar />
+    </View>
+  );
+
   return (
     <View
       onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}
@@ -123,6 +142,7 @@ export function NavBar({
         paddingRight: insets.right,
       }}
     >
+      {demoTeam && !wide ? demoRow : null}
       <View
         role="tablist"
         style={{
@@ -138,12 +158,13 @@ export function NavBar({
       >
         <View style={{ paddingRight: wide ? space.md : space.xs, paddingLeft: wide ? 0 : space.xs }}>{picker}</View>
         {items}
-        {wide && mode === 'demo' ? (
+        {wide && mode === 'demo' && !demoTeam ? (
           <View style={{ marginLeft: 'auto', paddingLeft: space.md }}>
             <Badge label="DEMO CLOCK" tone="neutral" />
           </View>
         ) : null}
       </View>
+      {demoTeam && wide ? demoRow : null}
     </View>
   );
 }

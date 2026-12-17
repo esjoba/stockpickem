@@ -30,7 +30,7 @@ function LeagueScreen() {
         title={view.league.name}
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         leading={<Avatar initials={initialsOf(view.league.name)} color="indigo" size="sm" />}
-        right={view.mode === 'demo' ? <Badge label="DEMO CLOCK" tone="neutral" /> : undefined}
+        right={view.mode === 'demo' && !view.demoTeam ? <Badge label="DEMO CLOCK" tone="neutral" /> : undefined}
       />
       <Tabs<Tab>
         tabs={[
