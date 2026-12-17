@@ -60,7 +60,7 @@ export default function SettingsScreen() {
           <Segmented<Appearance>
             block
             options={[
-              { value: 'system', label: 'Device' },
+              { value: 'system', label: 'System' },
               { value: 'light', label: 'Light' },
               { value: 'dark', label: 'Dark' },
             ]}
