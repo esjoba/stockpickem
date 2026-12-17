@@ -13,19 +13,22 @@ import {
   Stack,
   Text,
   TickerBadge,
+  RaceChart,
   WeekPicker,
+  colors,
   countdown,
   localMoment,
   ordinal,
   pts,
   record,
-  shortDate,
+  weekday,
   type WeekRef,
 } from '@/design';
-import { seasonWeeks, type SeasonWeek } from '@/domain/calendar';
-import { newYorkTime } from '@/domain/time';
+import { seasonWeeks } from '@/domain/calendar';
+import { dailyTotals } from '@/domain/points';
+import { lineupHistory, projectMatch, weeksBefore, winPercent, type Projection } from '@/domain/projection';
 import { teamById, userTeam } from '@/game/league';
-import { champion, firstPlayableSeason, matchupFor, rosterFor, seasonContext, standings, weekStatus, type Matchup, type SeasonContext } from '@/game/season';
+import { champion, firstPlayableSeason, matchupFor, rosterFor, seasonContext, standings, weekStatus, type Matchup, type SeasonContext, type TeamWeek } from '@/game/season';
 import { getSeason, useAppState } from '@/state/store';
 import type { LeagueView } from '@/game/useLeague';
 
@@ -138,33 +141,48 @@ export function MatchupView({ view, teamId, start }: MatchupViewProps) {
   );
 }
 
-/** Facts the scores don't show: when lineups lock, or how much of a live week has counted. */
+/** What the scores don't show yet: when lineups lock, or that scoring waits for the open. */
 function statusLine(view: LeagueView, ctx: SeasonContext, m: Matchup): string | null {
   const w = ctx.weeks[m.week - 1];
-  const practice = w.practice ? `December week, ${shortDate(w.monday)} to ${shortDate(w.friday)}, on real prices. Week 1's matchups are played every December week until the season starts and don't count in it. ` : '';
-  return (practice + (baseStatusLine(view, w, m) ?? '')).trim() || null;
-}
-
-function baseStatusLine(view: LeagueView, w: SeasonWeek, m: Matchup): string | null {
   if (m.status === 'upcoming') {
     return `Lineups lock ${localMoment(w.lockAt)}, in ${countdown(w.lockAt.getTime() - view.now.getTime())}.`;
   }
-  if (m.status === 'live') {
-    const counted = w.days.filter((d) => d <= view.market.asOf).length;
-    if (counted === 0) return 'Scores start at the New York open.';
-    const trading = view.now.getTime() < newYorkTime(view.market.asOf, 16).getTime();
-    return `${counted} of ${w.days.length} trading days counted${trading ? ", today's at the latest prices, updated every 15 minutes" : ''}.`;
-  }
+  if (m.status === 'live' && !w.days.some((d) => d <= view.market.asOf)) return 'Scores start at the New York open.';
   return null;
 }
 
 function MatchupCard({ view, ctx, matchup: m, teamId }: { view: LeagueView; ctx: SeasonContext; matchup: Matchup; teamId: string }) {
-  const { league, now } = view;
+  const { league, now, market } = view;
   const line = statusLine(view, ctx, m);
   const me = teamById(league, teamId);
   const mine = m.home.teamId === me.id ? m.home : m.away;
   const theirs = m.home.teamId === me.id ? m.away : m.home;
   const opp = teamById(league, theirs.teamId);
+  const w = ctx.weeks[m.week - 1];
+  const scoring = league.settings.scoring;
+  const counted = useMemo(() => w.days.filter((d) => d <= market.asOf), [w, market]);
+
+  // Both lineups replayed over the year before this week: projected score and win chance.
+  const projection = useMemo(() => {
+    const past = weeksBefore(market, w.days[0]);
+    if (past.length < MIN_PROJECTION_WEEKS) return undefined;
+    const a = lineupHistory(market, mine, past, scoring);
+    const b = lineupHistory(market, theirs, past, scoring);
+    if (m.status !== 'live') return projectMatch(a, b);
+    const left = (w.days.length - counted.length) / w.days.length;
+    return projectMatch(a, b, { mine: mine.score.total ?? 0, theirs: theirs.score.total ?? 0, left });
+  }, [market, w, mine, theirs, scoring, m.status, counted]);
+  const outlook = (p: Projection, chance: number) => {
+    const pct = `${winPercent(chance, false)}% to win`;
+    return [m.status === 'final' ? `Was ${pct}` : pct, `Projected ${pts(p.mean)}`];
+  };
+
+  // Running totals at each close, for the chart.
+  const daily = useMemo(() => {
+    if (m.status === 'upcoming' || counted.length === 0) return undefined;
+    const run = (t: TeamWeek) => [0, ...dailyTotals(market, t.starters, counted, scoring, t.hero).map((v) => v ?? 0)];
+    return { mine: run(mine), theirs: run(theirs) };
+  }, [m.status, counted, market, mine, theirs, scoring]);
   // Records for the season being played, so a new season starts at 0-0.
   const table = standings(ctx, now);
   const rec = (id: string) => {
@@ -205,6 +223,7 @@ function MatchupCard({ view, ctx, matchup: m, teamId }: { view: LeagueView; ctx:
           color: me.color,
           mine: me.isUser,
           score: mine.score,
+          outlook: projection ? outlook(projection.mine, projection.winChance) : undefined,
         }}
         right={{
           name: opp.name,
@@ -213,7 +232,9 @@ function MatchupCard({ view, ctx, matchup: m, teamId }: { view: LeagueView; ctx:
           color: opp.color,
           mine: opp.isUser,
           score: theirs.score,
+          outlook: projection ? outlook(projection.theirs, 1 - projection.winChance) : undefined,
         }}
+        chart={daily ? <MatchChart mine={daily.mine} theirs={daily.theirs} days={w.days.map((d) => weekday(d))} final={m.status === 'final'} /> : undefined}
         onStockPress={(s) => openStock(s, `league=${league.id}`)}
       />
 
@@ -232,6 +253,29 @@ function MatchupCard({ view, ctx, matchup: m, teamId }: { view: LeagueView; ctx:
         </Card>
       ) : null}
     </Stack>
+  );
+}
+
+/** The most weeks a projection needs before it is shown. */
+const MIN_PROJECTION_WEEKS = 8;
+
+/** The week so far as a chart, Monday's open to Friday's close, with a readout on hover or touch. */
+function MatchChart({ mine, theirs, days, final }: { mine: number[]; theirs: number[]; days: string[]; final: boolean }) {
+  const [focus, setFocus] = useState<number | null>(null);
+  return (
+    <Card gap="sm">
+      <Text variant="heading">{final ? 'How the match went' : 'Match so far'}</Text>
+      <RaceChart
+        series={[
+          { values: theirs, color: colors.textFaint },
+          { values: mine, color: colors.accent },
+        ]}
+        labels={['', ...days]}
+        progress={mine.length - 1}
+        focus={focus}
+        onFocus={setFocus}
+      />
+    </Card>
   );
 }
 

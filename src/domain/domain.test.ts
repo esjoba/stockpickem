@@ -21,6 +21,7 @@ import { capsFillRoster, draftLengthMs, draftTimeProblem, firstLeagueWeek, playo
 import { canSwapStarter, defaultStarters, dropInLineup, heroFor, lineupChecks, lineupProblems, shouldRemind, starterCaps } from './lineup';
 import { makeSeries } from '@/data/market/types';
 import { gradeUniverse, type StockMetrics } from './grades';
+import { lineupHistory, normalCdf, projectMatch, weeksBefore, winPercent } from './projection';
 
 test('NYSE holidays for 2026', () => {
   const h = nyseHolidays(2026);
@@ -712,4 +713,32 @@ test('lineup reminders go out when a check fails, and always before Week 1', () 
   assert.ok(short.canFill.length > 0);
   assert.ok(short.canFill.every((s) => !starters.slice(1).includes(s)));
   assert.equal(shouldRemind(short, 3), true);
+});
+
+test('projections: mean and two standard deviations, and a win chance from the difference', () => {
+  const p = projectMatch([10, 20, 30, 40], [0, 10, 20, 30]);
+  assert.equal(p.mine.mean, 25);
+  assert.ok(Math.abs(p.mine.high - p.mine.mean - 2 * 12.909944) < 1e-4);
+  // The first lineup beat the second by 10 every week: it is all but certain to again.
+  assert.equal(p.winChance, 1);
+  const even = projectMatch([5, -5, 5, -5], [-5, 5, -5, 5]);
+  assert.ok(Math.abs(even.winChance - 0.5) < 1e-9);
+  assert.ok(Math.abs(normalCdf(1.96) - 0.975) < 1e-3);
+  // Half the week played with a 10 point lead on an even history: likely, not certain.
+  const live = projectMatch([5, -5, 5, -5], [-5, 5, -5, 5], { mine: 10, theirs: 0, left: 0.5 });
+  assert.equal(live.mine.mean, 10);
+  assert.ok(live.winChance > 0.8 && live.winChance < 1);
+  // Nothing left to play: the leader wins.
+  assert.equal(projectMatch([1, 2], [2, 1], { mine: 3, theirs: 4, left: 0 }).winChance, 0);
+  assert.equal(winPercent(0.999, false), 99);
+});
+
+test('projections look back on complete weeks before the game', () => {
+  const market = new SimulatedMarket('2026-12-16');
+  const weeks = weeksBefore(market, '2026-12-14');
+  assert.equal(weeks.length, 52);
+  assert.ok(weeks.every((w) => w.friday < '2026-12-14'));
+  const history = lineupHistory(market, { starters: ['AAPL', 'MSFT'], hero: 'AAPL' }, weeks, DEFAULT_SCORING);
+  assert.equal(history.length, 52);
+  assert.ok(history.some((v) => v !== 0));
 });
