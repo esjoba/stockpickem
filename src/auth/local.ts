@@ -163,6 +163,9 @@ export const localAuth: AuthClient = {
   },
 
   async signOut() {},
+  async saveNotifications() {
+    return { ok: true, value: undefined };
+  },
 
   lookupInvite: findInvite,
 

@@ -1,36 +1,56 @@
 import { useState } from 'react';
-
-import { Button, Card, ConfirmDialog, KeyValue, Row, Screen, Segmented, Stack, Text, shortDateYear, toast } from '@/design';
-import { usePriceStatus } from '@/data/market/source';
-import { DEMO_NOW, useGameClock } from '@/game/clock';
-import { DEMO_LEAGUE } from '@/game/league';
-import { actions, useAppState, type Appearance, type ClockMode } from '@/state/store';
-import { auth } from '@/auth';
 import { router } from 'expo-router';
 
+import { Button, Card, ConfirmDialog, KeyValue, Row, Screen, Segmented, Stack, Stepper, Text, TopBar, toast } from '@/design';
+import { DEMO_LEAGUE } from '@/game/league';
+import { actions, getState, useAppState, type Appearance } from '@/state/store';
+import { auth } from '@/auth';
+import type { NotificationPrefs } from '@/auth/types';
+
+type OnOff = 'on' | 'off';
+
+const onOff = (on: boolean): OnOff => (on ? 'on' : 'off');
+
+/** Minutes after midnight as a 24-hour time, such as 18:30. */
+const clockTime = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+
+/** Saves the change on the device and, with an online account, for the emails. */
+async function saveNotifications(patch: Partial<NotificationPrefs>) {
+  actions.setNotifications(patch);
+  const result = await auth.saveNotifications(getState().notifications);
+  if (!result.ok) toast(result.error);
+}
+
+function OnOffToggle({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
+  return (
+    <Segmented<OnOff>
+      options={[
+        { value: 'off', label: 'Off' },
+        { value: 'on', label: 'On' },
+      ]}
+      value={onOff(on)}
+      onChange={(v) => onChange(v === 'on')}
+      accessibilityLabel={label}
+    />
+  );
+}
+
 export default function SettingsScreen() {
-  const { mode, market } = useGameClock();
-  const { profile, appearance } = useAppState();
-  const prices = usePriceStatus();
+  const { profile, appearance, notifications: n } = useAppState();
   const s = DEMO_LEAGUE.settings;
   const [asking, setAsking] = useState<'signOut' | 'reset' | null>(null);
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
-    <Screen>
+    <Screen header={<TopBar title="Settings" onBack={back} />}>
       <Stack gap="xl">
-        <Text variant="display">Settings</Text>
 
         {profile ? (
           <Card>
             <Text variant="heading">Account</Text>
-            <KeyValue label="Team name" value={profile.teamName} />
             <KeyValue label="Email" value={profile.email} />
             <Row gap="sm" wrap>
-              <Button variant="secondary" icon="users" label="Invite a friend" onPress={() => router.push('/send-invite')} />
-              <Button
-                variant="quiet"
-                label="Sign out"
-                onPress={() => setAsking('signOut')}
-              />
+              <Button variant="secondary" size="sm" icon="users" label="Invite a friend" onPress={() => router.push('/send-invite')} />
+              <Button variant="quiet" size="sm" label="Sign out" onPress={() => setAsking('signOut')} />
             </Row>
           </Card>
         ) : null}
@@ -40,7 +60,7 @@ export default function SettingsScreen() {
           <Segmented<Appearance>
             block
             options={[
-              { value: 'system', label: 'Match device' },
+              { value: 'system', label: 'Device' },
               { value: 'light', label: 'Light' },
               { value: 'dark', label: 'Dark' },
             ]}
@@ -51,20 +71,51 @@ export default function SettingsScreen() {
         </Card>
 
         <Card>
-          <Text variant="heading">Testing clock</Text>
+          <Text variant="heading">Notifications</Text>
           <Text variant="small" color="textMuted">
-            {`Live follows today's date. The demo clock stops on ${shortDateYear(DEMO_NOW.toISOString().slice(0, 10))}, a Wednesday evening mid-season, so you can try a live matchup while the real season is off.`}
+            Emails to your account address. Times are Central European, the time lineups lock.
           </Text>
-          <Segmented<ClockMode>
-            block
-            options={[
-              { value: 'live', label: 'Live' },
-              { value: 'demo', label: 'Mid-season demo' },
-            ]}
-            value={mode}
-            onChange={actions.setClock}
-            accessibilityLabel="Clock"
+          <KeyValue label="Trade proposals" value={<OnOffToggle on={n.trades} onChange={(trades) => saveNotifications({ trades })} label="Trade proposal emails" />} />
+          <KeyValue
+            label="Lineup reminder"
+            value={<OnOffToggle on={n.lineupReminder} onChange={(lineupReminder) => saveNotifications({ lineupReminder })} label="Lineup reminder emails" />}
           />
+          {n.lineupReminder ? (
+            <>
+              <KeyValue
+                label="Day"
+                value={
+                  <Segmented<NotificationPrefs['reminderDay']>
+                    options={[
+                      { value: 'saturday', label: 'Saturday' },
+                      { value: 'sunday', label: 'Sunday' },
+                    ]}
+                    value={n.reminderDay}
+                    onChange={(reminderDay) => saveNotifications({ reminderDay })}
+                    accessibilityLabel="Reminder day"
+                  />
+                }
+              />
+              <KeyValue
+                label="Time"
+                value={
+                  <Stepper
+                    value={n.reminderMinute}
+                    onChange={(reminderMinute) => saveNotifications({ reminderMinute })}
+                    min={0}
+                    max={23 * 60 + 30}
+                    step={30}
+                    format={clockTime}
+                    wide
+                    accessibilityLabel="Reminder time"
+                  />
+                }
+              />
+              <Text variant="caption" color="textMuted">
+                {`Sent ${n.reminderDay === 'sunday' ? 'on Sunday' : 'on Saturday'} at ${clockTime(n.reminderMinute)}, before lineups lock on Sunday at 23:59.`}
+              </Text>
+            </>
+          ) : null}
         </Card>
 
         <Card>
@@ -89,27 +140,11 @@ export default function SettingsScreen() {
         </Card>
 
         <Card>
-          <Text variant="heading">Data</Text>
-          <KeyValue label="Prices" value={market.source === 'simulated' ? 'Simulated' : 'Alpaca, adjusted for splits and spin-offs'} />
-          <KeyValue label="Latest close" value={shortDateYear(market.asOf)} />
-          {prices.kind === 'ready' ? (
-            <KeyValue label="Years loaded" value={`${prices.loadedYears[0]} to ${prices.loadedYears[prices.loadedYears.length - 1]}`} />
-          ) : null}
-          <Text variant="caption" color="textMuted">
-            {prices.kind === 'loading'
-              ? 'Loading real prices. Simulated ones show until they arrive.'
-              : prices.kind === 'failed'
-                ? `Real prices could not be loaded, so these are simulated. ${prices.error}`
-                : 'Real daily prices, updated after every New York close. Returns are price returns, without dividends.'}
-          </Text>
-        </Card>
-
-        <Card>
           <Text variant="heading">Reset demo league</Text>
           <Text variant="small" color="textMuted">
             Clears your draft picks, lineups and queue in the demo league.
           </Text>
-          <Button variant="secondary" label="Reset league" onPress={() => setAsking('reset')} />
+          <Button variant="secondary" size="sm" label="Reset league" onPress={() => setAsking('reset')} />
         </Card>
       </Stack>
       <ConfirmDialog

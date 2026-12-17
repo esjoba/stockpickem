@@ -18,6 +18,7 @@ const DETAILS = [
   'create-league',
   'join-league',
   'new-team',
+  'settings',
 ];
 
 /** One bar for the team picker and the tabs, named for the picked team. */
@@ -34,7 +35,6 @@ export default function TabLayout() {
     leagues: nav.league,
     leaderboard: 'Ranking',
     stocks: 'Stocks',
-    settings: 'Settings',
   };
   return (
     <NavInsetProvider value={inset}>
