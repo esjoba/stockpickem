@@ -285,6 +285,10 @@ export const layout = {
   awardBadge: 44,
   /** The app window in the sign-in showcase. */
   showcaseWindow: { width: 380, height: 456 },
+  /** One team's row in the sign-in showcase's moving league table. */
+  showcaseTableRow: 52,
+  /** A roster spot in the sign-in showcase, two to a row. */
+  showcaseSlot: 52,
 } as const;
 
 /** A raised surface, such as an open menu. */
@@ -329,4 +333,6 @@ export const motion = {
   toastMs: 3200,
   /** How long each slide of the sign-in showcase stays. */
   showcaseSlideMs: 4200,
+  /** One step inside a showcase slide, such as a week of the league table. */
+  showcaseStepMs: 900,
 } as const;

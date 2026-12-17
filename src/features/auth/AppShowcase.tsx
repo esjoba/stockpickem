@@ -2,9 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 
 import {
-  Avatar,
-  Badge,
-  Card,
   Divider,
   Logo,
   Row,
@@ -17,9 +14,9 @@ import {
   radius,
   space,
   useReducedMotion,
-  type AvatarColor,
 } from '@/design';
-import { MatchReplay, ReplayResult } from '@/features/match/MatchReplay';
+import { MatchReplay } from '@/features/match/MatchReplay';
+import { CLIMB_MS, CROWN_MS, LeagueClimb, PlayoffCrown } from './ShowcaseScenes';
 import { PickScene } from './SignupShowcase';
 
 const MINE = [1.4, -0.9, 6.8, 3.2, 12.6];
@@ -27,19 +24,13 @@ const THEIRS = [3.1, 2.2, 4.5, 8.1, 9.4];
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 const DAY_MS = 700;
 
-const TABLE: Array<{ name: string; initials: string; color: AvatarColor; record: string; points: number; me?: boolean }> = [
-  { name: 'Bull Run', initials: 'BR', color: 'sky', record: '9-2', points: 412.6, me: true },
-  { name: "Sam's Squad", initials: 'SS', color: 'coral', record: '8-3', points: 398.1 },
-  { name: 'Index Huggers', initials: 'IH', color: 'teal', record: '7-4', points: 371.4 },
-  { name: 'Diamond Hands', initials: 'DH', color: 'amber', record: '5-6', points: 340.9 },
-  { name: 'Bear Necessities', initials: 'BN', color: 'pink', record: '3-8', points: 301.2 },
-];
-
 interface Slide {
   title: string;
   body: string;
   /** The screen's name in the window's title bar. */
   screenName: string;
+  /** Beside the screen's name, such as the week it shows. */
+  when?: string;
   /** How long the slide stays when playing. */
   ms: number;
   screen: () => ReactNode;
@@ -48,8 +39,9 @@ interface Slide {
 const SLIDES: Slide[] = [
   {
     title: 'Pick ten stocks',
-    body: 'Start ten S&P 500 stocks each week, with spots for every sector.',
+    body: 'Fill your roster with S&P 500 stocks, with spots for every sector, and start ten each week.',
     screenName: 'Lineup',
+    when: 'Week 11',
     ms: motion.showcaseSlideMs,
     screen: () => <PickScene name="Bull Run" />,
   },
@@ -57,6 +49,7 @@ const SLIDES: Slide[] = [
     title: 'Play a friend head to head',
     body: "Lineups lock Sunday at 23:59 CET. Every price move until Friday's close swings the lead.",
     screenName: 'Matchup',
+    when: 'Week 11',
     ms: (DAYS.length + 2) * DAY_MS + motion.showcaseSlideMs / 2,
     screen: () => (
       <MatchReplay
@@ -64,64 +57,29 @@ const SLIDES: Slide[] = [
         them={{ name: "Sam's Squad", initials: 'SS', color: 'coral', daily: THEIRS }}
         days={DAYS}
         dayMs={DAY_MS}
+        replayable={false}
       />
     ),
   },
   {
     title: 'Climb your league',
-    body: 'Private leagues with a December draft, a season and a playoff.',
+    body: 'Private leagues with a December draft. Every week you win, lose and move up or down the table.',
     screenName: 'Standings',
-    ms: motion.showcaseSlideMs,
-    screen: () => <MiniTable />,
+    ms: CLIMB_MS,
+    screen: () => <LeagueClimb />,
   },
   {
     title: 'Take the crown',
-    body: 'Own a stock for one week and find out whose read was best.',
-    screenName: 'Result',
-    ms: motion.showcaseSlideMs,
-    screen: () => <ReplayResult won tie={false} margin={MINE[4] - THEIRS[4]} them="Sam's Squad" changes={3} />,
+    body: 'The top teams meet in the playoffs for the title, and the season ends with four awards.',
+    screenName: 'Playoffs',
+    when: 'Season end',
+    ms: CROWN_MS,
+    screen: () => <PlayoffCrown />,
   },
 ];
 
-function MiniTable() {
-  return (
-    <Card padding="md" gap="sm">
-      <Row justify="between">
-        <Text variant="heading">Friday Close Club</Text>
-        <Badge label="WEEK 11" tone="neutral" />
-      </Row>
-      <Stack gap="none">
-        {TABLE.map((t, i) => (
-          <Stack key={t.name}>
-            {i > 0 ? <Divider /> : null}
-            <Row gap="sm" justify="between" paddingY="sm">
-              <Row gap="sm" flex>
-                <Text variant="label" color="textFaint" tabular>
-                  {`${i + 1}`}
-                </Text>
-                <Avatar initials={t.initials} color={t.color} size="sm" ring={t.me} />
-                <Stack gap="none" flex>
-                  <Text variant="label" numberOfLines={1}>
-                    {t.name}
-                  </Text>
-                  <Text variant="caption" color="textMuted" tabular>
-                    {t.record}
-                  </Text>
-                </Stack>
-              </Row>
-              <Text variant="label" tabular>
-                {t.points.toFixed(1)}
-              </Text>
-            </Row>
-          </Stack>
-        ))}
-      </Stack>
-    </Card>
-  );
-}
-
 /** A plain app window around a live piece of the app: a title bar and the screen. */
-function AppWindow({ title, children }: { title: string; children: ReactNode }) {
+function AppWindow({ title, when, children }: { title: string; when?: string; children: ReactNode }) {
   const w = layout.showcaseWindow;
   return (
     <View
@@ -140,9 +98,11 @@ function AppWindow({ title, children }: { title: string; children: ReactNode }) 
           <Logo size={space.xl} />
           <Text variant="label">{title}</Text>
         </Row>
-        <Text variant="caption" color="textMuted">
-          Week 11
-        </Text>
+        {when ? (
+          <Text variant="caption" color="textMuted">
+            {when}
+          </Text>
+        ) : null}
       </Row>
       <Divider />
       <View style={{ flex: 1, padding: space.md }}>{children}</View>
@@ -196,7 +156,7 @@ export function AppShowcase({ compact }: { compact?: boolean }) {
 
       <Row gap="xxl" align="center" justify="center">
         <Animated.View style={{ opacity: fade, alignItems: 'center', maxWidth: '100%' }} accessibilityLiveRegion="polite">
-          <AppWindow title={slide.screenName}>
+          <AppWindow title={slide.screenName} when={slide.when}>
             {/* A new key restarts the slide's own animation each time it shows. */}
             <View key={index} pointerEvents="none" aria-hidden>
               {slide.screen()}
