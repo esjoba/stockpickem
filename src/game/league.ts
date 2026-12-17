@@ -6,7 +6,7 @@
  */
 import type { AvatarColor } from '@/design/tokens';
 import { DEFAULT_SCORING, type ScoringSettings } from '@/domain/points';
-import { DEFAULT_SETTINGS, type InvitePolicy, type JoinPolicy, type LeagueFormat, type LeagueSettings } from '@/domain/rules';
+import { DEFAULT_SETTINGS, type InvitePolicy, type JoinPolicy, type LeagueFormat, type LeagueSettings, type TradeExpiry } from '@/domain/rules';
 import { getState } from '@/state/store';
 
 /**
@@ -238,6 +238,7 @@ export interface LeagueEdits {
   pickSeconds?: number;
   joinPolicy?: JoinPolicy;
   invitePolicy?: InvitePolicy;
+  tradeExpiry?: TradeExpiry;
   invites?: PendingInvite[];
 }
 
@@ -248,7 +249,7 @@ export const OPEN_SPOT = 'Open spot';
 export function applyEdits(league: League, edits: LeagueEdits | undefined): League {
   if (!edits) return league;
   const removed = new Set(edits.removed ?? []);
-  const { draftAt, pickSeconds, joinPolicy, invitePolicy } = edits;
+  const { draftAt, pickSeconds, joinPolicy, invitePolicy, tradeExpiry } = edits;
   const settings = { ...league.settings };
   if (draftAt !== undefined) {
     if (draftAt === null) delete settings.draftAt;
@@ -257,6 +258,7 @@ export function applyEdits(league: League, edits: LeagueEdits | undefined): Leag
   if (pickSeconds !== undefined) settings.pickSeconds = pickSeconds;
   if (joinPolicy) settings.joinPolicy = joinPolicy;
   if (invitePolicy) settings.invitePolicy = invitePolicy;
+  if (tradeExpiry) settings.tradeExpiry = tradeExpiry;
   return {
     ...league,
     name: edits.name ?? league.name,

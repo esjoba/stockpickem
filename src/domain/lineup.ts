@@ -124,3 +124,40 @@ export function lineupProblems(roster: readonly string[], starters: readonly str
   }
   return out;
 }
+
+export interface LineupChecks {
+  /** No star for this week or an earlier one, so the first starter is the hero. */
+  noHero: boolean;
+  /** Starting spots left empty. */
+  emptySpots: number;
+  /** Bench stocks that could fill an empty spot, in roster order. */
+  canFill: string[];
+  /** Sectors over their starting or team spots. */
+  overSpots: LineupProblem[];
+}
+
+/** What a lineup reminder checks before a week locks. */
+export function lineupChecks(
+  roster: readonly string[],
+  starters: readonly string[],
+  picks: Readonly<Record<string, string>> | undefined,
+  week: number,
+  rules: LineupRules,
+): LineupChecks {
+  const caps = starterCaps(rules);
+  const latest = Object.entries(picks ?? {})
+    .filter(([k]) => Number(k) <= week)
+    .sort(([a], [b]) => Number(b) - Number(a))[0]?.[1];
+  const starred = latest !== undefined && starters.includes(latest);
+  const emptySpots = Math.max(0, rules.starters - starters.length);
+  const counts = sectorCounts(starters);
+  const canFill = emptySpots
+    ? roster.filter((s) => !starters.includes(s) && (counts.get(getStock(s).sector) ?? 0) < caps[getStock(s).sector])
+    : [];
+  return { noHero: !starred, emptySpots, canFill, overSpots: lineupProblems(roster, starters, rules) };
+}
+
+/** A reminder goes out when a check fails, and always before Week 1. */
+export function shouldRemind(checks: LineupChecks, week: number): boolean {
+  return week === 1 || checks.noHero || checks.emptySpots > 0 || checks.overSpots.length > 0;
+}

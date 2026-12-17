@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 
 import { Badge, Button, Card, Divider, KeyValue, Row, Stack, Text, localMoment } from '@/design';
+import { TRADE_EXPIRY_LABELS } from '@/domain/rules';
 import { canInvite, draftStartsAt, formatLine, isAdmin, playoffLine } from '@/game/league';
 import type { LeagueView } from '@/game/useLeague';
 import { ScoringSummary } from '@/features/ScoringSummary';
@@ -50,6 +51,8 @@ export function LeagueSettingsView({ view }: { view: LeagueView }) {
           <KeyValue label="Time per pick" value={`${s.pickSeconds} seconds`} />
           <Divider />
           <KeyValue label="Playoffs" value={`Top ${s.playoffTeams}`} />
+          <Divider />
+          <KeyValue label="Trade offers stand" value={TRADE_EXPIRY_LABELS[s.tradeExpiry ?? 'lock']} />
         </Card>
         <Text variant="caption" color="textMuted">
           {`${formatLine(s.format ?? 'fullYear')} ${playoffLine(s.playoffTeams)} Sector spots are sized by each sector's share of the index.`}

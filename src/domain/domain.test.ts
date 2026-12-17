@@ -17,8 +17,8 @@ import { bracketSeeds, roundRobin } from './schedule';
 import { checkTrade, checkTransaction, fromWeekKey, recordTransaction, rosterAt, swapInLineup, tradesFor, weekKey } from './roster';
 import { periodReturn } from './scoring';
 import { DEFAULT_SCORING, leagueScore, lineupPoints, outcome, pairBySector, stockPoints, weekBoard } from './points';
-import { capsFillRoster, draftLengthMs, draftTimeProblem, firstLeagueWeek, playoffWeeks, sectorCapsFor } from './rules';
-import { canSwapStarter, defaultStarters, dropInLineup, heroFor, lineupProblems, starterCaps } from './lineup';
+import { capsFillRoster, draftLengthMs, draftTimeProblem, firstLeagueWeek, playoffWeeks, sectorCapsFor, tradeOfferExpiresAt } from './rules';
+import { canSwapStarter, defaultStarters, dropInLineup, heroFor, lineupChecks, lineupProblems, shouldRemind, starterCaps } from './lineup';
 import { makeSeries } from '@/data/market/types';
 import { gradeUniverse, type StockMetrics } from './grades';
 
@@ -604,4 +604,47 @@ test('league insights and awards agree with the standings', () => {
     const owners = ownersAt(ctx, r.to!);
     for (const s of [...r.top, ...r.bottom]) assert.equal(owners.get(s.symbol), s.owner, `${s.symbol} is owned by ${s.owner}`);
   }
+});
+
+test('trade offers lapse at the next lock by default, or after the days an admin sets', () => {
+  const made = Date.UTC(2027, 0, 12, 9);
+  const lock = Date.UTC(2027, 0, 17, 22, 59);
+  assert.equal(tradeOfferExpiresAt(made, lock), lock);
+  assert.equal(tradeOfferExpiresAt(made, lock, 'lock'), lock);
+  assert.equal(tradeOfferExpiresAt(made, lock, '1d'), made + 86_400_000);
+  assert.equal(tradeOfferExpiresAt(made, lock, '7d'), made + 7 * 86_400_000);
+  const edited = applyEdits(DEMO_LEAGUE, { tradeExpiry: '3d' });
+  assert.equal(edited.settings.tradeExpiry, '3d');
+  assert.equal(DEMO_LEAGUE.settings.tradeExpiry, undefined);
+});
+
+test('lineup reminders go out when a check fails, and always before Week 1', () => {
+  const rules = { ...DEFAULT_SETTINGS, starters: DEFAULT_SETTINGS.starters };
+  const caps = starterCaps(rules);
+  const roster = suggestedRoster(new SimulatedMarket('2026-06-10'), 2026);
+  assert.deepEqual(lineupProblems(roster, [], rules), []);
+  const starters = defaultStarters(roster, rules.starters, caps);
+  assert.equal(starters.length, rules.starters);
+
+  const unstarred = lineupChecks(roster, starters, undefined, 3, rules);
+  assert.equal(unstarred.noHero, true);
+  assert.equal(shouldRemind(unstarred, 3), true);
+
+  const hero = starters[2];
+  const set = lineupChecks(roster, starters, { 2: hero }, 3, rules);
+  assert.deepEqual(set, { noHero: false, emptySpots: 0, canFill: [], overSpots: [] });
+  assert.equal(shouldRemind(set, 3), false);
+  assert.equal(shouldRemind(set, 1), true);
+
+  // A star on a stock that no longer starts doesn't count.
+  const benched = roster.find((s) => !starters.includes(s))!;
+  assert.equal(lineupChecks(roster, starters, { 3: benched }, 3, rules).noHero, true);
+  // A star for a later week doesn't count yet.
+  assert.equal(lineupChecks(roster, starters, { 4: hero }, 3, rules).noHero, true);
+
+  const short = lineupChecks(roster, starters.slice(1), { 1: hero }, 3, rules);
+  assert.equal(short.emptySpots, 1);
+  assert.ok(short.canFill.length > 0);
+  assert.ok(short.canFill.every((s) => !starters.slice(1).includes(s)));
+  assert.equal(shouldRemind(short, 3), true);
 });

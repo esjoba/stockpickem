@@ -30,7 +30,7 @@ import {
   toast,
 } from '@/design';
 import { auth, isEmail } from '@/auth';
-import { draftLengthMs, draftTimeProblem, PICK_SECONDS, type InvitePolicy, type JoinPolicy } from '@/domain/rules';
+import { draftLengthMs, draftTimeProblem, PICK_SECONDS, TRADE_EXPIRIES, TRADE_EXPIRY_LABELS, type InvitePolicy, type JoinPolicy, type TradeExpiry } from '@/domain/rules';
 import {
   OPEN_SPOT,
   leagueInviteCode,
@@ -52,6 +52,7 @@ export function LeagueAdminView({ view }: { view: LeagueView }) {
       <MembersCard view={view} />
       <InviteCard view={view} />
       <JoiningCard view={view} />
+      <TradesCard view={view} />
       <DraftCard view={view} />
       <ScoringCard view={view} />
     </Stack>
@@ -346,6 +347,38 @@ export function InviteCard({ view }: { view: LeagueView }) {
           ) : null}
         </Stack>
       ) : null}
+    </Card>
+  );
+}
+
+const EXPIRY_TOASTS: Record<TradeExpiry, string> = {
+  lock: 'Trade offers stand until the next week locks',
+  '1d': 'Trade offers stand for 1 day',
+  '3d': 'Trade offers stand for 3 days',
+  '7d': 'Trade offers stand for 7 days',
+};
+
+function TradesCard({ view }: { view: LeagueView }) {
+  const { league } = view;
+  return (
+    <Card gap="md">
+      <SectionTitle
+        title="Trades"
+        info="A trade offer waits for the other manager's answer, then lapses. Until lock means it ends when the next week locks, Sunday 23:59 CET. With a number of days, an offer accepted after a lock applies from the week after."
+      />
+      <Stack gap="xs">
+        <Text variant="label">Offers stand</Text>
+        <Segmented<TradeExpiry>
+          block
+          options={TRADE_EXPIRIES.map((value) => ({ value, label: TRADE_EXPIRY_LABELS[value] }))}
+          value={league.settings.tradeExpiry ?? 'lock'}
+          onChange={(tradeExpiry) => {
+            actions.editLeague(league.id, { tradeExpiry });
+            toast(EXPIRY_TOASTS[tradeExpiry]);
+          }}
+          accessibilityLabel="Trade offers stand"
+        />
+      </Stack>
     </Card>
   );
 }
