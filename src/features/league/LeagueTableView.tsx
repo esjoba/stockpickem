@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable } from 'react-native';
+import { Pressable, useWindowDimensions } from 'react-native';
 
 import { Card, Divider, Icon, Points, Row, Stack, Text, icon, layout, motion, pts, record, } from '@/design';
 import { formatLine, isAdmin, playoffLine, teamById } from '@/game/league';
@@ -14,6 +14,7 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
   const s = league.settings;
   const scoreWeek = phase.kind === 'offseason' ? undefined : phase.week.week;
   const games = scoreWeek ? weekMatchups(results, scoreWeek, now) : [];
+  const stacked = useWindowDimensions().width < layout.splitBreakpoint;
 
   return (
     <Stack gap="lg">
@@ -113,21 +114,43 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
                     accessibilityLabel={`${a.name} ${pts(g.home.score.total)} points against ${b.name} ${pts(g.away.score.total)} points. See the matchup`}
                     style={({ pressed }) => ({ opacity: pressed ? motion.pressedOpacity : 1 })}
                   >
-                    <Row paddingY="sm" gap="sm">
-                      <Stack flex shrink>
-                        <TeamChip team={a} size="sm" />
-                      </Stack>
-                      <Stack width={layout.numberColumn} align="end">
-                        <Points value={g.home.score.total} />
-                      </Stack>
-                      <Stack width={layout.numberColumn}>
-                        <Points value={g.away.score.total} align="left" />
-                      </Stack>
-                      <Row flex shrink justify="end">
-                        <TeamChip team={b} size="sm" align="right" />
+                    {stacked ? (
+                      // Phones: one team a line, so both names fit.
+                      <Row paddingY="sm" gap="sm">
+                        <Stack flex shrink gap="xs">
+                          {[
+                            { team: a, score: g.home.score.total },
+                            { team: b, score: g.away.score.total },
+                          ].map(({ team, score }) => (
+                            <Row key={team.id} gap="sm">
+                              <Stack flex shrink>
+                                <TeamChip team={team} size="sm" />
+                              </Stack>
+                              <Stack width={layout.numberColumn} align="end">
+                                <Points value={score} />
+                              </Stack>
+                            </Row>
+                          ))}
+                        </Stack>
+                        <Icon name="chevronRight" color="textFaint" size="sm" />
                       </Row>
-                      <Icon name="chevronRight" color="textFaint" size="sm" />
-                    </Row>
+                    ) : (
+                      <Row paddingY="sm" gap="sm">
+                        <Stack flex shrink>
+                          <TeamChip team={a} size="sm" />
+                        </Stack>
+                        <Stack width={layout.numberColumn} align="end">
+                          <Points value={g.home.score.total} />
+                        </Stack>
+                        <Stack width={layout.numberColumn}>
+                          <Points value={g.away.score.total} align="left" />
+                        </Stack>
+                        <Row flex shrink justify="end">
+                          <TeamChip team={b} size="sm" align="right" />
+                        </Row>
+                        <Icon name="chevronRight" color="textFaint" size="sm" />
+                      </Row>
+                    )}
                   </Pressable>
                 </Stack>
               );
