@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 
 import { Button, Card, ConfirmDialog, KeyValue, Row, Screen, Segmented, Stack, Stepper, Text, TopBar, toast } from '@/design';
-import { DEMO_LEAGUE } from '@/game/league';
+import { DEMO_LEAGUE, DEMO_SEASON, DEMO_TEAM_ID, canHaveDemoTeam } from '@/game/league';
+import { demoStages } from '@/game/demoTeam';
 import { actions, getState, useAppState, type Appearance } from '@/state/store';
 import { auth } from '@/auth';
 import type { NotificationPrefs } from '@/auth/types';
@@ -36,9 +37,10 @@ function OnOffToggle({ on, onChange, label }: { on: boolean; onChange: (on: bool
 }
 
 export default function SettingsScreen() {
-  const { profile, appearance, notifications: n } = useAppState();
+  const { profile, appearance, notifications: n, leagues, activeTeam } = useAppState();
+  const hasDemo = leagues.includes(DEMO_TEAM_ID);
   const s = DEMO_LEAGUE.settings;
-  const [asking, setAsking] = useState<'signOut' | 'reset' | null>(null);
+  const [asking, setAsking] = useState<'signOut' | 'reset' | 'removeDemo' | null>(null);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
     <Screen header={<TopBar title="Settings" onBack={back} />}>
@@ -69,6 +71,33 @@ export default function SettingsScreen() {
             accessibilityLabel="Appearance"
           />
         </Card>
+
+        {canHaveDemoTeam(profile?.email) ? (
+        <Card>
+          <Text variant="heading">Demo team</Text>
+          <Text variant="small" color="textMuted">
+            {`A league team on a clock of its own, set to the ${DEMO_SEASON} season. Step from draft day through every week to show a draft, a matchup and the public leaderboard moving, then go back to draft day and show it again. Your other teams stay on today's date.`}
+          </Text>
+          {hasDemo ? (
+            <Row gap="sm" wrap>
+              {activeTeam !== DEMO_TEAM_ID ? (
+                <Button variant="secondary" label="Pick the demo team" onPress={() => actions.setActiveTeam(DEMO_TEAM_ID)} />
+              ) : null}
+              <Button variant="quiet" label="Remove the demo team" onPress={() => setAsking('removeDemo')} />
+            </Row>
+          ) : (
+            <Button
+              variant="secondary"
+              icon="play"
+              label="Add the demo team"
+              onPress={() => {
+                actions.addDemoTeam(DEMO_TEAM_ID, demoStages()[0].at);
+                router.navigate('/');
+              }}
+            />
+          )}
+        </Card>
+        ) : null}
 
         <Card>
           <Text variant="heading">Notifications</Text>
@@ -157,6 +186,19 @@ export default function SettingsScreen() {
           setAsking(null);
           await auth.signOut();
           actions.signedOut();
+        }}
+      />
+      <ConfirmDialog
+        visible={asking === 'removeDemo'}
+        title="Remove the demo team?"
+        message="Its draft and lineups go with it. You can add a fresh one at any time."
+        confirmLabel="Remove"
+        destructive
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          setAsking(null);
+          actions.removeDemoTeam(DEMO_TEAM_ID);
+          toast('Demo team removed');
         }}
       />
       <ConfirmDialog

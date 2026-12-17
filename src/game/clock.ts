@@ -13,6 +13,8 @@ import type { MarketData } from '@/data/market/types';
 import { lastClosedTradingDay, lastOpenedTradingDay, phaseAt, type SeasonPhase } from '@/domain/calendar';
 import { useAppState, type ClockMode } from '@/state/store';
 
+import { DEMO_TEAM_ID, canHaveDemoTeam } from './league';
+
 export const DEMO_NOW = new Date('2026-06-10T21:30:00Z');
 
 const markets = new Map<string, MarketData>();
@@ -38,20 +40,31 @@ export function marketAt(now: Date): MarketData {
   return m;
 }
 
-function nowFor(mode: ClockMode): Date {
+/** The demo team's moment, while it is the picked team. */
+function useDemoAt(): number | undefined {
+  const { activeTeam, demoAt, leagues, profile } = useAppState();
+  return activeTeam === DEMO_TEAM_ID && leagues.includes(DEMO_TEAM_ID) && canHaveDemoTeam(profile?.email) ? demoAt : undefined;
+}
+
+function nowFor(mode: ClockMode, demoAt: number | undefined): Date {
+  if (demoAt !== undefined) return new Date(demoAt);
   return mode === 'demo' ? DEMO_NOW : new Date();
 }
 
-/** The current moment, ticking every `everyMs` on the live clock. */
+/**
+ * The current moment, ticking every `everyMs` on the live clock. While the
+ * demo team is picked it is the demo's moment, which only its controls move.
+ */
 export function useNow(everyMs = 30_000): Date {
   const { clock } = useAppState();
-  const [now, setNow] = useState(() => nowFor(clock));
+  const demoAt = useDemoAt();
+  const [now, setNow] = useState(() => nowFor(clock, demoAt));
   useEffect(() => {
-    setNow(nowFor(clock));
-    if (clock === 'demo') return;
+    setNow(nowFor(clock, demoAt));
+    if (clock === 'demo' || demoAt !== undefined) return;
     const id = setInterval(() => setNow(new Date()), everyMs);
     return () => clearInterval(id);
-  }, [clock, everyMs]);
+  }, [clock, everyMs, demoAt]);
   return now;
 }
 
@@ -60,12 +73,18 @@ export interface GameClock {
   phase: SeasonPhase;
   market: MarketData;
   mode: ClockMode;
+  /** The demo team is picked: the clock is its own and moves only by its controls. */
+  demoTeam: boolean;
 }
 
 export function useGameClock(everyMs?: number): GameClock {
   const now = useNow(everyMs);
   const { clock } = useAppState();
+  const demoTeam = useDemoAt() !== undefined;
   // Re-derive the market when real prices arrive or more years load.
   const prices = usePriceStatus();
-  return useMemo(() => ({ now, phase: phaseAt(now), market: marketAt(now), mode: clock }), [now, clock, prices]);
+  return useMemo(
+    () => ({ now, phase: phaseAt(now), market: marketAt(now), mode: demoTeam ? 'demo' : clock, demoTeam }),
+    [now, clock, prices, demoTeam],
+  );
 }

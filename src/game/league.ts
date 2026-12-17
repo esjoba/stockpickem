@@ -65,13 +65,39 @@ export const DEMO_LEAGUE: League = {
   ],
 };
 
+/** The league the demo team plays in. Its clock is the demo's own, so the 2026 season can be played again and again. */
+export const DEMO_TEAM_ID = 'demo-team';
+/** The season the demo team plays: the last full one with real prices. */
+export const DEMO_SEASON = 2026;
+
+/** Emails of the accounts that may have the demo team, from EXPO_PUBLIC_DEMO_TEAM_EMAILS. */
+const DEMO_TEAM_EMAILS = (process.env.EXPO_PUBLIC_DEMO_TEAM_EMAILS ?? '')
+  .split(',')
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
+
+/** Whether the signed-in account may have the demo team. Only accounts named in the app's settings may. */
+export function canHaveDemoTeam(email: string | undefined): boolean {
+  return !!email && DEMO_TEAM_EMAILS.includes(email.trim().toLowerCase());
+}
+
+export const DEMO_TEAM_LEAGUE: League = {
+  id: DEMO_TEAM_ID,
+  name: 'Demo League',
+  adminTeamIds: ['you'],
+  settings: DEFAULT_SETTINGS,
+  firstSeason: DEMO_SEASON,
+  teams: DEMO_LEAGUE.teams.map((t) => (t.isUser ? { ...t, name: 'Demo Team', initials: 'DT' } : t)),
+};
+
 /** Leagues every player can join with an invite. */
 export const LEAGUES: League[] = [DEMO_LEAGUE];
 
-/** Every league on this device: the built-in ones and the ones the user created. */
+/** Every league on this device: the built-in ones, the demo team's and the ones the user created. */
 export function allLeagues(): League[] {
   const { createdLeagues, leagueEdits, teamNames } = getState();
-  return [...LEAGUES, ...createdLeagues.map(fromSave)].map((l) => withTeamName(withEdits(l, leagueEdits[l.id]), teamNames[l.id]));
+  const demo = canHaveDemoTeam(getState().profile?.email) ? [DEMO_TEAM_LEAGUE] : [];
+  return [...LEAGUES, ...demo, ...createdLeagues.map(fromSave)].map((l) => withTeamName(withEdits(l, leagueEdits[l.id]), teamNames[l.id]));
 }
 
 const migrated = new WeakMap<League, League>();

@@ -325,6 +325,8 @@ export const motion = {
   botPickMs: 900,
   /** One trading day of a matchup replay. */
   replayDayMs: 1100,
+  /** One week of the demo team's season played through. */
+  demoWeekMs: 1400,
   /** How far a screen scrolls each frame while a row is dragged at its edge. */
   dragScrollStep: 10,
   /** A number rolling to its new value. */
