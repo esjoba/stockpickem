@@ -20,9 +20,14 @@ function cetMoment(ms: number): string {
   return `${day}, ${time} ${summer ? 'CEST' : 'CET'}`;
 }
 
-/** Week 1's Monday: the first Monday on or after 1 January, or 1 February for a ten-month league. */
-function weekOne(season: number, format: string | undefined): string {
-  const d = new Date(Date.UTC(season, format === 'tenMonths' ? 1 : 0, 1));
+/**
+ * Week 1's Monday: the first Monday on or after 1 January, or 1 February for
+ * a ten-month league. A league that plays two seasons a year starts its
+ * second on the first Monday on or after 1 July.
+ */
+function weekOne(season: number, format: string | undefined, now: Date): string {
+  const secondHalf = format === 'twoSeasons' && now.getUTCMonth() >= 5 && now.getUTCMonth() <= 10;
+  const d = new Date(Date.UTC(season, secondHalf ? 6 : format === 'tenMonths' ? 1 : 0, 1));
   while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(d);
 }
@@ -44,7 +49,7 @@ function leagueFacts(name: string, settings: StoredSettings, joined: number): No
     teamCount: settings.teamCount ?? 10,
     joined,
     draft: settings.draftAt && settings.draftAt > now.getTime() ? cetMoment(settings.draftAt) : undefined,
-    weekOne: weekOne(season, settings.format),
+    weekOne: weekOne(season, settings.format, now),
     playoffs: `Top ${top}, over the last ${weeks === 1 ? 'week' : `${weeks} weeks`}`,
   };
 }

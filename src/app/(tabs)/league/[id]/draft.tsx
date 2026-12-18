@@ -26,8 +26,9 @@ import {
 } from '@/design';
 import { SECTORS, type Sector } from '@/data/universe';
 import { checkPick, pickPosition, sectorCounts } from '@/domain/draft';
+import { seasonLabel } from '@/domain/calendar';
 import { isAdmin, teamById, userTeam } from '@/game/league';
-import { draftBoard } from '@/game/rankings';
+import { boardSeasonLabel, draftBoard } from '@/game/rankings';
 import { useLeague } from '@/game/useLeague';
 import { DraftBoard } from '@/features/draft/DraftBoard';
 import { useDraftRunner } from '@/features/draft/useDraftRunner';
@@ -106,7 +107,7 @@ function DraftRoom({
         ),
       },
       { key: 'avg', label: 'Avg week', value: (s) => boardBy.get(s)!.avgWeek, render: (s) => <Delta value={boardBy.get(s)!.avgWeek} /> },
-      { key: 'last', label: `${draft.season - 1}`, value: (s) => boardBy.get(s)!.lastRet, render: (s) => <Delta value={boardBy.get(s)!.lastRet} digits={0} /> },
+      { key: 'last', label: boardSeasonLabel(draft.season), value: (s) => boardBy.get(s)!.lastRet, render: (s) => <Delta value={boardBy.get(s)!.lastRet} digits={0} /> },
     ],
     [boardBy, draft.season],
   );
@@ -121,7 +122,7 @@ function DraftRoom({
   const statusCard =
     draft.status === 'scheduled' ? (
       <Card>
-        <Text variant="title">{`${draft.season} redraft`}</Text>
+        <Text variant="title">{`${seasonLabel(draft.season)} redraft`}</Text>
         <Text variant="small" color="textMuted">
           {`A snake draft over ${settings.rosterSize} rounds, ${settings.pickSeconds} seconds a pick, with sector spots sized by each sector's share of the index. It has to finish before Week 1 locks ${phase.kind === 'offseason' ? localMoment(phase.firstLock) : ''}.`}
         </Text>
@@ -229,7 +230,7 @@ function DraftRoom({
           sorts={[
             { value: 'rank', label: 'Rank' },
             { value: 'avg', label: 'Avg week' },
-            { value: 'last', label: `${draft.season - 1}` },
+            { value: 'last', label: boardSeasonLabel(draft.season) },
           ]}
           include={include}
           onPress={(s) => openStock(s, `league=${league.id}`)}

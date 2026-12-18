@@ -5,8 +5,9 @@
  */
 import type { MarketData } from '@/data/market/types';
 import { STOCKS } from '@/data/universe';
-import { seasonWeeks } from '@/domain/calendar';
+import { seasonHalf, seasonLabel, seasonWeeks, seasonYear, splitSeason } from '@/domain/calendar';
 import { DEFAULT_SCORING, stockPoints, weekBoard, type ScoringSettings } from '@/domain/points';
+import { periodReturn } from '@/domain/scoring';
 import { seasonStats } from '@/domain/stats';
 
 import { gaussian, seeded } from '@/data/market/random';
@@ -26,14 +27,28 @@ export interface BoardRow {
 
 const boards = new Map<string, BoardRow[]>();
 
-/** Rankings for the draft before `season`, from the season before it. */
-export function draftBoard(market: MarketData, season: number, scoring: ScoringSettings = DEFAULT_SCORING): BoardRow[] {
-  // Once the prior season is over its numbers stop changing; until then they move with the data.
-  const settled = market.asOf >= `${season}-01-01`;
-  const key = `${settled ? market.source : market.id}:${season}:${JSON.stringify(scoring)}`;
+/**
+ * The stretch a draft ranks on: the calendar year before, or for the July to
+ * November season of a two-season league, January to May of the same year.
+ */
+export function boardSeasonOf(seasonId: number): number {
+  return seasonHalf(seasonId) === 2 ? splitSeason(seasonYear(seasonId), 1) : seasonYear(seasonId) - 1;
+}
+
+/** The name of the stretch a draft ranks on, for column heads: 2026, or Jan–May 2027. */
+export function boardSeasonLabel(seasonId: number): string {
+  return seasonLabel(boardSeasonOf(seasonId));
+}
+
+/** Rankings for the draft before `season`, from the stretch before it (see boardSeasonOf). */
+export function draftBoard(market: MarketData, seasonId: number, scoring: ScoringSettings = DEFAULT_SCORING): BoardRow[] {
+  const prior = boardSeasonOf(seasonId);
+  const half = seasonHalf(seasonId) === 2;
+  // Once the prior stretch is over its numbers stop changing; until then they move with the data.
+  const settled = market.asOf >= `${seasonYear(seasonId)}-${half ? '06' : '01'}-01`;
+  const key = `${settled ? market.source : market.id}:${prior}:${JSON.stringify(scoring)}`;
   const hit = boards.get(key);
   if (hit) return hit;
-  const prior = season - 1;
   const weeks = seasonWeeks(prior).filter((w) => w.days[w.days.length - 1] <= market.asOf);
   const pointSums = new Map<string, { sum: number; n: number }>();
   for (const w of weeks) {
@@ -48,7 +63,7 @@ export function draftBoard(market: MarketData, season: number, scoring: ScoringS
     }
   }
   const rows = STOCKS.map((s) => {
-    const st = seasonStats(market, s.symbol, prior);
+    const st = half ? spanStats(market, s.symbol, weeks) : seasonStats(market, s.symbol, prior);
     const acc = pointSums.get(s.symbol);
     return {
       symbol: s.symbol,
@@ -62,6 +77,30 @@ export function draftBoard(market: MarketData, season: number, scoring: ScoringS
   rows.forEach((r, i) => (r.rank = i + 1));
   boards.set(key, rows);
   return rows;
+}
+
+/** Return, average week and weeks beating the S&P 500 over a run of game weeks. */
+function spanStats(market: MarketData, symbol: string, weeks: ReturnType<typeof seasonWeeks>) {
+  const series = market.series(symbol);
+  const bench = market.benchmark();
+  const rets: number[] = [];
+  let beat = 0;
+  for (const w of weeks) {
+    const r = periodReturn(series, w.days);
+    if (!r || r.daysCounted !== w.days.length) continue;
+    rets.push(r.ret);
+    const b = periodReturn(bench, w.days);
+    if (b && r.ret > b.ret) beat++;
+  }
+  if (rets.length === 0) return null;
+  const days = weeks.flatMap((w) => w.days);
+  const whole = periodReturn(series, days);
+  return {
+    ret: whole?.ret ?? 0,
+    avgWeek: rets.reduce((a, b) => a + b, 0) / rets.length,
+    weeks: rets.length,
+    weeksBeatIndex: beat,
+  };
 }
 
 const METRIC: Record<Strategy, (r: BoardRow) => number> = {

@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 
 import { Button, Card, Stack, Text, localMoment, ordinal, record, shortDate } from '@/design';
-import { practiceUntil } from '@/domain/calendar';
-import { userTeam } from '@/game/league';
+import { practiceUntil, redraftMonth, seasonLabel } from '@/domain/calendar';
+import { nextDraftSeason, userTeam } from '@/game/league';
 import { editableWeek, heroOf, rosterFor, rosterWeek, standings, startersFor } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
 import { actions } from '@/state/store';
@@ -32,7 +32,7 @@ export function TeamView({ view, showHeader = true }: { view: LeagueView; showHe
       <Card>
         <Text variant="heading">No team yet</Text>
         <Text variant="small" color="textMuted">
-          {openDraft ? `Your ${openDraft.season} roster is made in the draft.` : 'Your roster is made in the December draft.'}
+          {openDraft ? `Your ${seasonLabel(openDraft.season)} roster is made in the draft.` : `Your roster is made in the ${redraftMonth(nextDraftSeason(phase))} draft.`}
         </Text>
         {openDraft ? <Button label="Go to the draft" onPress={() => router.push(`/league/${league.id}/draft`)} /> : null}
       </Card>
@@ -61,8 +61,8 @@ export function TeamView({ view, showHeader = true }: { view: LeagueView; showHe
         note={
           view.practice
             ? phase.kind === 'live'
-              ? `The December week of ${shortDate(view.practice.monday)} is being played with this lineup. You can change it again when New York closes, ${localMoment(view.practice.endAt)}.`
-              : `Changes play from the next December week, locking ${localMoment(practiceUntil(view.practice))}.`
+              ? `The ${redraftMonth(ctx.season)} week of ${shortDate(view.practice.monday)} is being played with this lineup. You can change it again when New York closes, ${localMoment(view.practice.endAt)}.`
+              : `Changes play from the next ${redraftMonth(ctx.season)} week, locking ${localMoment(practiceUntil(view.practice))}.`
             : phase.kind === 'live' && editWeek
               ? `Week ${phase.week.week} is being played with the lineup you locked. Changes here start in Week ${editWeek}.`
               : undefined
@@ -86,10 +86,10 @@ export function LeagueTeamHeader({ view }: { view: LeagueView }) {
   const subtitle = !row
     ? league.name
     : view.isNew && row.wins + row.losses + row.ties === 0
-      ? `First season ${ctx.season}`
+      ? `First season ${seasonLabel(ctx.season)}`
       : ctx.season === results.season
-        ? `${ordinal(rowIndex + 1)} in ${results.season} at ${record(row.wins, row.losses, row.ties)}`
-        : `Drafted for ${ctx.season}. Finished ${ordinal(rowIndex + 1)} in ${results.season}.`;
+        ? `${ordinal(rowIndex + 1)} in ${seasonLabel(results.season)} at ${record(row.wins, row.losses, row.ties)}`
+        : `Drafted for ${seasonLabel(ctx.season)}. Finished ${ordinal(rowIndex + 1)} in ${seasonLabel(results.season)}.`;
   return (
     <TeamHeader
       name={me.name}

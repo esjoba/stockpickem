@@ -4,11 +4,13 @@ import { SECTORS, STOCKS, type Sector } from '@/data/universe';
 import { DEFAULT_SCORING, type ScoringSettings } from './points';
 
 /**
- * When the regular season starts. A full year starts in the first week of
- * January; ten months start in the first week of February. Both end with the
- * playoffs in November.
+ * When the league plays. A full year starts in the first week of January; ten
+ * months start in the first week of February. Both end with the playoffs in
+ * November, and December is the redraft. Two seasons split the year: January
+ * to May, a redraft in June, July to November, a redraft in December, each
+ * with its own playoffs.
  */
-export type LeagueFormat = 'fullYear' | 'tenMonths';
+export type LeagueFormat = 'fullYear' | 'tenMonths' | 'twoSeasons';
 
 export interface LeagueSettings {
   teamCount: number;
@@ -19,7 +21,7 @@ export interface LeagueSettings {
   starters: number;
   /** Most stocks a roster may hold from each GICS sector. */
   sectorCaps: Record<Sector, number>;
-  /** Teams that reach the elimination playoff at the end of November: 2, 4 or 8. */
+  /** Teams that reach the elimination playoff at the end of each season: 2, 4 or 8. */
   playoffTeams: number;
   /** Seconds a manager has to make a draft pick before autopick steps in. */
   pickSeconds: number;
@@ -125,7 +127,7 @@ export function playoffWeeks(settings: Pick<LeagueSettings, 'playoffTeams'>): nu
 
 /** The first regular-season week of a league: the first week whose Monday is in its starting month. */
 export function firstLeagueWeek(format: LeagueFormat, mondays: readonly string[]): number {
-  if (format === 'fullYear') return 1;
+  if (format !== 'tenMonths') return 1;
   const i = mondays.findIndex((m) => m.slice(5, 7) >= '02');
   return i < 0 ? 1 : i + 1;
 }

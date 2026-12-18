@@ -30,10 +30,12 @@ import {
   toast,
 } from '@/design';
 import { auth, isEmail } from '@/auth';
+import { nextSeasonOf, redraftMonth, seasonLabel } from '@/domain/calendar';
 import { draftLengthMs, draftTimeProblem, PICK_SECONDS, TRADE_EXPIRIES, TRADE_EXPIRY_LABELS, type InvitePolicy, type JoinPolicy, type TradeExpiry } from '@/domain/rules';
 import {
   OPEN_SPOT,
   leagueInviteCode,
+  nextDraftSeason,
   leagueNameProblem,
   removeProblem,
   toggleAdmin,
@@ -495,8 +497,8 @@ function DraftCard({ view }: { view: LeagueView }) {
           {openDraft?.status === 'live'
             ? 'The draft is on now.'
             : openDraft?.status === 'complete'
-              ? `The ${openDraft.season} draft is done. You can set the next one in December.`
-              : 'Drafts happen in December. You can set the date once December starts.'}
+              ? `The ${seasonLabel(openDraft.season)} draft is done. You can set the next one in ${redraftMonth(nextSeasonOf(openDraft.season))}.`
+              : `Drafts happen in ${redraftMonth(nextDraftSeason(phase))}. You can set the date once ${redraftMonth(nextDraftSeason(phase))} starts.`}
         </Text>
       ) : (
         <Stack gap="md">

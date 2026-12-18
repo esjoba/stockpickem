@@ -14,7 +14,7 @@ export interface WeekRef {
 
 export interface WeekPickerProps {
   /** Every week that can be shown, by season, oldest season first. */
-  options: ReadonlyArray<{ season: number; weeks: readonly number[] }>;
+  options: ReadonlyArray<{ season: number; weeks: readonly number[]; /** The season's name, if not its number. */ label?: string }>;
   value: WeekRef;
   onChange: (value: WeekRef) => void;
   /** The week being played now, outlined in the grid. */
@@ -34,6 +34,7 @@ export function WeekPicker({ options, value, onChange, current, describe }: Week
   const prev = i > 0 ? flat[i - 1] : undefined;
   const next = i >= 0 && i < flat.length - 1 ? flat[i + 1] : undefined;
   const weeks = options.find((o) => o.season === season)?.weeks ?? [];
+  const nameOf = (id: number) => options.find((o) => o.season === id)?.label ?? String(id);
   const note = describe?.(value);
 
   const show = () => {
@@ -51,7 +52,7 @@ export function WeekPicker({ options, value, onChange, current, describe }: Week
       <Pressable
         onPress={show}
         accessibilityRole="button"
-        accessibilityLabel={`Week ${value.week}, ${value.season} season. Pick another week`}
+        accessibilityLabel={`Week ${value.week}, ${nameOf(value.season)} season. Pick another week`}
         hitSlop={space.sm}
         style={({ pressed }) => ({ alignItems: 'center', gap: space.xxs, opacity: pressed ? motion.pressedOpacity : 1 })}
       >
@@ -60,7 +61,7 @@ export function WeekPicker({ options, value, onChange, current, describe }: Week
           <Icon name="chevronDown" size="sm" color="textMuted" />
         </View>
         <Text variant="caption" color="textMuted">
-          {note ? `${note}, ${value.season} season` : `${value.season} season`}
+          {note ? `${note}, ${nameOf(value.season)} season` : `${nameOf(value.season)} season`}
         </Text>
       </Pressable>
       <Step icon="chevronRight" label="Next week" target={next} onPress={onChange} />
@@ -92,7 +93,7 @@ export function WeekPicker({ options, value, onChange, current, describe }: Week
             {options.length > 1 ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
                 {options.map((o) => (
-                  <Chip key={o.season} label={`${o.season}`} selected={o.season === season} onPress={() => setSeason(o.season)} />
+                  <Chip key={o.season} label={o.label ?? `${o.season}`} selected={o.season === season} onPress={() => setSeason(o.season)} />
                 ))}
               </View>
             ) : null}
