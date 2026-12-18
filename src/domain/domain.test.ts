@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { SimulatedMarket } from '@/data/market/simulated';
 import { getStock } from '@/data/universe';
 import { DEMO_LEAGUE, DRAFT_ROOM_OPENS_MS, OPEN_SPOT, applyEdits, draftRoomOpensAt, fromOnline, isAdmin, leagueInviteCode, makeLeague, removeProblem, teamById, toggleAdmin, userTeam } from '@/game/league';
+import { BADGES, BADGE_RULES, badgeCounts, beatsItsUsual, earnedBadges } from '@/game/badges';
 import { benchPointsIn, playedWeeks, rangeWeeks, seasonAwards, stockRanking, teamInsights } from '@/game/insights';
 import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
 import { completeDraft, draftOrder, editableWeek, matchupFor, ownersAt, practiceFor, practiceMondayNow, rosterFor, seasonContext, standings, startersFor, weekMatchups } from '@/game/season';
@@ -813,4 +814,60 @@ test('projections look back on complete weeks before the game', () => {
   const history = lineupHistory(market, { starters: ['AAPL', 'MSFT'], hero: 'AAPL' }, weeks, DEFAULT_SCORING);
   assert.equal(history.length, 52);
   assert.ok(history.some((v) => v !== 0));
+});
+
+test('badges: every team can earn each one again, and each matches its rule', () => {
+  const now = new Date('2026-09-12T12:00:00Z');
+  const market = new SimulatedMarket(lastClosedTradingDay(now));
+  const ctx = seasonContext(DEMO_LEAGUE, 2026, phaseAt(now), EMPTY_SEASON, market);
+  const earned = earnedBadges(ctx, now);
+  assert.ok(earned.length > 50);
+  assert.ok(earned.every((b) => ctx.weeks[b.week - 1].endAt <= now), 'only final weeks');
+  const byWeek = (team: string) =>
+    ctx.weeks
+      .filter((w) => w.endAt <= now)
+      .map((w) => matchupFor(ctx, team, w.week, now))
+      .filter((m) => m !== undefined)
+      .map((m) => {
+        const mine = m.home.teamId === team ? m.home : m.away;
+        const theirs = m.home.teamId === team ? m.away : m.home;
+        return { week: m.week, o: outcome(mine.score.total!, theirs.score.total!), margin: mine.score.total! - theirs.score.total! };
+      });
+  for (const t of DEMO_LEAGUE.teams) {
+    const games = byWeek(t.id);
+    for (const b of earned.filter((x) => x.teamId === t.id)) {
+      const i = games.findIndex((g) => g.week === b.week);
+      if (b.key === 'hotStreak' || b.key === 'iceCold') {
+        const want = b.key === 'hotStreak' ? 'win' : 'loss';
+        assert.ok((BADGE_RULES.streaks as readonly number[]).includes(b.value!));
+        for (let k = 0; k < b.value!; k++) assert.equal(games[i - k].o, want);
+        assert.notEqual(games[i - b.value!]?.o, want, 'the streak starts there');
+      }
+      if (b.key === 'photoFinish') assert.ok(games[i].o === 'win' && games[i].margin < BADGE_RULES.photoFinish);
+      if (b.key === 'marginCall') assert.ok(games[i].o === 'loss' && -games[i].margin >= BADGE_RULES.marginCall);
+      if (b.key === 'comebackKid' || b.key === 'giantKiller') assert.equal(games[i].o, 'win');
+      if (b.key === 'badBeat') assert.equal(games[i].o, 'loss');
+    }
+  }
+  // At most one Icarus and one Phoenix a week, barring an exact tie.
+  for (const key of ['icarus', 'phoenix'] as const) {
+    const weeks = earned.filter((b) => b.key === key).map((b) => b.week);
+    assert.equal(new Set(weeks).size, weeks.length);
+    assert.ok(earned.filter((b) => b.key === key).every((b) => b.value! >= BADGE_RULES.swing));
+  }
+  // Repeatable: some badge goes to the same team more than once.
+  const counts = badgeCounts(earned);
+  assert.equal(counts.length, BADGES.length);
+  assert.ok(counts.some((c) => c.teams.some((t) => t.count > 1)));
+  assert.equal(
+    counts.reduce((s, c) => s + c.total, 0),
+    earned.length,
+  );
+});
+
+test('badges: John Cena needs a week far above the stock\'s usual', () => {
+  const steady = Array.from({ length: 52 }, (_, i) => (i % 2 ? 0.01 : -0.01));
+  assert.ok(beatsItsUsual(steady, 0.05));
+  assert.ok(!beatsItsUsual(steady, 0.02));
+  assert.ok(!beatsItsUsual(steady.slice(0, 10), 0.5), 'too little history');
 });

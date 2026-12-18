@@ -8,6 +8,7 @@ import type { LeagueView } from '@/game/useLeague';
 import { StockRow } from '@/features/StockRow';
 import { openStock } from '@/features/stock/openStock';
 
+import { BadgesSection } from './BadgeViews';
 import { TeamChip } from './TeamChip';
 
 type Show = 'charts' | 'table';
@@ -107,6 +108,8 @@ export function InsightsView({ view }: { view: LeagueView }) {
         <Text variant="heading">Season awards</Text>
         <AwardGrid awards={awards} league={league} />
       </Stack>
+
+      <BadgesSection view={view} />
     </Stack>
   );
 }

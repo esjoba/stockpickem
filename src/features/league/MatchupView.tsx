@@ -34,6 +34,7 @@ import type { LeagueView } from '@/game/useLeague';
 
 import { HeadToHead } from '@/features/match/HeadToHead';
 
+import { MatchBadges } from './BadgeViews';
 import { TeamChip } from './TeamChip';
 import { openStock } from '@/features/stock/openStock';
 
@@ -191,6 +192,7 @@ function MatchupCard({ view, ctx, matchup: m, teamId }: { view: LeagueView; ctx:
   };
   const roster = rosterFor(ctx, me.id, m.week);
   const bench = roster.filter((s) => !mine.starters.includes(s));
+  const teamIds = useMemo(() => [mine.teamId, theirs.teamId], [mine.teamId, theirs.teamId]);
 
   return (
     <Stack gap="lg">
@@ -237,6 +239,8 @@ function MatchupCard({ view, ctx, matchup: m, teamId }: { view: LeagueView; ctx:
         chart={daily ? <MatchChart mine={daily.mine} theirs={daily.theirs} days={w.days.map((d) => weekday(d))} final={m.status === 'final'} /> : undefined}
         onStockPress={(s) => openStock(s, `league=${league.id}`)}
       />
+
+      {m.status === 'final' ? <MatchBadges ctx={ctx} now={now} week={m.week} teamIds={teamIds} /> : null}
 
       {bench.length > 0 ? (
         <Card padding="md" gap="sm" tone="sunken">
