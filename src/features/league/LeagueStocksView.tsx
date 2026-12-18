@@ -1,9 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import { Delta, Points, Segmented } from '@/design';
-import { seasonYear } from '@/domain/calendar';
 import { teamById } from '@/game/league';
-import { draftBoard } from '@/game/rankings';
+import { boardSeasonLabel, draftBoard } from '@/game/rankings';
 import { researchRows } from '@/game/research';
 import { ownersAt, rosterWeek } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
@@ -30,7 +29,7 @@ export function LeagueStocksView({ view }: { view: LeagueView }) {
       { key: 'week', label: 'Last week', value: (s) => rows.get(s)!.lastWeek, render: (s) => <Delta value={rows.get(s)!.lastWeek} /> },
       {
         key: 'avg',
-        label: `Pts/wk ${seasonYear(ctx.season) - 1}`,
+        label: `Pts/wk ${boardSeasonLabel(ctx.season)}`,
         wide: true,
         value: (s) => board.get(s)!.avgPoints,
         render: (s) => <Points value={board.get(s)!.avgPoints} />,

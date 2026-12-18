@@ -6,6 +6,7 @@ import { SimulatedMarket } from '@/data/market/simulated';
 import { getStock } from '@/data/universe';
 import { DEMO_LEAGUE, DRAFT_ROOM_OPENS_MS, OPEN_SPOT, applyEdits, draftRoomOpensAt, fromOnline, isAdmin, leagueInviteCode, leaguePhaseAt, makeLeague, nextDraftSeason, removeProblem, teamById, toggleAdmin, userTeam } from '@/game/league';
 import { benchPointsIn, playedWeeks, rangeWeeks, seasonAwards, stockRanking, teamInsights } from '@/game/insights';
+import { boardSeasonLabel, boardSeasonOf, draftBoard } from '@/game/rankings';
 import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
 import { completeDraft, draftOrder, editableWeek, matchupFor, ownersAt, practiceFor, practiceMondayNow, rosterFor, seasonContext, standings, startersFor, weekMatchups } from '@/game/season';
 import { EMPTY_SEASON, withPending, withTrades, type OnlineLeague, type SeasonSave, type TradeOffer } from '@/state/store';
@@ -502,6 +503,19 @@ test('a two-season league redrafts in June and December', () => {
   assert.equal(nextDraftSeason(september), splitSeason(2028, 1));
   // Other formats keep the calendar year, with June in season.
   assert.equal(leaguePhaseAt('fullYear', new Date('2027-06-15T12:00:00Z')).kind === 'offseason', false);
+});
+
+test('the June draft ranks on January to May, the December one on the year before', () => {
+  assert.equal(boardSeasonOf(splitSeason(2026, 2)), splitSeason(2026, 1));
+  assert.equal(boardSeasonOf(splitSeason(2027, 1)), 2026);
+  assert.equal(boardSeasonOf(2027), 2026);
+  assert.equal(boardSeasonLabel(splitSeason(2026, 2)), 'Jan–May 2026');
+  const market = new SimulatedMarket('2026-06-12');
+  const june = draftBoard(market, splitSeason(2026, 2));
+  const december = draftBoard(market, splitSeason(2026, 1));
+  assert.equal(june.length, december.length);
+  assert.ok(june.some((r) => r.avgPoints !== 0));
+  assert.notDeepEqual(june.slice(0, 10).map((r) => r.symbol), december.slice(0, 10).map((r) => r.symbol));
 });
 
 test('each half of a two-season league has its own playoffs', () => {
