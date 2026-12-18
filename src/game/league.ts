@@ -5,6 +5,7 @@
  * always be played.
  */
 import type { AvatarColor } from '@/design/tokens';
+import { nextSeasonOf, phaseAt, splitPhaseAt, type SeasonPhase } from '@/domain/calendar';
 import { DEFAULT_SCORING, type ScoringSettings } from '@/domain/points';
 import { DEFAULT_SETTINGS, type InvitePolicy, type JoinPolicy, type LeagueFormat, type LeagueSettings, type TradeExpiry } from '@/domain/rules';
 import { getState, type OnlineLeague } from '@/state/store';
@@ -206,9 +207,20 @@ export function makeLeague(input: NewLeague, id: string, userTeamName: string, f
 
 /** When a league's season runs, in a sentence. */
 export function formatLine(format: LeagueFormat): string {
+  if (format === 'twoSeasons') return 'Two seasons a year: January to May with a redraft in June, then July to November with a redraft in December.';
   return format === 'tenMonths'
     ? 'The season runs from the first week of February to the end of November.'
     : 'The season runs from the first week of January to the end of November.';
+}
+
+/** When a league with this format drafts, in a sentence. */
+export function draftLine(format: LeagueFormat): string {
+  return format === 'twoSeasons' ? 'Each season has its own draft and playoffs.' : 'The draft is in December.';
+}
+
+/** Where a league with this format is in its year: two seasons a year have a June redraft too. */
+export function leaguePhaseAt(format: LeagueFormat | undefined, now: Date): SeasonPhase {
+  return format === 'twoSeasons' ? splitPhaseAt(now) : phaseAt(now);
 }
 
 /** Who reaches the playoffs and how they play, in a sentence. */
@@ -218,9 +230,9 @@ export function playoffLine(playoffTeams: number): string {
   return `The top ${playoffTeams} play quarterfinals, semifinals and a final over the last three weeks.`;
 }
 
-/** The first season a league made now can play: the one being drafted, else next year's. */
-export function nextDraftSeason(phase: { kind: string; nextSeason?: number; season?: number }): number {
-  return phase.kind === 'offseason' ? phase.nextSeason! : phase.season! + 1;
+/** The first season a league made now can play: the one being drafted, else the next one. */
+export function nextDraftSeason(phase: SeasonPhase): number {
+  return phase.kind === 'offseason' ? phase.nextSeason : nextSeasonOf(phase.season);
 }
 
 /** Two letters for a team or league badge. */

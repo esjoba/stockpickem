@@ -5,7 +5,7 @@
  */
 import type { MarketData } from '@/data/market/types';
 import { STOCKS } from '@/data/universe';
-import { seasonWeeks } from '@/domain/calendar';
+import { seasonWeeks, seasonYear } from '@/domain/calendar';
 import { DEFAULT_SCORING, stockPoints, weekBoard, type ScoringSettings } from '@/domain/points';
 import { seasonStats } from '@/domain/stats';
 
@@ -26,8 +26,12 @@ export interface BoardRow {
 
 const boards = new Map<string, BoardRow[]>();
 
-/** Rankings for the draft before `season`, from the season before it. */
-export function draftBoard(market: MarketData, season: number, scoring: ScoringSettings = DEFAULT_SCORING): BoardRow[] {
+/**
+ * Rankings for the draft before `season`, from the calendar year before the
+ * one it is played in. Both seasons of a split year rank on the year before.
+ */
+export function draftBoard(market: MarketData, seasonId: number, scoring: ScoringSettings = DEFAULT_SCORING): BoardRow[] {
+  const season = seasonYear(seasonId);
   // Once the prior season is over its numbers stop changing; until then they move with the data.
   const settled = market.asOf >= `${season}-01-01`;
   const key = `${settled ? market.source : market.id}:${season}:${JSON.stringify(scoring)}`;

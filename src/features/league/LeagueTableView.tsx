@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, useWindowDimensions } from 'react-native';
 
 import { Card, Divider, Icon, Points, Row, Stack, Text, icon, layout, motion, pts, record, } from '@/design';
+import { seasonLabel } from '@/domain/calendar';
 import { formatLine, isAdmin, playoffLine, teamById } from '@/game/league';
 import { standings, weekMatchups } from '@/game/season';
 import type { LeagueView } from '@/game/useLeague';
@@ -19,7 +20,7 @@ export function LeagueTableView({ view }: { view: LeagueView }) {
   return (
     <Stack gap="lg">
       <Stack gap="xs">
-        <Text variant="heading">{`${results.season} standings`}</Text>
+        <Text variant="heading">{`${seasonLabel(results.season)} standings`}</Text>
         <Card padding="md" gap="none">
           <Row paddingY="xs" gap="sm">
             <Stack width={layout.rankColumn}>

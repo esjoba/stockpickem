@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 
 import { Card, ColumnChart, Delta, Divider, Icon, Points, Row, Segmented, Stack, Text, colors, layout, pts, radius, type ColumnBar, type IconName } from '@/design';
+import { seasonLabel } from '@/domain/calendar';
 import { teamById, type League } from '@/game/league';
 import { playedWeeks, seasonAwards, stockRanking, teamInsights, type Award, type InsightRange, type StockInsight, type TeamInsight, type TeamWeekScore } from '@/game/insights';
 import type { LeagueView } from '@/game/useLeague';
@@ -52,7 +53,7 @@ export function InsightsView({ view }: { view: LeagueView }) {
       <Stack gap="md">
         <Row justify="between" align="center" wrap gap="sm">
           <Stack gap="xxs" shrink>
-            <Text variant="heading">{live || weeks.length < results.weeks.length ? `${results.season} so far` : `The ${results.season} season`}</Text>
+            <Text variant="heading">{live || weeks.length < results.weeks.length ? `${seasonLabel(results.season)} so far` : `The ${seasonLabel(results.season)} season`}</Text>
             <Text variant="caption" color="textMuted">
               {`${weeks.length} ${weeks.length === 1 ? 'week' : 'weeks'} played${live ? `, Week ${lastWeek} still playing` : ''}. Best on the left.`}
             </Text>

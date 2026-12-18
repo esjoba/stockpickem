@@ -4,13 +4,13 @@ import { test } from 'node:test';
 
 import { SimulatedMarket } from '@/data/market/simulated';
 import { getStock } from '@/data/universe';
-import { DEMO_LEAGUE, DRAFT_ROOM_OPENS_MS, OPEN_SPOT, applyEdits, draftRoomOpensAt, fromOnline, isAdmin, leagueInviteCode, makeLeague, removeProblem, teamById, toggleAdmin, userTeam } from '@/game/league';
+import { DEMO_LEAGUE, DRAFT_ROOM_OPENS_MS, OPEN_SPOT, applyEdits, draftRoomOpensAt, fromOnline, isAdmin, leagueInviteCode, leaguePhaseAt, makeLeague, nextDraftSeason, removeProblem, teamById, toggleAdmin, userTeam } from '@/game/league';
 import { benchPointsIn, playedWeeks, rangeWeeks, seasonAwards, stockRanking, teamInsights } from '@/game/insights';
 import { lastFinishedWeek, leaderboard, matchDaily, publicEditWeek, publicMatch, suggestedRoster } from '@/game/publicGame';
 import { completeDraft, draftOrder, editableWeek, matchupFor, ownersAt, practiceFor, practiceMondayNow, rosterFor, seasonContext, standings, startersFor, weekMatchups } from '@/game/season';
 import { EMPTY_SEASON, withPending, withTrades, type OnlineLeague, type SeasonSave, type TradeOffer } from '@/state/store';
 
-import { gameWeekMonday, isTradingDay, lastClosedTradingDay, lastOpenedTradingDay, nyseHolidays, phaseAt, seasonWeeks } from './calendar';
+import { gameWeekMonday, isTradingDay, lastClosedTradingDay, lastOpenedTradingDay, nextSeasonOf, nyseHolidays, phaseAt, previousSeasonOf, seasonLabel, seasonWeeks, seasonYear, splitPhaseAt, splitSeason } from './calendar';
 import { checkPick, checkSwap, sectorCounts, snakeOrder } from './draft';
 import { DEFAULT_SETTINGS } from './rules';
 import { bracketSeeds, roundRobin } from './schedule';
@@ -466,6 +466,57 @@ test('a ten-month league starts in the first week of February', () => {
   assert.equal(firstLeagueWeek('fullYear', mondays), 1);
   const first = firstLeagueWeek('tenMonths', mondays);
   assert.equal(mondays[first - 1], '2027-02-01');
+});
+
+test('two seasons a year: January to May and July to November', () => {
+  const spring = splitSeason(2027, 1);
+  const autumn = splitSeason(2027, 2);
+  const a = seasonWeeks(spring);
+  const b = seasonWeeks(autumn);
+  assert.equal(a[0].monday, '2027-01-04');
+  assert.equal(a[a.length - 1].friday, '2027-05-28');
+  assert.equal(b[0].monday, '2027-07-05');
+  assert.equal(b[b.length - 1].friday, seasonWeeks(2027).at(-1)!.friday);
+  assert.ok(a.every((w) => w.season === spring) && b.every((w) => w.season === autumn));
+  assert.equal(seasonYear(autumn), 2027);
+  assert.equal(seasonLabel(spring), 'Jan–May 2027');
+  assert.equal(seasonLabel(autumn), 'Jul–Nov 2027');
+  assert.equal(seasonLabel(2027), '2027');
+  assert.equal(nextSeasonOf(spring), autumn);
+  assert.equal(nextSeasonOf(autumn), splitSeason(2028, 1));
+  assert.equal(previousSeasonOf(spring), splitSeason(2026, 2));
+  assert.equal(nextSeasonOf(2027), 2028);
+});
+
+test('a two-season league redrafts in June and December', () => {
+  const june = splitPhaseAt(new Date('2027-06-15T12:00:00Z'));
+  assert.equal(june.kind, 'offseason');
+  assert.equal(june.kind === 'offseason' && june.nextSeason, splitSeason(2027, 2));
+  assert.equal(june.kind === 'offseason' && june.firstLock.getTime(), seasonWeeks(splitSeason(2027, 2))[0].lockAt.getTime());
+  const december = splitPhaseAt(new Date('2027-12-10T12:00:00Z'));
+  assert.equal(december.kind === 'offseason' && december.nextSeason, splitSeason(2028, 1));
+  const march = splitPhaseAt(new Date('2027-03-10T12:00:00Z'));
+  assert.equal(march.kind !== 'offseason' && march.season, splitSeason(2027, 1));
+  const september = leaguePhaseAt('twoSeasons', new Date('2027-09-15T12:00:00Z'));
+  assert.equal(september.kind !== 'offseason' && september.season, splitSeason(2027, 2));
+  assert.equal(nextDraftSeason(september), splitSeason(2028, 1));
+  // Other formats keep the calendar year, with June in season.
+  assert.equal(leaguePhaseAt('fullYear', new Date('2027-06-15T12:00:00Z')).kind === 'offseason', false);
+});
+
+test('each half of a two-season league has its own playoffs', () => {
+  const league = makeLeague({ name: 'Halves', teamCount: 4, format: 'twoSeasons', playoffTeams: 2 }, 'halves', 'My Team');
+  const now = new Date('2026-12-15T12:00:00Z');
+  const market = new SimulatedMarket(lastClosedTradingDay(now));
+  for (const half of [1, 2] as const) {
+    const season = splitSeason(2026, half);
+    const ctx = seasonContext(league, season, splitPhaseAt(now), EMPTY_SEASON, market);
+    assert.equal(ctx.firstWeek, 1);
+    assert.equal(ctx.regularWeeks, ctx.weeks.length - 1);
+    assert.deepEqual(weekMatchups(ctx, ctx.weeks.length, now).map((m) => m.kind), ['final']);
+    const games = standings(ctx, now).reduce((n, r) => n + r.wins + r.losses + r.ties, 0);
+    assert.equal(games, ctx.regularWeeks * 4);
+  }
 });
 
 test('league score weighs wins and average points', () => {

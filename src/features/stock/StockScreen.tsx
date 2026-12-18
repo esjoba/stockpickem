@@ -29,6 +29,7 @@ import {
 } from '@/design';
 import { findStock } from '@/data/universe';
 import type { DailyBar } from '@/data/market/types';
+import { seasonLabel } from '@/domain/calendar';
 import { FACTORS } from '@/domain/grades';
 import { seasonHistory, weeklyReturns } from '@/domain/stats';
 import { addDays } from '@/domain/time';
@@ -356,7 +357,7 @@ function Ownership({ leagueId, symbol }: { leagueId: string; symbol: string }) {
       : `Not on a team in ${league.name}.`
     : draftPick
       ? `Drafted by ${teamById(league, draftPick.teamId).name} with pick ${draftPick.overall}.`
-      : `Still available in the ${view.openDraft?.season} draft.`;
+      : `Still available in the ${seasonLabel(view.openDraft?.season ?? view.ctx.season)} draft.`;
   return (
     <Text variant="small" color="textMuted" numberOfLines={2}>
       {text}
