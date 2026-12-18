@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 
 import { Avatar, Badge, Button, Card, Row, Stack, Text, countdown, localMoment } from '@/design';
-import { draftRoomOpensAt, draftStartsAt, teamById, userTeam } from '@/game/league';
+import { redraftMonth, seasonLabel } from '@/domain/calendar';
+import { draftRoomOpensAt, draftStartsAt, nextDraftSeason, teamById, userTeam } from '@/game/league';
 import type { LeagueView } from '@/game/useLeague';
 import { DraftBoard } from '@/features/draft/DraftBoard';
 
@@ -20,7 +21,7 @@ export function DraftTabView({ view }: { view: LeagueView }) {
       {draft ? <DraftRoomCard view={view} /> : null}
       {done ? (
         <Stack gap="xs">
-          <Text variant="heading">{`${done.season} draft board`}</Text>
+          <Text variant="heading">{`${seasonLabel(done.season)} draft board`}</Text>
           <Text variant="caption" color="textMuted">
             Teams across, rounds down. The order snakes back each round.
           </Text>
@@ -31,7 +32,7 @@ export function DraftTabView({ view }: { view: LeagueView }) {
         <Card tone="sunken" gap="xs">
           <Text variant="heading">No draft yet</Text>
           <Text variant="small" color="textMuted">
-            The draft happens in December, before the season starts. Its board shows up here.
+            {`The draft happens in ${redraftMonth(nextDraftSeason(view.phase))}, before the season starts. Its board shows up here.`}
           </Text>
         </Card>
       ) : null}
@@ -59,7 +60,7 @@ function DraftRoomCard({ view }: { view: LeagueView }) {
     <Card tone={open ? 'accent' : 'plain'}>
       <Row justify="between" align="start" gap="sm">
         <Stack shrink gap="xxs">
-          <Text variant="title">{`${draft.season} draft`}</Text>
+          <Text variant="title">{`${seasonLabel(draft.season)} draft`}</Text>
           <Text variant="small" color="textMuted">
             {when}
           </Text>

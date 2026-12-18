@@ -5,6 +5,9 @@
  * on or after 1 January; the last week is the last one whose Friday falls in
  * November. December is the redraft period.
  *
+ * A league can instead split the year into two seasons (see `splitSeason`):
+ * January to May, a redraft in June, July to November, a redraft in December.
+ *
  * Lineups lock and the week starts on the Sunday before it at 23:59 Central
  * European time (CET in winter, CEST in summer). It ends when New York closes
  * on the week's last trading day (16:00 ET). Because the game uses S&P 500
@@ -123,13 +126,67 @@ function weekFrom(season: number, week: number, monday: DateStr): SeasonWeek {
   };
 }
 
+/**
+ * A season of a league that plays two a year: `half` 1 runs from January to
+ * May, 2 from July to November. Its id is the year then the half, so 20271 is
+ * January to May 2027. Ids of whole-year seasons are the year itself. Both
+ * kinds sort in playing order.
+ */
+export function splitSeason(year: number, half: 1 | 2): number {
+  return year * 10 + half;
+}
+
+/** Whether a season id is one of two seasons in its year. */
+export function isSplitSeason(season: number): boolean {
+  return season >= 10_000;
+}
+
+/** The calendar year a season is played in. */
+export function seasonYear(season: number): number {
+  return isSplitSeason(season) ? Math.floor(season / 10) : season;
+}
+
+/** Which half of the year a split season plays, or undefined for a whole-year season. */
+export function seasonHalf(season: number): 1 | 2 | undefined {
+  return isSplitSeason(season) ? (season % 10 === 1 ? 1 : 2) : undefined;
+}
+
+/** The season after this one, of the same kind. */
+export function nextSeasonOf(season: number): number {
+  if (!isSplitSeason(season)) return season + 1;
+  return seasonHalf(season) === 1 ? season + 1 : splitSeason(seasonYear(season) + 1, 1);
+}
+
+/** The season before this one, of the same kind. */
+export function previousSeasonOf(season: number): number {
+  if (!isSplitSeason(season)) return season - 1;
+  return seasonHalf(season) === 2 ? season - 1 : splitSeason(seasonYear(season) - 1, 2);
+}
+
+/** A season's name on screen: 2027, or Jan–May 2027 and Jul–Nov 2027 for split seasons. */
+export function seasonLabel(season: number): string {
+  const half = seasonHalf(season);
+  if (!half) return String(season);
+  return half === 1 ? `Jan–May ${seasonYear(season)}` : `Jul–Nov ${seasonYear(season)}`;
+}
+
+/** The month a split season's redraft is in: June before July to November, else December. */
+export function redraftMonth(season: number): string {
+  return seasonHalf(season) === 2 ? 'June' : 'December';
+}
+
 export function seasonWeeks(season: number): SeasonWeek[] {
   const cached = seasonCache.get(season);
   if (cached) return cached;
-  const jan1 = dateOf(season, 0, 1);
-  let monday = addDays(jan1, (8 - weekday(jan1)) % 7);
+  const year = seasonYear(season);
+  const half = seasonHalf(season);
+  // Week 1 starts on the first Monday of January (July for the second half);
+  // the last week is the last whose Friday is in November (May for the first half).
+  const start = dateOf(year, half === 2 ? 6 : 0, 1);
+  const end = half === 1 ? dateOf(year, 4, 31) : dateOf(year, 10, 30);
+  let monday = addDays(start, (8 - weekday(start)) % 7);
   const weeks: SeasonWeek[] = [];
-  while (addDays(monday, 4) <= dateOf(season, 10, 30)) {
+  while (addDays(monday, 4) <= end) {
     weeks.push(weekFrom(season, weeks.length + 1, monday));
     monday = addDays(monday, 7);
   }
@@ -146,21 +203,31 @@ export type SeasonPhase =
   | { kind: 'live'; season: number; week: SeasonWeek };
 
 export function phaseAt(now: Date): SeasonPhase {
+  return phaseIn(now, [now.getUTCFullYear()]);
+}
+
+/**
+ * The phase of a league that plays two seasons a year. June is the redraft
+ * before July to November, December the one before January to May.
+ */
+export function splitPhaseAt(now: Date): SeasonPhase {
   const year = now.getUTCFullYear();
-  const weeks = seasonWeeks(year);
+  return phaseIn(now, [splitSeason(year, 1), splitSeason(year, 2)]);
+}
+
+/** The phase among a year's seasons, in order; after the last, the offseason before the next. */
+function phaseIn(now: Date, seasons: readonly number[]): SeasonPhase {
   const t = now.getTime();
-  if (t < weeks[0].lockAt.getTime()) {
-    return { kind: 'offseason', nextSeason: year, firstLock: weeks[0].lockAt };
+  for (const season of seasons) {
+    const weeks = seasonWeeks(season);
+    if (t < weeks[0].lockAt.getTime()) return { kind: 'offseason', nextSeason: season, firstLock: weeks[0].lockAt };
+    for (const week of weeks) {
+      if (t < week.lockAt.getTime()) return { kind: 'upcoming', season, week };
+      if (t < week.endAt.getTime()) return { kind: 'live', season, week };
+    }
   }
-  const last = weeks[weeks.length - 1];
-  if (t >= last.endAt.getTime()) {
-    return { kind: 'offseason', nextSeason: year + 1, firstLock: seasonWeeks(year + 1)[0].lockAt };
-  }
-  for (const week of weeks) {
-    if (t < week.lockAt.getTime()) return { kind: 'upcoming', season: year, week };
-    if (t < week.endAt.getTime()) return { kind: 'live', season: year, week };
-  }
-  return { kind: 'offseason', nextSeason: year + 1, firstLock: seasonWeeks(year + 1)[0].lockAt };
+  const next = nextSeasonOf(seasons[seasons.length - 1]);
+  return { kind: 'offseason', nextSeason: next, firstLock: seasonWeeks(next)[0].lockAt };
 }
 
 /**

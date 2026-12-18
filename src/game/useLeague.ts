@@ -1,11 +1,11 @@
 /** Everything a league screen needs, derived from the clock and saved state. */
 import { useEffect, useMemo } from 'react';
 
-import type { SeasonPhase, SeasonWeek } from '@/domain/calendar';
+import { previousSeasonOf, type SeasonPhase, type SeasonWeek } from '@/domain/calendar';
 import { actions, getSeason, seasonKey, useAppState, withPending } from '@/state/store';
 
 import { useGameClock, type GameClock } from './clock';
-import { getLeague, withScoring, type League } from './league';
+import { getLeague, leaguePhaseAt, withScoring, type League } from './league';
 import { getDraft, practiceFor, seasonContext, type DraftState, type SeasonContext } from './season';
 
 export interface LeagueView extends GameClock {
@@ -38,10 +38,14 @@ export function useLeague(leagueId: string, tickMs?: number): LeagueView | undef
   const base = useMemo(() => getLeague(leagueId), [leagueId, app.createdLeagues, app.leagueEdits, app.teamNames, app.profile, app.online]);
   const scoring = app.leagueScoring[leagueId];
   const league = useMemo(() => (base ? withScoring(base, scoring) : undefined), [base, scoring]);
-  const { phase, market } = clock;
+  const { market } = clock;
+  // A league that plays two seasons a year has a June redraft as well as December's.
+  const format = league?.settings.format;
+  const phase = useMemo(() => (format === 'twoSeasons' ? leaguePhaseAt(format, clock.now) : clock.phase), [format, clock]);
 
   const view = useMemo<LeagueView | undefined>(() => {
     if (!league) return undefined;
+    const withPhase = { ...clock, phase };
     const make = (season: number) => seasonContext(league, season, phase, withPending(getSeason(app, league.id, season)), market);
     const first = league.firstSeason;
     if (phase.kind === 'offseason') {
@@ -55,24 +59,24 @@ export function useLeague(leagueId: string, tickMs?: number): LeagueView | undef
         // The week under way plays with the rosters it locked with; orders wait for it to end.
         const ctx = seasonContext(league, next, practice.phase, live ? save : withPending(save), market, practice.week);
         const isNew = first === next;
-        const results = isNew || live ? ctx : make(next - 1);
+        const results = isNew || live ? ctx : make(previousSeasonOf(next));
         const orders = live ? { ctx: make(next), phase } : undefined;
-        return { ...clock, phase: practice.phase, league, ctx, results, openDraft, isNew, practice: practice.week, orders };
+        return { ...withPhase, phase: practice.phase, league, ctx, results, openDraft, isNew, practice: practice.week, orders };
       }
       if (first !== undefined && next <= first) {
         const ctx = make(first);
-        return { ...clock, league, ctx, results: ctx, openDraft: next === first ? openDraft : null, isNew: true };
+        return { ...withPhase, league, ctx, results: ctx, openDraft: next === first ? openDraft : null, isNew: true };
       }
-      const results = make(next - 1);
+      const results = make(previousSeasonOf(next));
       const ctx = openDraft.status === 'complete' ? make(next) : results;
-      return { ...clock, league, ctx, results, openDraft, isNew: false };
+      return { ...withPhase, league, ctx, results, openDraft, isNew: false };
     }
     if (first !== undefined && phase.season < first) {
       const ctx = make(first);
-      return { ...clock, league, ctx, results: ctx, openDraft: null, isNew: true };
+      return { ...withPhase, league, ctx, results: ctx, openDraft: null, isNew: true };
     }
     const ctx = make(phase.season);
-    return { ...clock, league, ctx, results: ctx, openDraft: null, isNew: false };
+    return { ...withPhase, league, ctx, results: ctx, openDraft: null, isNew: false };
   }, [league, phase, market, app, clock]);
 
   // Orders placed during a December week go through once it has ended.

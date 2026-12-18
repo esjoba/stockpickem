@@ -24,7 +24,7 @@ import {
   weekday,
   type WeekRef,
 } from '@/design';
-import { seasonWeeks } from '@/domain/calendar';
+import { isSplitSeason, nextSeasonOf, redraftMonth, seasonLabel, seasonWeeks, splitSeason } from '@/domain/calendar';
 import { dailyTotals } from '@/domain/points';
 import { lineupHistory, projectMatch, weeksBefore, winPercent, type Projection } from '@/domain/projection';
 import { teamById, userTeam } from '@/game/league';
@@ -70,10 +70,13 @@ export function MatchupView({ view, teamId, start }: MatchupViewProps) {
 
   // Seasons from the first one with a full year of prices before it, so its draft has data.
   const options = useMemo(() => {
-    const list: Array<{ season: number; weeks: number[] }> = [];
-    for (let season = Math.min(firstPlayableSeason(market), ctx.season); season <= ctx.season; season++) {
+    const list: Array<{ season: number; weeks: number[]; label: string }> = [];
+    // A league that plays two seasons a year numbers them by year and half.
+    const firstYear = firstPlayableSeason(market);
+    const first = isSplitSeason(ctx.season) ? splitSeason(firstYear, 1) : firstYear;
+    for (let season = Math.min(first, ctx.season); season <= ctx.season; season = nextSeasonOf(season)) {
       const count = season === ctx.season ? lastViewable(view) : seasonWeeks(season).length;
-      list.push({ season, weeks: Array.from({ length: count }, (_, i) => i + 1) });
+      list.push({ season, weeks: Array.from({ length: count }, (_, i) => i + 1), label: seasonLabel(season) });
     }
     return list;
   }, [market, ctx.season, view]);
@@ -100,9 +103,9 @@ export function MatchupView({ view, teamId, start }: MatchupViewProps) {
     if (!openDraft) {
       return (
         <Card tone="sunken">
-          <Text variant="heading">{`${league.name} starts in ${ctx.season}`}</Text>
+          <Text variant="heading">{`${league.name} starts in ${seasonLabel(ctx.season)}`}</Text>
           <Text variant="small" color="textMuted">
-            The draft for its first season opens in December. Invite your friends before then.
+            {`The draft for its first season opens in ${redraftMonth(ctx.season)}. Invite your friends before then.`}
           </Text>
         </Card>
       );
@@ -293,7 +296,7 @@ function SeasonRecap({ view }: { view: LeagueView }) {
   const champ = champId ? teamById(league, champId) : undefined;
   const draftCard = (
     <Card>
-      <Text variant="heading">{view.isNew ? `The ${openDraft?.season} draft is open` : `The ${openDraft?.season} redraft is open`}</Text>
+      <Text variant="heading">{view.isNew ? `The ${seasonLabel(openDraft?.season ?? view.ctx.season)} draft is open` : `The ${seasonLabel(openDraft?.season ?? view.ctx.season)} redraft is open`}</Text>
       <Text variant="small" color="textMuted">
         {view.isNew
           ? 'Invite your friends, then draft fourteen stocks before Week 1 locks, or autopick fills your roster for you.'
@@ -308,7 +311,7 @@ function SeasonRecap({ view }: { view: LeagueView }) {
       <Card padding="xl" tone="highlight">
         <Row gap="sm">
           <Icon name="league" color="highlight" />
-          <Text variant="heading">{`${results.season} champion`}</Text>
+          <Text variant="heading">{`${seasonLabel(results.season)} champion`}</Text>
         </Row>
         {champ ? (
           <TeamChip team={champ} size="lg" detail={`${champ.manager} won the final.`} />

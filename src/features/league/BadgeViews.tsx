@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable } from 'react-native';
 
+import { isSplitSeason, previousSeasonOf, seasonLabel, splitSeason } from '@/domain/calendar';
 import { Badge, Card, Chip, Divider, Row, SectionHeader, Segmented, Stack, Text, motion, pct } from '@/design';
 import { BADGES, BADGE_INFO, badgeCounts, earnedBadges, type BadgeKey, type EarnedBadge } from '@/game/badges';
 import { teamById, type League } from '@/game/league';
@@ -85,9 +86,13 @@ export function BadgesSection({ view }: { view: LeagueView }) {
   const [show, setShow] = useState<Show>('badge');
 
   const seasons = useMemo(() => {
-    const first = Math.max(firstPlayableSeason(market), league.firstSeason ?? 0);
+    // A league that plays two seasons a year numbers them by year and half.
+    const split = isSplitSeason(results.season);
+    const firstYear = firstPlayableSeason(market);
+    let first = split ? splitSeason(firstYear, 1) : firstYear;
+    if (league.firstSeason !== undefined && isSplitSeason(league.firstSeason) === split) first = Math.max(first, league.firstSeason);
     const list: number[] = [];
-    for (let s = results.season; s >= Math.min(first, results.season); s--) list.push(s);
+    for (let s = results.season; s >= Math.min(first, results.season); s = previousSeasonOf(s)) list.push(s);
     return list;
   }, [market, league.firstSeason, results.season]);
 
@@ -118,14 +123,14 @@ export function BadgesSection({ view }: { view: LeagueView }) {
       {seasons.length > 1 ? (
         <Row gap="sm" wrap>
           {seasons.map((s) => (
-            <Chip key={s} label={String(s)} selected={s === season} onPress={() => setSeason(s)} />
+            <Chip key={s} label={seasonLabel(s)} selected={s === season} onPress={() => setSeason(s)} />
           ))}
         </Row>
       ) : null}
       {earned.length === 0 ? (
         <Card tone="sunken">
           <Text variant="small" color="textMuted">
-            {`No badges in ${season} yet. The first ones are given out when a week ends.`}
+            {`No badges in ${seasonLabel(season)} yet. The first ones are given out when a week ends.`}
           </Text>
         </Card>
       ) : show === 'badge' ? (

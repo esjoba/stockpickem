@@ -5,7 +5,7 @@ import { Button, Card, Screen, Segmented, Stack, Text, TextField, TopBar } from 
 import { DEFAULT_SCORING, type ScoringSettings } from '@/domain/points';
 import { LEAGUE_SIZES, PLAYOFF_SIZES, type LeagueFormat } from '@/domain/rules';
 import { useGameClock } from '@/game/clock';
-import { formatLine, leagueNameProblem, makeLeague, nextDraftSeason, playoffLine } from '@/game/league';
+import { draftLine, formatLine, leagueNameProblem, leaguePhaseAt, makeLeague, nextDraftSeason, playoffLine } from '@/game/league';
 import { actions, useAppState } from '@/state/store';
 import { ScoringSummary } from '@/features/ScoringSummary';
 import { ScoringEditor } from '@/features/league/ScoringEditor';
@@ -16,7 +16,7 @@ type Scoring = 'default' | 'custom';
 /** Start a league: its name, size, season, playoffs and, if wanted, its scoring. */
 export default function CreateLeagueScreen() {
   const { profile } = useAppState();
-  const { phase } = useGameClock();
+  const { now } = useGameClock();
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState<string | undefined>();
   const [size, setSize] = useState(10);
@@ -43,7 +43,7 @@ export default function CreateLeagueScreen() {
       { name, teamCount: size, format, playoffTeams: playoffs, scoring: scoringMode === 'custom' ? scoring : undefined },
       id,
       profile?.teamName ?? '',
-      nextDraftSeason(phase),
+      nextDraftSeason(leaguePhaseAt(format, now)),
     );
     if (playsOnline) {
       setBusy(true);
@@ -104,13 +104,14 @@ export default function CreateLeagueScreen() {
             options={[
               { value: 'fullYear', label: 'Full year' },
               { value: 'tenMonths', label: '10 months' },
+              { value: 'twoSeasons', label: 'Two seasons' },
             ]}
             value={format}
             onChange={setFormat}
             accessibilityLabel="Season length"
           />
           <Text variant="small" color="textMuted">
-            {`${formatLine(format)} The draft is in December either way.`}
+            {`${formatLine(format)} ${draftLine(format)}`}
           </Text>
         </Card>
 

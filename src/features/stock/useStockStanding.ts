@@ -6,6 +6,7 @@
 import { useMemo } from 'react';
 
 import { getStock, type Sector } from '@/data/universe';
+import { seasonLabel } from '@/domain/calendar';
 import { sectorCounts, type RosterRules } from '@/domain/draft';
 import { canSwapStarter, starterCaps, type LineupRules } from '@/domain/lineup';
 import type { ScoringSettings } from '@/domain/points';
@@ -93,7 +94,7 @@ export function useStockStanding(symbol: string, leagueParam?: string): StockSta
         kind: 'drafting',
         text: pick
           ? `Drafted by ${teamById(view.league, pick.teamId).name} with pick ${pick.overall}.`
-          : `Still available in the ${view.openDraft.season} draft.`,
+          : `Still available in the ${seasonLabel(view.openDraft.season)} draft.`,
       };
     }
     // While a December week is played, orders are placed against the season as it will be once it ends.
@@ -107,7 +108,7 @@ export function useStockStanding(symbol: string, leagueParam?: string): StockSta
         team,
         mine: ownerId === me.id,
         owner: ownerId && ownerId !== me.id ? teamById(view.league, ownerId) : undefined,
-        reason: at.kind === 'offseason' ? `Rosters open again after the ${at.nextSeason} draft.` : 'The season is in its last week. Rosters open again after the next draft.',
+        reason: at.kind === 'offseason' ? `Rosters open again after the ${seasonLabel(at.nextSeason)} draft.` : 'The season is in its last week. Rosters open again after the next draft.',
       };
     }
     const owners = ownersAt(ctx, week);

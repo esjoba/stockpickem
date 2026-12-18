@@ -4,7 +4,7 @@
  * which go to one team at the end, a badge can be earned by any team, again
  * and again. Only weeks that are final hand out badges.
  */
-import { seasonWeeks } from '@/domain/calendar';
+import { seasonWeeks, seasonYear } from '@/domain/calendar';
 import { dailyTotals, leagueScore, outcome, stockPoints, weekBoard, type WeekBoard } from '@/domain/points';
 import { weeklyReturns, stdev } from '@/domain/stats';
 
@@ -115,7 +115,9 @@ function history(ctx: SeasonContext, symbol: string): Array<{ monday: string; re
   let h = histories.get(key);
   if (!h) {
     const series = ctx.market.series(symbol);
-    h = [ctx.season - 1, ctx.season].flatMap((year) => {
+    // Whole calendar years, so a league playing two seasons a year looks back the same way.
+    const year = seasonYear(ctx.season);
+    h = [year - 1, year].flatMap((year) => {
       const mondays = new Map(seasonWeeks(year).map((w) => [w.week, w.monday]));
       return weeklyReturns(series, year).map((w) => ({ monday: mondays.get(w.week)!, ret: w.ret }));
     });
