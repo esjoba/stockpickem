@@ -50,11 +50,11 @@ export function badgeDetail(b: EarnedBadge, league: League): string {
   }
 }
 
-/** A badge's name as a small label: filled for good news, red for bad. */
-export function BadgeLabel({ badge, count }: { badge: BadgeKey; count?: number }) {
+/** A badge's name as a small label: filled for good news, red for bad, grey while nobody has earned it. */
+export function BadgeLabel({ badge, count, earned = true }: { badge: BadgeKey; count?: number; earned?: boolean }) {
   const info = BADGE_INFO[badge];
   const label = count && count > 1 ? `${info.title} ×${count}` : info.title;
-  return <Badge label={label} tone={info.good ? 'accent' : 'loss'} size="md" />;
+  return <Badge label={label} tone={!earned ? 'neutral' : info.good ? 'accent' : 'loss'} size="md" />;
 }
 
 /** The badges both teams earned in a final week, for the match view. */
@@ -128,16 +128,11 @@ export function BadgesSection({ view }: { view: LeagueView }) {
         </Row>
       ) : null}
       {earned.length === 0 ? (
-        <Card tone="sunken">
-          <Text variant="small" color="textMuted">
-            {`No badges in ${seasonLabel(season)} yet. The first ones are given out when a week ends.`}
-          </Text>
-        </Card>
-      ) : show === 'badge' ? (
-        <ByBadge earned={earned} league={league} />
-      ) : (
-        <ByTeam earned={earned} league={league} />
-      )}
+        <Text variant="small" color="textMuted">
+          {`No badges in ${seasonLabel(season)} yet. The first ones are given out when a week ends.`}
+        </Text>
+      ) : null}
+      {show === 'badge' ? <ByBadge earned={earned} league={league} /> : <ByTeam earned={earned} league={league} />}
     </Stack>
   );
 }
@@ -176,8 +171,10 @@ function BadgeCard({
     <Card gap="sm">
       <Row justify="between" align="start" gap="md">
         <Stack shrink gap="xxs">
-          <BadgeLabel badge={badge} />
-          <Text variant="small">{info.flavour}</Text>
+          <BadgeLabel badge={badge} earned={earned.length > 0} />
+          <Text variant="small" color={earned.length > 0 ? 'text' : 'textMuted'}>
+            {info.flavour}
+          </Text>
           <Text variant="caption" color="textMuted">
             {info.rule}
           </Text>
@@ -233,22 +230,20 @@ function ByTeam({ earned, league }: { earned: readonly EarnedBadge[]; league: Le
   const rows = league.teams
     .map((team) => {
       const mine = earned.filter((b) => b.teamId === team.id);
-      const keys = BADGES.map((b) => b.key).filter((k) => mine.some((b) => b.key === k));
-      return { team, mine, keys };
+      return { team, mine };
     })
     .sort((a, b) => b.mine.length - a.mine.length);
   return (
     <Stack gap="md">
-      {rows.map(({ team, mine, keys }) => (
+      {rows.map(({ team, mine }) => (
         <Card key={team.id} gap="sm">
           <TeamChip team={team} size="sm" detail={mine.length === 0 ? 'No badges yet' : `${mine.length} ${mine.length === 1 ? 'badge' : 'badges'}`} />
-          {keys.length > 0 ? (
-            <Row gap="xs" wrap>
-              {keys.map((k) => (
-                <BadgeLabel key={k} badge={k} count={mine.filter((b) => b.key === k).length} />
-              ))}
-            </Row>
-          ) : null}
+          <Row gap="xs" wrap>
+            {BADGES.map(({ key }) => {
+              const count = mine.filter((b) => b.key === key).length;
+              return <BadgeLabel key={key} badge={key} count={count} earned={count > 0} />;
+            })}
+          </Row>
         </Card>
       ))}
     </Stack>
