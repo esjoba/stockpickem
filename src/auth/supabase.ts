@@ -1,9 +1,9 @@
 /**
  * Accounts on Supabase: email and password, with a confirmation email at
  * sign-up and email links for a forgotten password or a password-free
- * sign-in. The invite code and team name travel as user metadata, and the
- * database refuses a new account without a valid invite (see
- * supabase/migrations).
+ * sign-in. The invite code and team name travel as user metadata. The sign-up
+ * page asks for a valid invite; the database gives every new account a
+ * profile and joins the invite's league (see supabase/migrations).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
